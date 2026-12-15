@@ -17,15 +17,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: src/character-creator/package-lock.json
+          cache-dependency-path: package-lock.json
       - uses: actions/configure-pages@v5
       - run: npm ci
-        working-directory: src/character-creator
       - run: npm run build
-        working-directory: src/character-creator
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: src/character-creator/dist
+          path: dist
 
   deploy:
     environment:
