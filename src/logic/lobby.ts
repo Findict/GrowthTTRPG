@@ -1,0 +1,523 @@
+import { Peer, type DataConnection, type PeerError } from 'peerjs'
+import { reactive, ref, watch } from 'vue'
+import { LORE_KINDS, sharedLore, useCampaigns, type Campaign, type SharedLore } from './campaigns'
+import { copyCharacter, newId } from './character'
+import { useCharacters } from './storage'
+import type { Character } from '../types'
+
+// GM mode: lobbies, browser to browser (WebRTC, through PeerJS).
+// The GM's browser hosts the lobby under a short code, and players' browsers connect to it directly. The free public
+// PeerJS server (0.peerjs.com) only introduces the browsers to each other; after that, everything goes straight
+// between them. To use another PeerJS server, change PEER_OPTIONS.
+
+/** Raise when the messages change: a player and a GM on different versions can't play together. */
+const PROTOCOL = 2
+
+/** The public PeerJS server by default. Another one: { host: 'peer.example.com', port: 443, secure: true }. */
+const PEER_OPTIONS = { debug: 1 }
+
+/** Every lobby's id on the PeerJS server starts with this, so codes don't clash with other apps. */
+const ID_PREFIX = 'tomes-and-homes-lobby-'
+
+/** No 0, O, 1 or I: easy to read out loud and to type. */
+const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+export const CODE_LENGTH = 5
+
+/** How long a player waits for the GM's lobby to answer. */
+const JOIN_TIMEOUT_MS = 20000
+
+export function newLobbyCode(): string {
+  const random = crypto.getRandomValues(new Uint32Array(CODE_LENGTH))
+  return Array.from(random, (n) => CODE_LETTERS[n % CODE_LETTERS.length]).join('')
+}
+
+/** "abc-de" → "ABCDE" */
+export function normalizeCode(text: string): string {
+  return text.toUpperCase().replace(/[^A-Z0-9]/g, '')
+}
+
+export function isLobbyCode(code: string): boolean {
+  return code.length === CODE_LENGTH && [...code].every((letter) => CODE_LETTERS.includes(letter))
+}
+
+/** The address that opens the app on the join screen, with the code filled in. */
+export function joinLink(code: string): string {
+  return `${location.origin}${location.pathname}?join=${code}`
+}
+
+// ---------- Messages ----------
+
+/** From a player to the GM. */
+type ToGm =
+  | { type: 'hello'; protocol: number; player: string }
+  /** The character they bring, sent again on every change. Null: none (yet). */
+  | { type: 'character'; character: Character | null }
+
+/** What players see of the campaign. Sent when they join, and again whenever it changes. */
+export interface CampaignInfo {
+  id: string
+  name: string
+  description: string
+  /** Players may bring their own characters and make new ones. */
+  ownCharacters: boolean
+  /** The lore entries the GM shows players: their encyclopedia. */
+  lore: SharedLore[]
+}
+
+/** A character the GM sends: their copy of one, to help the player recover it, or a ready-to-go one. */
+export type OfferKind = 'copy' | 'ready'
+
+/** From the GM to a player. */
+type ToPlayer =
+  | { type: 'welcome'; protocol: number; campaign: CampaignInfo }
+  | { type: 'campaign'; campaign: CampaignInfo }
+  | { type: 'refused'; reason: string }
+  | { type: 'offer'; kind: OfferKind; character: Character; savedAt: string }
+
+function campaignInfo(campaign: Campaign): CampaignInfo {
+  return {
+    id: campaign.id,
+    name: campaign.name,
+    description: campaign.description,
+    ownCharacters: campaign.settings.ownCharacters,
+    lore: sharedLore(campaign),
+  }
+}
+
+/** A campaign's info from the GM, checked: it comes from another browser. */
+function readCampaignInfo(value: unknown): CampaignInfo {
+  const info = (value ?? {}) as Partial<CampaignInfo>
+  const kinds = LORE_KINDS.map((k) => k.kind as string)
+  const lore = Array.isArray(info.lore) ? info.lore : []
+  return {
+    id: String(info.id ?? ''),
+    name: String(info.name ?? ''),
+    description: String(info.description ?? ''),
+    ownCharacters: info.ownCharacters !== false,
+    lore: lore
+      .filter((entry) => typeof entry === 'object' && entry !== null)
+      .map((entry) => ({
+        id: String(entry.id ?? ''),
+        kind: kinds.includes(entry.kind) ? entry.kind : 'other',
+        name: String(entry.name ?? ''),
+        text: String(entry.text ?? ''),
+      })),
+  }
+}
+
+/** Enough of a character to show it. Messages come from other people's browsers, so they're checked. */
+function isCharacter(value: unknown): value is Character {
+  const c = value as Partial<Character> | null
+  return (
+    typeof c === 'object' &&
+    c !== null &&
+    typeof c.id === 'string' &&
+    typeof c.name === 'string' &&
+    Array.isArray(c.traits) &&
+    Array.isArray(c.dice)
+  )
+}
+
+/** A plain copy: Vue's reactive wrappers don't go over the wire. */
+function send(connection: DataConnection, message: ToGm | ToPlayer) {
+  if (connection.open) void connection.send(JSON.parse(JSON.stringify(message)))
+}
+
+/** What went wrong, for people. */
+function describeError(error: PeerError<string>, code: string): string {
+  switch (error.type) {
+    case 'peer-unavailable':
+      return `There's no open lobby with the code ${code}. Check the code, and ask the GM whether the lobby is open.`
+    case 'browser-incompatible':
+      return "This browser can't make direct connections. Try a recent Chrome, Firefox, Edge or Safari."
+    case 'network':
+    case 'server-error':
+    case 'socket-error':
+    case 'socket-closed':
+    case 'disconnected':
+    case 'ssl-unavailable':
+      return "Can't reach the connection service (0.peerjs.com). Check the internet connection, and try again."
+    default:
+      return `Something went wrong with the connection (${error.type}). Try again.`
+  }
+}
+
+// ---------- Hosting: the GM ----------
+
+export interface LobbyPlayer {
+  /** One per connection: a player who rejoins gets a new one. */
+  id: string
+  name: string
+  connected: boolean
+  /** The character they brought. The GM's copy is kept in the campaign. */
+  characterId: string | null
+}
+
+export interface HostedLobby {
+  campaignId: string
+  code: string
+  /** Reconnecting: lost the connection service for now. Players already in stay connected. */
+  status: 'starting' | 'open' | 'reconnecting' | 'error'
+  error: string
+  players: LobbyPlayer[]
+}
+
+/** The lobby this browser hosts, as the GM. One at a time. */
+export const hosted = ref<HostedLobby | null>(null)
+
+let hostPeer: Peer | null = null
+const playerConnections = new Map<string, DataConnection>()
+
+/** Opens a lobby for the campaign, under the code it had last time if it's free. */
+export function hostLobby(campaignId: string) {
+  closeLobby()
+  const campaign = useCampaigns().find(campaignId)
+  if (!campaign) return
+  remember({ role: 'gm', campaignId })
+  openUnder(campaignId, campaign.lobbyCode ?? newLobbyCode(), 0)
+}
+
+function openUnder(campaignId: string, code: string, tries: number) {
+  const lobby = reactive<HostedLobby>({ campaignId, code, status: 'starting', error: '', players: [] })
+  hosted.value = lobby
+  const peer = new Peer(ID_PREFIX + code, PEER_OPTIONS)
+  hostPeer = peer
+
+  peer.on('open', () => {
+    lobby.status = 'open'
+    useCampaigns().update(campaignId, { lobbyCode: code })
+  })
+  peer.on('connection', (connection) => welcomePlayer(lobby, connection))
+  peer.on('disconnected', () => {
+    if (peer.destroyed || hostPeer !== peer) return
+    lobby.status = 'reconnecting'
+    setTimeout(() => {
+      if (!peer.destroyed && hostPeer === peer) peer.reconnect()
+    }, 2000)
+  })
+  peer.on('error', (error) => {
+    if (hostPeer !== peer) return
+    if (error.type === 'unavailable-id' && tries < 4) {
+      // The code is taken. Right after a reload it can still be held for a moment: try it once more, then new ones.
+      peer.destroy()
+      setTimeout(() => {
+        if (hostPeer === peer) openUnder(campaignId, tries === 0 ? code : newLobbyCode(), tries + 1)
+      }, tries === 0 ? 3000 : 0)
+      return
+    }
+    if (lobby.status === 'reconnecting') {
+      setTimeout(() => {
+        if (!peer.destroyed && hostPeer === peer) peer.reconnect()
+      }, 5000)
+      return
+    }
+    lobby.status = 'error'
+    lobby.error = describeError(error, code)
+  })
+}
+
+function welcomePlayer(lobby: HostedLobby, connection: DataConnection) {
+  const id = connection.connectionId
+  let player: LobbyPlayer | null = null
+
+  connection.on('data', (data) => {
+    const message = data as ToGm
+    if (message?.type === 'hello') {
+      if (message.protocol !== PROTOCOL) {
+        send(connection, {
+          type: 'refused',
+          reason: "You and the GM have different versions of the app. Both reload it, and try again.",
+        })
+        setTimeout(() => connection.close(), 500)
+        return
+      }
+      const name = String(message.player ?? '').trim().slice(0, 40) || 'Player'
+      // Someone rejoining: their old, disconnected row goes.
+      lobby.players = lobby.players.filter((p) => p.connected || p.name !== name)
+      lobby.players.push({ id, name, connected: true, characterId: null })
+      player = lobby.players[lobby.players.length - 1]
+      playerConnections.set(id, connection)
+      const campaign = useCampaigns().find(lobby.campaignId)
+      if (campaign) send(connection, { type: 'welcome', protocol: PROTOCOL, campaign: campaignInfo(campaign) })
+    } else if (message?.type === 'character' && player) {
+      if (message.character === null) {
+        player.characterId = null
+      } else if (isCharacter(message.character)) {
+        useCampaigns().keepCopy(lobby.campaignId, message.character, player.name)
+        player.characterId = message.character.id
+      }
+    }
+  })
+
+  const gone = () => {
+    playerConnections.delete(id)
+    if (!player) return
+    const name = player.name
+    // Already back on a new connection: this row isn't needed.
+    if (lobby.players.some((p) => p.id !== id && p.connected && p.name === name))
+      lobby.players = lobby.players.filter((p) => p.id !== id)
+    else player.connected = false
+  }
+  connection.on('close', gone)
+  connection.on('error', gone)
+}
+
+/**
+ * Sends a player a character: the GM's saved copy of one (to help them recover it), or a ready-to-go one. A ready
+ * one arrives as a new character of the player's, so two players can each get one of the same.
+ */
+export function sendCharacter(playerId: string, kind: OfferKind, characterId: string): boolean {
+  const lobby = hosted.value
+  const connection = playerConnections.get(playerId)
+  const campaign = lobby ? useCampaigns().find(lobby.campaignId) : undefined
+  if (!connection || !campaign) return false
+  const now = new Date().toISOString()
+  if (kind === 'copy') {
+    const copy = campaign.characters.find((c) => c.character.id === characterId)
+    if (!copy) return false
+    send(connection, { type: 'offer', kind, character: copy.character, savedAt: copy.savedAt })
+  } else {
+    const ready = campaign.ready.find((c) => c.id === characterId)
+    if (!ready) return false
+    const character: Character = {
+      ...copyCharacter(ready),
+      id: newId(),
+      givenBy: { campaignId: campaign.id, readyId: ready.id },
+      createdAt: now,
+      updatedAt: now,
+    }
+    send(connection, { type: 'offer', kind, character, savedAt: now })
+  }
+  return true
+}
+
+// Players see changes to the campaign's info (its name, the settings, the lore shown to them) as they happen.
+watch(
+  () => {
+    const campaign = hosted.value ? useCampaigns().find(hosted.value.campaignId) : undefined
+    return campaign ? JSON.stringify(campaignInfo(campaign)) : ''
+  },
+  (info) => {
+    if (!info) return
+    const campaign = JSON.parse(info) as CampaignInfo
+    for (const connection of playerConnections.values()) send(connection, { type: 'campaign', campaign })
+  },
+)
+
+export function closeLobby() {
+  forget('gm')
+  const peer = hostPeer
+  hostPeer = null
+  playerConnections.clear()
+  hosted.value = null
+  peer?.destroy()
+}
+
+// ---------- Joining: a player ----------
+
+export interface JoinedLobby {
+  code: string
+  player: string
+  /** Lost: the connection to the GM dropped. Refused: the GM's app said no, see `error`. */
+  status: 'connecting' | 'joined' | 'lost' | 'refused' | 'error'
+  error: string
+  /** The campaign, as the GM shows it. Empty until joined. */
+  campaign: CampaignInfo
+  /** The character brought to the lobby. */
+  characterId: string | null
+  /** Characters the GM sent, waiting for the player to say yes. */
+  offers: { kind: OfferKind; character: Character; savedAt: string }[]
+}
+
+/** The lobby this browser joined, as a player. One at a time. */
+export const joined = ref<JoinedLobby | null>(null)
+
+let joinPeer: Peer | null = null
+let gmConnection: DataConnection | null = null
+
+const { find: findCharacter, save: saveCharacter } = useCharacters()
+
+export function joinLobby(code: string, player: string, characterId: string | null = null) {
+  disconnect()
+  const lobby = reactive<JoinedLobby>({
+    code,
+    player,
+    status: 'connecting',
+    error: '',
+    campaign: readCampaignInfo(null),
+    characterId,
+    offers: [],
+  })
+  joined.value = lobby
+  const peer = new Peer(PEER_OPTIONS)
+  joinPeer = peer
+
+  const fail = (status: 'error' | 'refused', text: string) => {
+    clearTimeout(giveUp)
+    lobby.status = status
+    lobby.error = text
+    if (joinPeer === peer) {
+      joinPeer = null
+      gmConnection = null
+    }
+    peer.destroy()
+  }
+  const giveUp = setTimeout(() => {
+    if (lobby.status === 'connecting')
+      fail('error', "Couldn't reach the lobby. Check the code, and ask the GM whether the lobby is open.")
+  }, JOIN_TIMEOUT_MS)
+
+  peer.on('open', () => {
+    const connection = peer.connect(ID_PREFIX + code, { reliable: true, serialization: 'json' })
+    gmConnection = connection
+    connection.on('open', () => send(connection, { type: 'hello', protocol: PROTOCOL, player }))
+    connection.on('data', (data) => {
+      const message = data as ToPlayer
+      if (message?.type === 'welcome') {
+        clearTimeout(giveUp)
+        lobby.status = 'joined'
+        remember({ role: 'player', code, player, characterId: lobby.characterId })
+        applyCampaignInfo(lobby, message.campaign)
+        sendBrought()
+      } else if (message?.type === 'campaign') {
+        applyCampaignInfo(lobby, message.campaign)
+      } else if (message?.type === 'refused') {
+        fail('refused', String(message.reason ?? 'The GM refused.'))
+      } else if (message?.type === 'offer' && isCharacter(message.character)) {
+        lobby.offers.push({
+          kind: message.kind === 'ready' ? 'ready' : 'copy',
+          character: message.character,
+          savedAt: String(message.savedAt ?? ''),
+        })
+      }
+    })
+    connection.on('close', () => {
+      if (gmConnection === connection && (lobby.status === 'joined' || lobby.status === 'connecting')) {
+        clearTimeout(giveUp)
+        lobby.status = 'lost'
+      }
+    })
+  })
+  peer.on('error', (error) => {
+    // Once in, losing the connection service doesn't matter: the connection to the GM is direct.
+    if (lobby.status === 'joined' && error.type !== 'peer-unavailable') return
+    if (lobby.status === 'connecting') fail('error', describeError(error, code))
+  })
+}
+
+/** The campaign's info from the GM. A character the campaign doesn't allow any more isn't brought. */
+function applyCampaignInfo(lobby: JoinedLobby, info: unknown) {
+  lobby.campaign = readCampaignInfo(info)
+  const brought = lobby.characterId ? findCharacter(lobby.characterId) : undefined
+  if (brought && !canBring(brought)) bringCharacter(null)
+}
+
+/**
+ * Whether a character can be brought to the lobby joined: any, unless the GM hands out the characters in this
+ * campaign. Then only the ones they gave.
+ */
+export function canBring(character: Character): boolean {
+  const lobby = joined.value
+  return !lobby || lobby.campaign.ownCharacters || character.givenBy?.campaignId === lobby.campaign.id
+}
+
+/** Joins again with the same code, name and character, e.g. after the connection dropped. */
+export function rejoinLobby() {
+  const lobby = joined.value
+  if (lobby) joinLobby(lobby.code, lobby.player, lobby.characterId)
+}
+
+export function leaveLobby() {
+  forget('player')
+  disconnect()
+}
+
+function disconnect() {
+  const peer = joinPeer
+  joinPeer = null
+  gmConnection?.close()
+  gmConnection = null
+  joined.value = null
+  peer?.destroy()
+}
+
+/** Brings a character to the lobby: the GM sees it, and every change to it. */
+export function bringCharacter(id: string | null) {
+  const lobby = joined.value
+  if (!lobby) return
+  lobby.characterId = id
+  remember({ role: 'player', code: lobby.code, player: lobby.player, characterId: id })
+  sendBrought()
+}
+
+function sendBrought() {
+  const lobby = joined.value
+  if (!lobby || lobby.status !== 'joined' || !gmConnection) return
+  const character = lobby.characterId ? findCharacter(lobby.characterId) : undefined
+  send(gmConnection, { type: 'character', character: character ?? null })
+}
+
+// Every change to the character brought goes to the GM.
+watch(
+  () => (joined.value?.characterId ? findCharacter(joined.value.characterId) : undefined),
+  () => sendBrought(),
+  { deep: true },
+)
+
+/**
+ * Saves a character the GM sent on this device. A copy replaces the character with the same id, if there is one,
+ * and is brought if nothing is. A ready-to-go one is new, and is brought.
+ */
+export function acceptOffer(index: number) {
+  const lobby = joined.value
+  const offer = lobby?.offers[index]
+  if (!lobby || !offer) return
+  saveCharacter(offer.character)
+  lobby.offers.splice(index, 1)
+  if (offer.kind === 'ready' || !lobby.characterId) bringCharacter(offer.character.id)
+}
+
+export function declineOffer(index: number) {
+  joined.value?.offers.splice(index, 1)
+}
+
+// ---------- After a reload ----------
+// This tab's lobby, kept for the tab only (sessionStorage): a reload opens or joins it again, so a reload mid-game
+// doesn't drop everyone. A player's lobby is kept once they're in. Leaving or closing the lobby forgets it.
+
+type Session =
+  | { role: 'gm'; campaignId: string }
+  | { role: 'player'; code: string; player: string; characterId: string | null }
+
+const SESSION_KEY = 'tomes-and-homes.lobby-session'
+
+function remember(session: Session) {
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))
+}
+
+function forget(role: Session['role']) {
+  if (readSession()?.role === role) sessionStorage.removeItem(SESSION_KEY)
+}
+
+function readSession(): Session | null {
+  try {
+    const session = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? 'null') as Session | null
+    return session?.role === 'gm' || session?.role === 'player' ? session : null
+  } catch {
+    return null
+  }
+}
+
+/** Opens or joins this tab's lobby again, after a reload. Returns what it did. With a code (from a join link): only that lobby. */
+export function resumeLobby(onlyCode = ''): Session | null {
+  const session = readSession()
+  if (onlyCode && (session?.role !== 'player' || session.code !== onlyCode)) return null
+  if (session?.role === 'gm') {
+    if (!useCampaigns().find(session.campaignId)) return null
+    hostLobby(session.campaignId)
+  } else if (session?.role === 'player') {
+    const characterId = session.characterId && findCharacter(session.characterId) ? session.characterId : null
+    joinLobby(session.code, session.player, characterId)
+  }
+  return session
+}

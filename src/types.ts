@@ -1,0 +1,208 @@
+export type StatName = 'Strength' | 'Dexterity' | 'Intelligence' | 'Charisma' | 'Constitution'
+
+/** The four magic values: like stats, next to them. Each is the most charge you can hold in that colour. */
+export type MagicName = 'Green magic' | 'Blue magic' | 'Yellow magic' | 'Black magic'
+
+export type MagicColor = 'green' | 'blue' | 'yellow' | 'black'
+
+export type DieSize = 4 | 6 | 8 | 10 | 12
+
+/** From most to least common. Curses are purely negative: never drawn or picked, only given. */
+export type TraitRarity = 'common' | 'uncommon' | 'rare' | 'legendary' | 'curse'
+
+/** How a character gets a trait: picked (or drawn) at character creation, earned in play, or given, e.g. a curse. */
+export type TraitGained = 'picked' | 'earned' | 'given'
+
+export interface Trait {
+  name: string
+  description: string
+  /** The effects as written in the rules. */
+  effects: string
+  rarity: TraitRarity
+  /** Leave out for 'picked'. Earned and given traits never show up in the draw or the pick list. */
+  gained?: TraitGained
+  /** Changes to stats, magic values or proficiencies, by name, e.g. { Strength: 2 }. */
+  mods?: Record<string, number>
+  /** Stats or proficiencies held at a value, e.g. Open Book keeps Deception at 0. */
+  fixed?: Record<string, number>
+  /** Extra energy dice in every fight, e.g. Restless. */
+  bonusDice?: DieSize[]
+}
+
+/** Childhood: where you grew up. Young adult: what you spent your time on once you were old enough. */
+export type BackgroundKind = 'childhood' | 'young adult'
+
+/** What you did before the adventure. Every character has one of each kind. Adds to proficiencies. */
+export interface Background {
+  name: string
+  kind: BackgroundKind
+  description: string
+  /** What it adds, e.g. "+5 Smithing, +2 Crafting". */
+  effects: string
+  mods: Record<string, number>
+}
+
+/** Everyone starts at 0 in every proficiency: the species sets the starting values. */
+export interface Proficiency {
+  name: string
+  covers: string
+}
+
+export interface ProficiencyGroup {
+  name: string
+  proficiencies: Proficiency[]
+}
+
+/**
+ * What a species starts with, by name: 'Health', 'Movement', stats, magic values and proficiencies, e.g. { Health: 12, Swimming: 5 }.
+ * Anything left out starts at 0.
+ */
+export type SpeciesStart = Record<string, number>
+
+export interface Subspecies {
+  name: string
+  /** Replaces some of the species' own starting values. */
+  start?: SpeciesStart
+}
+
+export interface Species {
+  name: string
+  start: SpeciesStart
+  subspecies?: Subspecies[]
+}
+
+export type ActionType = 'action' | 'reaction'
+
+export interface RollRequirement {
+  /** 'single': one die has to show the number. 'combined': one die, or dice added together. */
+  dice: 'single' | 'combined'
+  /** The number to reach. Matching is succeeding. */
+  min?: number
+  /**
+   * Needs the opponent's roll plus this instead of a fixed number:
+   * 1 = beat their roll (a parry), 0 = matching is enough (a sturdy shield).
+   */
+  opponentPlus?: number
+}
+
+export interface WeaponAction {
+  type: ActionType
+  name: string
+  /** The proficiency it needs: with less, you can't use it yet. */
+  unlock: number
+  roll: RollRequirement
+  perTurn: number | 'unlimited'
+  /** What it deals when it hits. Null: it doesn't deal damage, e.g. a parry. */
+  damage: number | null
+  effect: string
+}
+
+export type WeaponRange = 'close' | 'reach' | 'short' | 'long'
+
+/** A weapon or shield card. */
+export interface Weapon {
+  name: string
+  kind: 'weapon' | 'shield'
+  /** The proficiency it uses: it unlocks the actions. */
+  proficiency: string
+  /** A 2-hand weapon can't be used with a shield. */
+  hands: 1 | 2
+  range: WeaponRange
+  actions: WeaponAction[]
+  /** Rules under the table, e.g. "Starts every fight loaded." */
+  notes?: string[]
+}
+
+/** A spell (Rules/World Lore/Magic/Spells). Cast with charge: see Rules/Combat/Casting Spells. */
+export interface Spell {
+  name: string
+  /** Where it's listed: its kind of magic, or "Mixed" when it needs more than one. */
+  group: string
+  /** Proficiencies or magic values needed to hold it, e.g. { "Fire magic": 4 }. */
+  needs: Record<string, number>
+  /** The charge it takes to cast, in its colour. */
+  cost: number
+  /** What it deals when it hits. Null: it doesn't deal damage. */
+  damage: number | null
+  /** Lasts while you hold it, with a locked die. */
+  concentration: boolean
+  description: string
+}
+
+/** A die rolled for this turn, on the sheet. */
+export interface RolledDie {
+  size: DieSize
+  value: number
+  spent: boolean
+  /** From a trait, e.g. Restless. */
+  bonus: boolean
+  /** Holding a concentration spell: it keeps its number and can't be spent (Play tab, draft). */
+  locked?: boolean
+}
+
+/** A card the character fights with, and their proficiency with it: what's unlocked. */
+export interface EquippedCard {
+  card: Weapon
+  level: number
+}
+
+/** What gets saved. Everything else is worked out from this. */
+export interface Character {
+  id: string
+  name: string
+  species: string
+  /** Background names from the list, or "" when none is picked yet. Older saves had one `background` instead. */
+  childhood: string
+  youngAdult: string
+  traits: string[]
+  levels: number
+  dice: DieSize[]
+  /** A weapon card's name. Null: no weapon, you fight with your fists. */
+  weapon: string | null
+  /** Only next to a 1-hand weapon. Older saves may not have it. */
+  shield?: string | null
+  /** Spells held, by name. Older saves may not have it. */
+  spells?: string[]
+  /** The extra points put into stats and proficiencies at character creation, by name. Older saves may not have it. */
+  extraPoints?: Record<string, number>
+  /** Experience towards the next level, per proficiency. Older saves may not have it. */
+  experience?: Record<string, number>
+  /** A ready-to-go character a GM gave this player: which campaign, and which of its ready characters. */
+  givenBy?: { campaignId: string; readyId: string }
+  createdAt: string
+  updatedAt: string
+}
+
+/**
+ * One line in "where does this number come from":
+ * base = what you naturally have, add = a bonus or penalty, set = held at a value, limit = capped.
+ */
+export interface SourceLine {
+  label: string
+  amount: number
+  kind: 'base' | 'add' | 'set' | 'limit'
+}
+
+/** A character's numbers after species, background and traits are applied. */
+export interface CharacterSheet {
+  stats: Record<StatName, number>
+  /** Green, blue, yellow and black magic: the most charge you can hold in each. */
+  magic: Record<MagicName, number>
+  proficiencies: Record<string, number>
+  /** Where each number comes from, by stat, magic value or proficiency name (and "Health" and "Movement"). */
+  sources: Record<string, SourceLine[]>
+  experience: Record<string, number>
+  health: number
+  /** How far you move every turn before spending dice on it. From your species. */
+  movement: number
+  /** Childhood, then young adult: the ones picked. */
+  backgrounds: Background[]
+  traits: Trait[]
+  bonusDice: DieSize[]
+  /** Weapon first, then shield. */
+  cards: EquippedCard[]
+  /** Spells held. */
+  spells: Spell[]
+  /** How many spells the character can hold: half their levels, rounded down. */
+  spellSlots: number
+}

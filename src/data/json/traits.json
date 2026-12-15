@@ -1,0 +1,236 @@
+[
+  { "name": "Tough", "rarity": "common", "description": "Takes a beating and keeps going.", "effects": "+3 Constitution", "mods": { "Constitution": 3 } },
+  { "name": "Ox-Strong", "rarity": "common", "description": "Carries what others drag.", "effects": "+3 Strength", "mods": { "Strength": 3 } },
+  { "name": "Nimble", "rarity": "common", "description": "Light on their feet.", "effects": "+2 Dexterity, +2 Climbing, +1 Jumping", "mods": { "Dexterity": 2, "Climbing": 2, "Jumping": 1 } },
+  {
+    "name": "Bookworm",
+    "rarity": "common",
+    "description": "Has read everything they could find.",
+    "effects": "+2 Intelligence, +3 History, −1 Strength",
+    "mods": { "Intelligence": 2, "History": 3, "Strength": -1 }
+  },
+  { "name": "Charming", "rarity": "common", "description": "Easy to like.", "effects": "+2 Charisma, +2 Persuasion", "mods": { "Charisma": 2, "Persuasion": 2 } },
+  { "name": "Fleet-Footed", "rarity": "common", "description": "Always the first to arrive.", "effects": "+4 Sprinting, +1 Jumping", "mods": { "Sprinting": 4, "Jumping": 1 } },
+  {
+    "name": "Cat-Footed",
+    "rarity": "common",
+    "description": "Moves without a sound.",
+    "effects": "+3 Sneaking, +1 Dexterity. Checks to land safely from a fall are 3 easier",
+    "mods": { "Sneaking": 3, "Dexterity": 1 }
+  },
+  {
+    "name": "Green-Fingered",
+    "rarity": "common",
+    "description": "Plants grow for them.",
+    "effects": "+3 Survival, +2 Medicine. Can tell edible plants from poisonous ones without a check",
+    "mods": { "Survival": 3, "Medicine": 2 }
+  },
+  {
+    "name": "Beast Friend",
+    "rarity": "common",
+    "description": "Animals trust them.",
+    "effects": "+4 Animal handling, +2 Riding. Ordinary wild animals never attack you first",
+    "mods": { "Animal handling": 4, "Riding": 2 }
+  },
+  {
+    "name": "Tinkerer",
+    "rarity": "common",
+    "description": "Can't leave a broken machine alone.",
+    "effects": "+3 Engineering, +2 Crafting. Will stop to fix any broken machine they come across",
+    "mods": { "Engineering": 3, "Crafting": 2 }
+  },
+  { "name": "Steady Hands", "rarity": "common", "description": "Never shakes.", "effects": "+3 Lockpicking, +2 Bows, +2 Crossbows", "mods": { "Lockpicking": 3, "Bows": 2, "Crossbows": 2 } },
+  {
+    "name": "Brawler",
+    "rarity": "common",
+    "description": "Prefers to settle things up close.",
+    "effects": "+3 Unarmed, +2 Blunt weapons, +1 Strength. −2 Bows, −2 Crossbows, −2 Firearms",
+    "mods": { "Unarmed": 3, "Blunt weapons": 2, "Strength": 1, "Bows": -2, "Crossbows": -2, "Firearms": -2 }
+  },
+  { "name": "Iron-Willed", "rarity": "common", "description": "Hard to scare, hard to sway.", "effects": "Checks to resist fear, intimidation or mind magic (including black magic) are 3 easier" },
+  { "name": "Night Owl", "rarity": "common", "description": "Comes alive after dark.", "effects": "At night, all checks are 2 easier. In bright daylight, Perception checks are 2 harder" },
+  { "name": "Light Sleeper", "rarity": "common", "description": "Wakes at the faintest sound.", "effects": "Can't be caught asleep. Needs only half a night's sleep" },
+  { "name": "Lucky", "rarity": "common", "description": "Things just tend to work out.", "effects": "Once a day, reroll one check or one energy die" },
+  { "name": "Gourmand", "rarity": "common", "description": "Lives to eat.", "effects": "+4 Cooking. Skip a proper meal and all checks are 1 harder until you eat one", "mods": { "Cooking": 4 } },
+  {
+    "name": "Striking",
+    "rarity": "common",
+    "description": "Impossible to forget.",
+    "effects": "+3 Charisma, −3 Disguise. People remember you, for better or worse",
+    "mods": { "Charisma": 3, "Disguise": -3 }
+  },
+  {
+    "name": "Open Book",
+    "rarity": "uncommon",
+    "description": "Can't tell a lie, and everyone can tell.",
+    "effects": "Any lie you tell fails, and Deception stays at 0. But a failed Persuasion check never makes anyone think worse of you. +2 Persuasion",
+    "mods": { "Persuasion": 2 },
+    "fixed": { "Deception": 0 }
+  },
+  {
+    "name": "Battle Fury",
+    "rarity": "uncommon",
+    "description": "Sees red once blood flows.",
+    "effects": "After you take damage in a fight, your attacks deal +2 damage for the rest of it. Until the fight ends, you can't flee and can't spend dice on defending"
+  },
+  {
+    "name": "Restless",
+    "rarity": "uncommon",
+    "description": "Never stops moving.",
+    "effects": "An extra d4 energy die in every fight, even past the maximum of 6. Sneaking checks are 4 harder, and you eat twice as much",
+    "bonusDice": [4]
+  },
+  {
+    "name": "Frail Genius",
+    "rarity": "uncommon",
+    "description": "Brilliant mind, fragile body.",
+    "effects": "+4 Intelligence, +3 Wands and staves. −3 Constitution, −2 Strength",
+    "mods": { "Intelligence": 4, "Wands and staves": 3, "Constitution": -3, "Strength": -2 }
+  },
+  {
+    "name": "Giant",
+    "rarity": "uncommon",
+    "description": "Ducks through every doorway.",
+    "effects": "+3 Strength, +2 Constitution. −3 Sneaking, −2 Dexterity",
+    "mods": { "Strength": 3, "Constitution": 2, "Sneaking": -3, "Dexterity": -2 }
+  },
+  {
+    "name": "Demon-Touched",
+    "rarity": "uncommon",
+    "description": "Met a demon and walked away, but something stuck.",
+    "effects": "You feel it when demons are near: the DM tells you. Demons find you interesting, and people who know your past are uneasy around you"
+  },
+  {
+    "name": "Pyromaniac",
+    "rarity": "rare",
+    "description": "Loves fire a little too much.",
+    "effects": "Fire attacks (fire spells, fire-enchanted weapons) deal +2 damage. When there's something good to burn, the DM can ask for an Intelligence check at d20 − 5 to resist setting it alight"
+  },
+  {
+    "name": "Kleptomaniac",
+    "rarity": "rare",
+    "description": "Shiny things end up in their pockets.",
+    "effects": "+3 Pickpocketing. When something valuable is left unattended, pass an Intelligence check at d20 − 5 or pocket it",
+    "mods": { "Pickpocketing": 3 }
+  },
+  {
+    "name": "Coward",
+    "rarity": "rare",
+    "description": "Brave, right up until they aren't.",
+    "effects": "+4 Sprinting. The first time you're attacked in a fight, your next die must be spent on moving away",
+    "mods": { "Sprinting": 4 }
+  },
+  {
+    "name": "Loudmouth",
+    "rarity": "rare",
+    "description": "Has never whispered in their life.",
+    "effects": "+3 Intimidation, +2 Performance. Sneaking checks are 5 harder",
+    "mods": { "Intimidation": 3, "Performance": 2 }
+  },
+  {
+    "name": "Superstitious",
+    "rarity": "rare",
+    "description": "Sees omens everywhere.",
+    "effects": "Must do a small ritual before any big decision. After a good omen (the DM decides), checks are 2 easier for the day; after a bad one, 2 harder"
+  },
+  {
+    "name": "Squire",
+    "rarity": "common",
+    "description": "Trained by a knight, mostly to carry things.",
+    "effects": "+2 Swords, +2 Shields, +1 Riding",
+    "mods": { "Swords": 2, "Shields": 2, "Riding": 1 }
+  },
+  { "name": "Hunter", "rarity": "common", "description": "Grew up putting food on the table.", "effects": "+3 Bows, +2 Survival", "mods": { "Bows": 3, "Survival": 2 } },
+  { "name": "Woodcutter", "rarity": "common", "description": "Has split more logs than anyone.", "effects": "+3 Axes, +1 Strength", "mods": { "Axes": 3, "Strength": 1 } },
+  { "name": "Militia", "rarity": "common", "description": "Stood in the town's spear line.", "effects": "+3 Polearms, +1 Constitution", "mods": { "Polearms": 3, "Constitution": 1 } },
+  {
+    "name": "Forge-Raised",
+    "rarity": "common",
+    "description": "Grew up next to the anvil.",
+    "effects": "+2 Blunt weapons, +2 Crafting, +1 Strength",
+    "mods": { "Blunt weapons": 2, "Crafting": 2, "Strength": 1 }
+  },
+  { "name": "Back-Alley Blade", "rarity": "common", "description": "Learned to fight where nobody fights fair.", "effects": "+3 Daggers, +1 Sneaking", "mods": { "Daggers": 3, "Sneaking": 1 } },
+  { "name": "Shield-Bearer", "rarity": "common", "description": "Always first in the line.", "effects": "+3 Shields, +1 Constitution", "mods": { "Shields": 3, "Constitution": 1 } },
+  { "name": "Wall Guard", "rarity": "common", "description": "Spent years on a city wall with a crossbow.", "effects": "+3 Crossbows, +1 Perception", "mods": { "Crossbows": 3, "Perception": 1 } },
+  {
+    "name": "Circus-Raised",
+    "rarity": "common",
+    "description": "Juggled knives before they could read.",
+    "effects": "+3 Thrown weapons, +1 Jumping, +1 Performance",
+    "mods": { "Thrown weapons": 3, "Jumping": 1, "Performance": 1 }
+  },
+  {
+    "name": "Duelist",
+    "rarity": "uncommon",
+    "description": "Fights face to face. Anything else is cowardice.",
+    "effects": "+3 Swords, +2 Daggers, +1 Dexterity. Won't use ranged weapons: Bows, Crossbows and Thrown weapons stay at 0",
+    "mods": { "Swords": 3, "Daggers": 2, "Dexterity": 1 },
+    "fixed": { "Bows": 0, "Crossbows": 0, "Thrown weapons": 0 }
+  },
+  {
+    "name": "All Offense",
+    "rarity": "uncommon",
+    "description": "Defense is for people who miss.",
+    "effects": "+3 Axes, +2 Blunt weapons, +1 Strength. Never got the hang of shields: Shields stays at 0",
+    "mods": { "Axes": 3, "Blunt weapons": 2, "Strength": 1 },
+    "fixed": { "Shields": 0 }
+  },
+  {
+    "name": "Dead Eye",
+    "rarity": "uncommon",
+    "description": "Never misses from afar, hates it up close.",
+    "effects": "+4 Bows, +2 Perception. −2 Strength, −1 Constitution",
+    "mods": { "Bows": 4, "Perception": 2, "Strength": -2, "Constitution": -1 }
+  },
+  {
+    "name": "Pacifist",
+    "rarity": "rare",
+    "description": "Hates hurting anyone.",
+    "effects": "+3 Persuasion, +3 Medicine. Can't attack in a fight until you or an ally has been hit",
+    "mods": { "Persuasion": 3, "Medicine": 3 }
+  },
+  {
+    "name": "Butterfingers",
+    "rarity": "rare",
+    "description": "Things just slip out of their hands.",
+    "effects": "+2 Charisma, +2 Performance: people find it endearing. When you roll two or more 1s at the start of a turn, you drop your weapon. Picking it up costs a die",
+    "mods": { "Charisma": 2, "Performance": 2 }
+  },
+  {
+    "name": "Spark-Touched",
+    "rarity": "common",
+    "description": "Set their own crib on fire as a baby.",
+    "effects": "+3 Fire magic, +3 Blue magic, +1 Intelligence",
+    "mods": { "Fire magic": 3, "Blue magic": 3, "Intelligence": 1 }
+  },
+  {
+    "name": "Apprentice",
+    "rarity": "common",
+    "description": "Spent years carrying an illusionist's books, and read a few.",
+    "effects": "+2 Illusion magic, +2 Blue magic, +2 History, +1 Intelligence",
+    "mods": { "Illusion magic": 2, "Blue magic": 2, "History": 2, "Intelligence": 1 }
+  },
+  {
+    "name": "Hedge Witch",
+    "rarity": "common",
+    "description": "Learned herbs and old charms from the village witch.",
+    "effects": "+3 Green magic, +2 Medicine",
+    "mods": { "Green magic": 3, "Medicine": 2 }
+  },
+  {
+    "name": "Crystal Miner",
+    "rarity": "common",
+    "description": "Grew up in the yellow crystal mines.",
+    "effects": "+2 Yellow magic, +2 Climbing, +1 Constitution",
+    "mods": { "Yellow magic": 2, "Climbing": 2, "Constitution": 1 }
+  },
+  {
+    "name": "Overflowing",
+    "rarity": "uncommon",
+    "description": "More magic than they can hold in.",
+    "effects": "+4 Lightning magic, +2 Fire magic, +6 Blue magic, −1 Constitution. The magic crackles off them as a faint glow: Sneaking checks are 3 harder",
+    "mods": { "Lightning magic": 4, "Fire magic": 2, "Blue magic": 6, "Constitution": -1 }
+  },
+  { "name": "Slowed", "rarity": "curse", "gained": "given", "description": "Every step is a struggle.", "effects": "You always move at half your normal speed: getting anywhere takes twice as long" }
+]

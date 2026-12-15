@@ -1,0 +1,183 @@
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import HelpButton from './HelpButton.vue'
+import { useCampaigns } from '../logic/campaigns'
+import { describeDice } from '../logic/dice'
+import { closeLobby, hosted, joinLink, sendCharacter, type OfferKind } from '../logic/lobby'
+import { describeTime } from '../logic/time'
+
+// The GM's open lobby: its code, who's in, the characters they brought, and giving them characters: a ready-to-go
+// one, or the GM's copy of one, to help them recover it.
+
+const emit = defineEmits<{ back: []; campaign: [id: string]; view: [campaignId: string, characterId: string] }>()
+
+const { find, setSettings } = useCampaigns()
+
+const campaign = computed(() => (hosted.value ? find(hosted.value.campaignId) : undefined))
+const link = computed(() => (hosted.value ? joinLink(hosted.value.code) : ''))
+
+const copyOf = (characterId: string | null) =>
+  characterId ? campaign.value?.characters.find((c) => c.character.id === characterId) : undefined
+
+const connectedCount = computed(() => hosted.value?.players.filter((p) => p.connected).length ?? 0)
+
+const statusText = computed(() => {
+  switch (hosted.value?.status) {
+    case 'starting':
+      return 'Opening…'
+    case 'open':
+      return 'Open'
+    case 'reconnecting':
+      return 'Reconnecting to the connection service…'
+    default:
+      return "Couldn't open"
+  }
+})
+
+// Copying the code or the link.
+const copied = ref('')
+async function copyText(text: string, what: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    copied.value = what
+  } catch {
+    copied.value = `Couldn't copy: select the ${what} and copy it yourself.`
+  }
+  setTimeout(() => (copied.value = ''), 2500)
+}
+
+// Giving a player a character, by player. Picked as "ready:<id>" or "copy:<id>".
+const toSend = reactive<Record<string, string>>({})
+const sent = reactive<Record<string, string>>({})
+
+function pick(playerId: string, event: Event) {
+  toSend[playerId] = (event.target as HTMLSelectElement).value
+  delete sent[playerId]
+}
+
+function send(playerId: string) {
+  const [kind, characterId] = (toSend[playerId] ?? '').split(':') as [OfferKind, string]
+  if (!characterId) return
+  const name =
+    (kind === 'ready'
+      ? campaign.value?.ready.find((c) => c.id === characterId)?.name
+      : copyOf(characterId)?.character.name) || 'the character'
+  sent[playerId] = sendCharacter(playerId, kind, characterId)
+    ? `Sent ${name}: they choose whether to save it.`
+    : "Couldn't send it: they're not connected."
+}
+
+function setOwnCharacters(event: Event) {
+  if (hosted.value) setSettings(hosted.value.campaignId, { ownCharacters: (event.target as HTMLInputElement).checked })
+}
+
+function close() {
+  if (connectedCount.value > 0 && !confirm('Close the lobby? Everyone in it is disconnected.')) return
+  closeLobby()
+  emit('back')
+}
+</script>
+
+<template>
+  <section class="stack">
+    <div class="row between">
+      <button @click="emit('back')">← Game master</button>
+    </div>
+
+    <template v-if="hosted">
+      <h1>Lobby: {{ campaign?.name ?? 'campaign' }}</h1>
+
+      <div class="panel stack" :class="`lobby-host is-${hosted.status}`">
+        <div class="panel-head">
+          <h2>Code</h2>
+          <span class="lobby-status small"><span class="status-dot" />{{ statusText }}</span>
+        </div>
+        <HelpButton title="Inviting players">
+          <p>Players open this app, choose Player, and type the code. Or send them the link: it fills the code in.</p>
+          <p>
+            The lobby runs in this browser tab: keep it open while you play. If it closes, open the lobby again from
+            the campaign: it comes back under the same code when it can, and players can rejoin.
+          </p>
+        </HelpButton>
+        <p v-if="hosted.status === 'error'" class="error" role="alert">{{ hosted.error }}</p>
+        <template v-else>
+          <div class="lobby-code" aria-label="Lobby code">{{ hosted.code }}</div>
+          <div class="row wrap">
+            <button type="button" @click="copyText(hosted.code, 'code')">Copy code</button>
+            <button type="button" @click="copyText(link, 'link')">Copy link</button>
+            <span class="muted small lobby-link">{{ link }}</span>
+          </div>
+          <p v-if="copied" class="small" role="status">
+            {{ copied === 'code' || copied === 'link' ? `Copied the ${copied}.` : copied }}
+          </p>
+        </template>
+      </div>
+
+      <div class="panel stack">
+        <div class="panel-head">
+          <h2>Players</h2>
+          <span class="muted small">{{ connectedCount }} connected</span>
+        </div>
+        <label v-if="campaign" class="inline small">
+          <input type="checkbox" :checked="campaign.settings.ownCharacters" @change="setOwnCharacters" />
+          Players can bring their own characters, and make new ones
+        </label>
+        <p v-if="hosted.players.length === 0" class="muted">Nobody yet. Share the code or the link.</p>
+        <ul class="character-list player-list">
+          <li v-for="player in hosted.players" :key="player.id" class="stack player-row" :class="{ gone: !player.connected }">
+            <div class="row between wrap">
+              <span class="lobby-status">
+                <span class="status-dot" :class="{ on: player.connected }" />
+                <strong>{{ player.name }}</strong>
+                <span v-if="!player.connected" class="muted small">left</span>
+              </span>
+              <button
+                v-if="copyOf(player.characterId)"
+                class="character-link player-character"
+                @click="emit('view', hosted.campaignId, player.characterId ?? '')"
+              >
+                <strong>{{ copyOf(player.characterId)?.character.name || 'Unnamed' }}</strong>
+                <span v-if="copyOf(player.characterId)?.character.givenBy" class="muted small">Ready-to-go</span>
+                <span class="muted small">
+                  {{ copyOf(player.characterId)?.character.species || 'No species' }} ·
+                  {{ describeDice(copyOf(player.characterId)?.character.dice ?? []) }}
+                </span>
+              </button>
+              <span v-else class="muted small">No character yet</span>
+            </div>
+            <div
+              v-if="player.connected && campaign && (campaign.ready.length || campaign.characters.length)"
+              class="row wrap send-copy"
+            >
+              <label class="inline small">
+                Give them
+                <select :value="toSend[player.id] ?? ''" @change="pick(player.id, $event)">
+                  <option value="">Pick a character</option>
+                  <optgroup v-if="campaign.ready.length" label="Ready-to-go characters">
+                    <option v-for="character in campaign.ready" :key="character.id" :value="`ready:${character.id}`">
+                      {{ character.name || 'Unnamed' }}
+                    </option>
+                  </optgroup>
+                  <optgroup v-if="campaign.characters.length" label="Your copies, to recover one">
+                    <option v-for="copy in campaign.characters" :key="copy.character.id" :value="`copy:${copy.character.id}`">
+                      {{ copy.character.name || 'Unnamed' }} ({{ copy.player }}, {{ describeTime(copy.savedAt) }})
+                    </option>
+                  </optgroup>
+                </select>
+              </label>
+              <button type="button" class="small" :disabled="!toSend[player.id]" @click="send(player.id)">Send</button>
+              <span v-if="sent[player.id]" class="muted small" role="status">{{ sent[player.id] }}</span>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="row between wrap">
+        <button type="button" @click="emit('campaign', hosted.campaignId)">Campaign</button>
+        <button type="button" class="danger" @click="close">Close lobby</button>
+      </div>
+    </template>
+
+    <p v-else class="muted">No lobby open. Open one from a campaign.</p>
+  </section>
+</template>

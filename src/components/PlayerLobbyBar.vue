@@ -1,0 +1,88 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { acceptOffer, declineOffer, joined, leaveLobby, rejoinLobby } from '../logic/lobby'
+import { useCharacters } from '../logic/storage'
+import { describeTime } from '../logic/time'
+
+// A player in a lobby: where they are, the character they bring, and characters the GM sent.
+
+const emit = defineEmits<{ pick: []; encyclopedia: []; left: [] }>()
+
+const { find } = useCharacters()
+
+const brought = computed(() => (joined.value?.characterId ? find(joined.value.characterId) : undefined))
+
+const statusText = computed(() => {
+  switch (joined.value?.status) {
+    case 'connecting':
+      return 'Connecting…'
+    case 'joined':
+      return 'Connected'
+    case 'lost':
+      return 'Connection lost'
+    default:
+      return "Couldn't join"
+  }
+})
+
+function leave() {
+  leaveLobby()
+  emit('left')
+}
+</script>
+
+<template>
+  <div v-if="joined" class="lobby-bar" :class="`is-${joined.status}`">
+    <div class="lobby-bar-main">
+      <span class="lobby-status"><span class="status-dot" />{{ statusText }}</span>
+      <span>
+        Lobby <strong class="lobby-code-inline">{{ joined.code }}</strong>
+        <template v-if="joined.campaign.name"> · {{ joined.campaign.name }}</template>
+      </span>
+      <span v-if="joined.status === 'joined'" class="muted">
+        Bringing:
+        <strong v-if="brought">{{ brought.name || 'Unnamed' }}</strong>
+        <template v-else>no character yet</template>
+      </span>
+      <span class="lobby-bar-actions">
+        <button v-if="joined.status === 'joined'" type="button" class="small" @click="emit('pick')">
+          {{ brought ? 'Change character' : 'Pick a character' }}
+        </button>
+        <button v-if="joined.campaign.id" type="button" class="small" @click="emit('encyclopedia')">
+          Encyclopedia
+        </button>
+        <button v-if="joined.status !== 'joined' && joined.status !== 'connecting'" type="button" class="small" @click="rejoinLobby">
+          Rejoin
+        </button>
+        <button type="button" class="small" @click="leave">Leave</button>
+      </span>
+    </div>
+    <p v-if="joined.error && joined.status !== 'joined'" class="small lobby-bar-error">{{ joined.error }}</p>
+    <p v-if="joined.status === 'lost'" class="small lobby-bar-error">
+      The GM's lobby closed, or the connection dropped. Rejoin when the GM is back.
+    </p>
+
+    <!-- Characters the GM sent: a ready-to-go one, or their copy of one, to recover it -->
+    <div v-for="(offer, index) in joined.offers" :key="`${offer.character.id}-${offer.savedAt}`" class="lobby-offer">
+      <span v-if="offer.kind === 'ready'">
+        Your GM gave you <strong>{{ offer.character.name || 'a character' }}</strong>, a ready-to-go character.
+        Saving it adds it to your characters, and brings it to the lobby.
+      </span>
+      <span v-else>
+        Your GM sent their copy of <strong>{{ offer.character.name || 'a character' }}</strong>, from
+        {{ describeTime(offer.savedAt) }}.
+        {{
+          find(offer.character.id)
+            ? `Saving it replaces your ${find(offer.character.id)?.name || 'character'} on this device.`
+            : 'Saving it adds it to your characters.'
+        }}
+      </span>
+      <span class="lobby-bar-actions">
+        <button type="button" class="small primary" @click="acceptOffer(index)">
+          {{ offer.kind === 'ready' ? 'Save and bring it' : 'Save it' }}
+        </button>
+        <button type="button" class="small" @click="declineOffer(index)">No thanks</button>
+      </span>
+    </div>
+  </div>
+</template>

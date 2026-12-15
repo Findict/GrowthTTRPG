@@ -1,0 +1,130 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import CampaignEncyclopedia from './CampaignEncyclopedia.vue'
+import { describeDice } from '../logic/dice'
+import { canBring, joined } from '../logic/lobby'
+import type { Character } from '../types'
+
+// A player's home: make a character, join a game, and their characters. In a campaign's lobby, also the campaign's
+// encyclopedia, and a Bring button on each character.
+
+export type PlayerTab = 'characters' | 'encyclopedia'
+
+const props = defineProps<{ characters: Character[]; tab: PlayerTab }>()
+const emit = defineEmits<{
+  create: []
+  join: []
+  open: [id: string]
+  remove: [id: string]
+  bring: [id: string]
+  tab: [tab: PlayerTab]
+}>()
+
+/** In a campaign: joined, and the GM has said which. Kept while the connection is lost. */
+const campaign = computed(() => (joined.value?.campaign.id ? joined.value.campaign : null))
+const inLobby = computed(() => joined.value?.status === 'joined')
+const canCreate = computed(() => !campaign.value || campaign.value.ownCharacters)
+const shownTab = computed<PlayerTab>(() => (campaign.value ? props.tab : 'characters'))
+
+/** Characters the GM gave for this campaign come first. */
+const sorted = computed(() => {
+  const id = campaign.value?.id
+  return [...props.characters].sort(
+    (a, b) => Number(b.givenBy?.campaignId === id) - Number(a.givenBy?.campaignId === id),
+  )
+})
+
+const anyBringable = computed(() => props.characters.some(canBring))
+
+function confirmRemove(character: Character) {
+  if (confirm(`Delete ${character.name || 'this character'}? This can't be undone.`)) {
+    emit('remove', character.id)
+  }
+}
+</script>
+
+<template>
+  <section class="stack">
+    <h1>{{ campaign ? campaign.name : 'Your characters' }}</h1>
+    <p v-if="campaign?.description" class="campaign-description">{{ campaign.description }}</p>
+
+    <div class="action-cards">
+      <button type="button" class="panel action-card" :disabled="!canCreate" @click="emit('create')">
+        <strong>Make a character</strong>
+        <span>
+          {{ canCreate ? 'Build a new one, step by step.' : 'Your GM hands out the characters in this campaign.' }}
+        </span>
+      </button>
+      <button v-if="!joined" type="button" class="panel action-card" @click="emit('join')">
+        <strong>Join a game</strong>
+        <span>Type the code your GM gives you, and bring a character.</span>
+      </button>
+    </div>
+
+    <nav v-if="campaign" class="tabs" role="tablist" aria-label="Your campaign">
+      <button
+        role="tab"
+        :aria-selected="shownTab === 'characters'"
+        :class="{ active: shownTab === 'characters' }"
+        @click="emit('tab', 'characters')"
+      >
+        Characters
+      </button>
+      <button
+        role="tab"
+        :aria-selected="shownTab === 'encyclopedia'"
+        :class="{ active: shownTab === 'encyclopedia' }"
+        @click="emit('tab', 'encyclopedia')"
+      >
+        Encyclopedia <span class="tab-count">{{ campaign.lore.length }}</span>
+      </button>
+    </nav>
+
+    <div v-if="shownTab === 'encyclopedia' && campaign" role="tabpanel">
+      <CampaignEncyclopedia :entries="campaign.lore" />
+    </div>
+
+    <div v-else class="stack" role="tabpanel">
+      <h2 v-if="campaign" class="section-title">Your characters</h2>
+
+      <template v-if="inLobby && !joined?.characterId">
+        <p v-if="anyBringable" class="lobby-pick">
+          Pick the character you bring to <strong>{{ campaign?.name || 'the lobby' }}</strong
+          >{{ canCreate ? ', or make a new one.' : '.' }}
+        </p>
+        <p v-else-if="!canCreate" class="lobby-pick">
+          Your GM hands out the characters in this campaign: wait for them to send you one.
+        </p>
+      </template>
+
+      <p v-if="characters.length === 0" class="muted">No characters yet.</p>
+
+      <ul class="character-list">
+        <li
+          v-for="character in sorted"
+          :key="character.id"
+          class="panel row between"
+          :class="{ brought: inLobby && joined?.characterId === character.id }"
+        >
+          <button class="character-link" @click="emit('open', character.id)">
+            <strong>{{ character.name || 'Unnamed' }}</strong>
+            <span class="muted">
+              {{ character.species || 'No species' }} · {{ describeDice(character.dice) }}
+            </span>
+            <span v-if="character.givenBy" class="muted small">Ready-to-go, from a GM</span>
+          </button>
+          <div class="row">
+            <template v-if="inLobby">
+              <span v-if="joined?.characterId === character.id" class="brought-tag">Bringing</span>
+              <button v-else-if="canBring(character)" class="small primary" @click="emit('bring', character.id)">
+                Bring
+              </button>
+              <span v-else class="muted small">Not for this campaign</span>
+            </template>
+            <button class="danger small" @click="confirmRemove(character)">Delete</button>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </section>
+</template>

@@ -1,0 +1,411 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import BackgroundPicker from './BackgroundPicker.vue'
+import CharacterSummary from './CharacterSummary.vue'
+import DiceBuilder from './DiceBuilder.vue'
+import HelpButton from './HelpButton.vue'
+import PointSpender from './PointSpender.vue'
+import SpellPicker from './SpellPicker.vue'
+import ProficiencyBlock from './ProficiencyBlock.vue'
+import ReviewLoadout from './ReviewLoadout.vue'
+import MagicDiamond from './MagicDiamond.vue'
+import StatRow from './StatRow.vue'
+import TraitPicker from './TraitPicker.vue'
+import WeaponCard from './WeaponCard.vue'
+import { PROFICIENCY_GROUPS } from '../data/proficiencies'
+import {
+  EXTRA_PROFICIENCY_POINTS,
+  EXTRA_STAT_POINTS,
+  MAX_DICE,
+  MAX_LEVELS,
+  MIN_LEVELS,
+  NO_WEAPON_STAT_POINTS,
+  TRAIT_PICK,
+} from '../data/rules'
+import { SPECIES } from '../data/species'
+import { findSpell, missingNeeds } from '../data/spells'
+import { STATS } from '../data/stats'
+import { countPicked } from '../data/traits'
+import { findCard, FISTS, isUnarmed, SHIELD_CARDS, WEAPON_CARDS } from '../data/weapons'
+import { canHoldShield, computeSheet, copyCharacter, newCharacter } from '../logic/character'
+import { diceCost } from '../logic/dice'
+import { pointBudget, pointsSpent, takesPoints } from '../logic/points'
+import type { Character, Weapon } from '../types'
+
+const props = defineProps<{ initial?: Character }>()
+const emit = defineEmits<{ save: [character: Character]; cancel: [] }>()
+
+const draft = ref<Character>(props.initial ? copyCharacter(props.initial) : newCharacter())
+
+// Extra points come last: taking no weapon gives more stat points, and a point can unlock a weapon or a spell.
+const steps = ['Who you are', 'Background', 'Traits', 'Energy dice', 'Equipment', 'Magic', 'Extra points', 'Review'] as const
+const step = ref(0)
+const current = computed(() => steps[step.value])
+
+const sheet = computed(() => computeSheet(draft.value))
+
+// Older saves have no shield slot, spells or extra points yet.
+draft.value.shield ??= null
+draft.value.extraPoints ??= {}
+
+const spells = computed({
+  get: () => draft.value.spells ?? [],
+  set: (names: string[]) => {
+    draft.value.spells = names
+  },
+})
+
+// ---------- Extra points ----------
+
+const extraPoints = computed({
+  get: () => draft.value.extraPoints ?? {},
+  set: (points: Record<string, number>) => {
+    draft.value.extraPoints = points
+  },
+})
+
+const STAT_GROUPS = [{ name: 'Stats', names: STATS }]
+const PROFICIENCY_NAMES = PROFICIENCY_GROUPS.map((group) => ({
+  name: group.name,
+  names: group.proficiencies.map((p) => p.name),
+}))
+
+const unarmed = computed(() => isUnarmed(draft.value.weapon))
+const budget = computed(() => pointBudget(draft.value))
+const spent = computed(() => pointsSpent(draft.value))
+const statsLeft = computed(() => budget.value.stats - spent.value.stats)
+const proficienciesLeft = computed(() => budget.value.proficiencies - spent.value.proficiencies)
+
+/** "2 of 3 left", "All spent", "1 too many" */
+function describeLeft(left: number, of: number): string {
+  if (left > 0) return `${left} of ${of} left`
+  return left === 0 ? 'All spent' : `${-left} too many`
+}
+
+/** The pill's colour: points to spend, all spent, or too many. */
+const pillState = (left: number) => (left > 0 ? 'to-spend' : left === 0 ? 'done' : 'over')
+
+// ---------- Equipment ----------
+
+const levelIn = (proficiency: string) => sheet.value.proficiencies[proficiency] ?? 0
+
+/** Whether a card can be listed: you have its proficiency, or it's the one picked. */
+const listed = (card: Weapon, picked: string | null | undefined) => levelIn(card.proficiency) > 0 || card.name === picked
+
+/** Weapons you have a proficiency for, grouped by it. Your fists are "No weapon". */
+const weaponGroups = computed(() => {
+  const groups: { proficiency: string; cards: Weapon[] }[] = []
+  for (const card of WEAPON_CARDS) {
+    if (card.name === FISTS || !listed(card, draft.value.weapon)) continue
+    const group = groups.find((g) => g.proficiency === card.proficiency)
+    if (group) group.cards.push(card)
+    else groups.push({ proficiency: card.proficiency, cards: [card] })
+  }
+  return groups
+})
+
+const shieldChoices = computed(() => SHIELD_CARDS.filter((card) => listed(card, draft.value.shield)))
+
+/** Weapons and shields left out of the lists: you don't have their proficiency yet. */
+const notListed = computed(
+  () =>
+    WEAPON_CARDS.filter((card) => card.name !== FISTS && !listed(card, draft.value.weapon)).length +
+    SHIELD_CARDS.filter((card) => !listed(card, draft.value.shield)).length,
+)
+
+const fistsLevel = computed(() => levelIn(findCard(FISTS)?.proficiency ?? 'Unarmed'))
+
+const shieldAllowed = computed(() => canHoldShield(findCard(draft.value.weapon)))
+
+// Picking a 2-hand weapon puts the shield away.
+watch(shieldAllowed, (allowed) => {
+  if (!allowed) draft.value.shield = null
+})
+
+// ---------- Energy dice ----------
+
+const levelsLeft = computed(() => draft.value.levels - diceCost(draft.value.dice))
+
+const levels = computed({
+  get: () => draft.value.levels,
+  set: (value: number) => {
+    const n = Math.round(Number(value))
+    draft.value.levels = Number.isFinite(n)
+      ? Math.min(MAX_LEVELS, Math.max(MIN_LEVELS, n))
+      : MIN_LEVELS
+  },
+})
+
+// ---------- To do ----------
+
+/** Something still to do before saving, and the step where it's done. */
+interface Todo {
+  text: string
+  step: (typeof steps)[number]
+  /** Stops you saving. Otherwise it's only worth a look: the GM may allow it. */
+  blocking: boolean
+}
+
+const todos = computed<Todo[]>(() => {
+  const list: Todo[] = []
+  const must = (text: string, step: Todo['step']) => list.push({ text, step, blocking: true })
+  const look = (text: string, step: Todo['step']) => list.push({ text, step, blocking: false })
+
+  if (!draft.value.name.trim()) must('Give your character a name.', 'Who you are')
+  if (!draft.value.species) must('Pick a species.', 'Who you are')
+  if (!draft.value.childhood) look('Pick a childhood background.', 'Background')
+  if (!draft.value.youngAdult) look('Pick a young adult background.', 'Background')
+  const picked = countPicked(draft.value.traits)
+  if (picked !== TRAIT_PICK) look(`You have picked ${picked} of ${TRAIT_PICK} traits.`, 'Traits')
+
+  if (statsLeft.value > 0) look(`${statsLeft.value} stat point(s) not spent yet.`, 'Extra points')
+  if (statsLeft.value < 0)
+    must(
+      `You put ${spent.value.stats} extra points in stats, but have ${budget.value.stats}` +
+        (unarmed.value ? '.' : `: the ${NO_WEAPON_STAT_POINTS} extra are only for taking no weapon.`),
+      'Extra points',
+    )
+  if (proficienciesLeft.value > 0) look(`${proficienciesLeft.value} proficiency point(s) not spent yet.`, 'Extra points')
+  if (proficienciesLeft.value < 0)
+    must(`You put ${spent.value.proficiencies} extra points in proficiencies, but have ${budget.value.proficiencies}.`, 'Extra points')
+  for (const name of Object.keys(extraPoints.value)) {
+    const holder = sheet.value.traits.find((trait) => trait.fixed && name in trait.fixed)
+    if (holder && takesPoints(name))
+      look(`Your points in ${name} do nothing: ${holder.name} keeps it at ${holder.fixed?.[name]}.`, 'Extra points')
+  }
+
+  if (levelsLeft.value < 0) must('Your dice cost more levels than you have.', 'Energy dice')
+  if (levelsLeft.value > 0) look(`${levelsLeft.value} level(s) not spent on dice yet.`, 'Energy dice')
+  for (const { card, level } of sheet.value.cards) {
+    if (level === 0) look(`You can't use your ${card.name} yet: ${card.proficiency} is 0.`, 'Equipment')
+  }
+  if (spells.value.length > sheet.value.spellSlots)
+    must(`You hold ${spells.value.length} spells, but with ${draft.value.levels} levels you can hold ${sheet.value.spellSlots}.`, 'Magic')
+  for (const name of spells.value) {
+    const spell = findSpell(name)
+    const missing = spell ? missingNeeds(spell, sheet.value) : []
+    if (missing.length) must(`${name} needs ${missing.join(', ')}.`, 'Magic')
+  }
+  const emptySlots = sheet.value.spellSlots - spells.value.length
+  if (emptySlots > 0) look(`${emptySlots} spell slot(s) still empty.`, 'Magic')
+  return list
+})
+
+const blockingCount = computed(() => todos.value.filter((todo) => todo.blocking).length)
+
+function goTo(label: Todo['step']) {
+  step.value = steps.indexOf(label)
+  window.scrollTo({ top: 0 })
+}
+
+function submit() {
+  emit('save', copyCharacter(draft.value))
+}
+</script>
+
+<template>
+  <section>
+    <h1>{{ initial ? 'Edit character' : 'New character' }}</h1>
+
+    <ol class="steps">
+      <li v-for="(label, i) in steps" :key="label">
+        <button :class="{ active: i === step }" @click="step = i">{{ i + 1 }}. {{ label }}</button>
+      </li>
+    </ol>
+
+    <!-- The numbers so far, above every step but the review (which shows them in full) -->
+    <CharacterSummary v-if="step < steps.length - 1" :sheet="sheet" />
+
+    <div v-if="current === 'Who you are'" class="panel stack">
+      <label>
+        Name
+        <input v-model="draft.name" placeholder="Name" />
+      </label>
+      <label>
+        Species
+        <select v-model="draft.species">
+          <option value="" disabled>Pick a species</option>
+          <template v-for="species in SPECIES" :key="species.name">
+            <optgroup v-if="species.subspecies" :label="species.name">
+              <option v-for="sub in species.subspecies" :key="sub.name" :value="sub.name">{{ sub.name }}</option>
+            </optgroup>
+            <option v-else :value="species.name">{{ species.name }}</option>
+          </template>
+        </select>
+      </label>
+    </div>
+
+    <div v-else-if="current === 'Background'" class="stack">
+      <BackgroundPicker v-model="draft.childhood" kind="childhood" />
+      <BackgroundPicker v-model="draft.youngAdult" kind="young adult" />
+    </div>
+
+    <TraitPicker v-else-if="current === 'Traits'" v-model="draft.traits" />
+
+    <div v-else-if="current === 'Energy dice'" class="panel stack">
+      <div class="panel-head">
+        <h2>Energy dice</h2>
+      </div>
+      <HelpButton title="Energy dice">
+        <p>Your levels buy your energy dice. A normal campaign starts at 2 levels; some start at 3.</p>
+        <p>
+          Each level adds a d4, or upgrades one die a step: d4 → d6 → d8 → d10 → d12. At most {{ MAX_DICE }} dice.
+        </p>
+        <p>More dice means more actions; bigger dice mean stronger attacks.</p>
+      </HelpButton>
+      <label>
+        Levels
+        <input v-model.number="levels" type="number" :min="MIN_LEVELS" :max="MAX_LEVELS" />
+      </label>
+      <DiceBuilder v-model="draft.dice" :levels="draft.levels" />
+    </div>
+
+    <div v-else-if="current === 'Equipment'" class="panel stack">
+      <div class="two-columns">
+        <label>
+          Weapon
+          <select v-model="draft.weapon">
+            <option :value="null">No weapon: your fists</option>
+            <optgroup
+              v-for="group in weaponGroups"
+              :key="group.proficiency"
+              :label="`${group.proficiency} ${levelIn(group.proficiency)}`"
+            >
+              <option v-for="weapon in group.cards" :key="weapon.name" :value="weapon.name">
+                {{ weapon.name }} ({{ weapon.hands }} {{ weapon.hands === 1 ? 'hand' : 'hands' }})
+              </option>
+            </optgroup>
+          </select>
+        </label>
+        <label>
+          Shield
+          <select v-model="draft.shield" :disabled="!shieldAllowed">
+            <option :value="null">None</option>
+            <option v-for="shield in shieldChoices" :key="shield.name" :value="shield.name">
+              {{ shield.name }} ({{ shield.proficiency }} {{ levelIn(shield.proficiency) }})
+            </option>
+          </select>
+        </label>
+      </div>
+      <p class="muted small">
+        {{ shieldAllowed ? 'A shield goes next to a 1-hand weapon.' : "A 2-hand weapon can't be used with a shield." }}
+        Your proficiency in a card's weapon type unlocks its actions: 🔒 ones come later.
+        <template v-if="notListed">
+          Only cards you have the proficiency for are listed: {{ notListed }} more need one you don't have yet. An
+          extra point in one, at the end, unlocks it.
+        </template>
+      </p>
+      <p class="small">
+        <template v-if="unarmed">
+          <strong>No weapon:</strong> you fight with your fists (Unarmed {{ fistsLevel }}), and get
+          {{ NO_WEAPON_STAT_POINTS }} more stat points to spend in Extra points.
+        </template>
+        <template v-else>
+          <strong>No weapon?</strong> Fighting with your fists gives you {{ NO_WEAPON_STAT_POINTS }} more stat points.
+        </template>
+      </p>
+      <p v-if="statsLeft < 0" class="small error">
+        You've put {{ spent.stats }} extra points in stats, but with a weapon you have {{ budget.stats }}: take
+        {{ -statsLeft }} back in Extra points.
+      </p>
+      <div class="card-stack">
+        <WeaponCard v-for="{ card, level } in sheet.cards" :key="card.name" :weapon="card" :level="level" />
+      </div>
+    </div>
+
+    <SpellPicker v-else-if="current === 'Magic'" v-model="spells" :slots="sheet.spellSlots" :holdings="sheet" />
+
+    <div v-else-if="current === 'Extra points'" class="panel stack">
+      <div class="panel-head">
+        <h2>Extra points</h2>
+      </div>
+      <HelpButton title="Extra points">
+        <p>
+          The last thing to do: put a few points where you like. {{ EXTRA_STAT_POINTS }} go into your stats and
+          {{ EXTRA_PROFICIENCY_POINTS }} into any proficiencies, the kinds of blue magic included. Spread them out, or put
+          them all in one.
+        </p>
+        <p>Magic values (green, blue, yellow and black) can't take points.</p>
+        <p>
+          With no weapon you get {{ NO_WEAPON_STAT_POINTS }} more stat points. A point in a weapon proficiency unlocks
+          that kind of weapon in Equipment, and a point in a kind of magic can unlock spells.
+        </p>
+      </HelpButton>
+
+      <div class="point-pool">
+        <div class="panel-head">
+          <h3>Stats</h3>
+          <span class="points-pill" :class="pillState(statsLeft)">{{ describeLeft(statsLeft, budget.stats) }}</span>
+        </div>
+        <PointSpender v-model="extraPoints" :groups="STAT_GROUPS" :left="statsLeft" :values="sheet.stats" />
+      </div>
+
+      <div class="point-pool">
+        <div class="panel-head">
+          <h3>Proficiencies</h3>
+          <span class="points-pill" :class="pillState(proficienciesLeft)">
+            {{ describeLeft(proficienciesLeft, budget.proficiencies) }}
+          </span>
+        </div>
+        <PointSpender
+          v-model="extraPoints"
+          :groups="PROFICIENCY_NAMES"
+          :left="proficienciesLeft"
+          :values="sheet.proficiencies"
+          pick-from-list
+        />
+      </div>
+    </div>
+
+    <div v-else class="stack">
+      <div v-if="todos.length" class="panel stack">
+        <div class="panel-head">
+          <h2>To do</h2>
+          <span class="muted small">
+            {{ blockingCount ? `${blockingCount} to fix before you can save` : 'You can save, but have a look first' }}
+          </span>
+        </div>
+        <HelpButton title="To do">
+          <p><span class="todo-key blocking">Red</span>: must be fixed before you can save.</p>
+          <p><span class="todo-key">Amber</span>: worth a look, but your GM may allow it.</p>
+          <p>Click one to go to the step where you fix it.</p>
+        </HelpButton>
+        <ul class="todo-list">
+          <li v-for="todo in todos" :key="todo.text">
+            <button class="todo" :class="{ blocking: todo.blocking }" @click="goTo(todo.step)">
+              <span>{{ todo.text }}</span>
+              <span class="todo-step">{{ todo.step }} →</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Stats</h2>
+        </div>
+        <HelpButton title="Stats">
+          <p>Health, your five stats and your four magic values. Hover a number to see where it comes from.</p>
+          <p>
+            The magic values (green on top, blue left, yellow right, black at the bottom) are the most charge you can
+            hold in each colour, for casting spells.
+          </p>
+        </HelpButton>
+        <div class="stats-and-magic">
+          <StatRow :sheet="sheet" />
+          <MagicDiamond :values="sheet.magic" :sources="sheet.sources" caption="Magic" />
+        </div>
+      </div>
+      <ProficiencyBlock :sheet="sheet" />
+      <ReviewLoadout :sheet="sheet" />
+    </div>
+
+    <div class="row between actions">
+      <button @click="emit('cancel')">Cancel</button>
+      <div class="row">
+        <button :disabled="step === 0" @click="step--">Back</button>
+        <button v-if="step < steps.length - 1" class="primary" @click="step++">Next</button>
+        <button v-else class="primary" :disabled="blockingCount > 0" @click="submit">Save character</button>
+      </div>
+    </div>
+  </section>
+</template>

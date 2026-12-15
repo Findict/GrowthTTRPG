@@ -1,0 +1,242 @@
+import { ref, watch } from 'vue'
+import { copyCharacter, newId } from './character'
+import type { Encounter, Enemy } from './encounters'
+import type { Character } from '../types'
+
+// GM mode: the GM's campaigns, saved in the GM's browser.
+// Each campaign keeps a copy of every character brought to its lobby: the last version the GM saw. Players keep
+// their own characters; the GM's copy is there to help them recover one.
+
+export interface CampaignCharacter {
+  character: Character
+  /** The name the player joined with. */
+  player: string
+  /** When the GM got this version. */
+  savedAt: string
+}
+
+export interface CampaignSettings {
+  /** Players may bring their own characters, and make new ones. Off: they play the ready-to-go characters the GM sends. */
+  ownCharacters: boolean
+}
+
+export type LoreKind = 'location' | 'person' | 'group' | 'creature' | 'history' | 'other'
+
+export const LORE_KINDS: { kind: LoreKind; label: string; plural: string }[] = [
+  { kind: 'location', label: 'Location', plural: 'Locations' },
+  { kind: 'person', label: 'Person', plural: 'People' },
+  { kind: 'group', label: 'Group', plural: 'Groups and factions' },
+  { kind: 'creature', label: 'Creature', plural: 'Creatures' },
+  { kind: 'history', label: 'History', plural: 'History' },
+  { kind: 'other', label: 'Other', plural: 'Other' },
+]
+
+/** A page of the campaign's encyclopedia: a location, a person, a bit of history. */
+export interface LoreEntry {
+  id: string
+  kind: LoreKind
+  name: string
+  /** What players read, once it's shown to them. */
+  text: string
+  /** For the GM only: never sent to players. */
+  secret: string
+  /** Shown to players, in their encyclopedia. */
+  shared: boolean
+  updatedAt: string
+}
+
+/** What players get of a lore entry: no secrets. */
+export type SharedLore = Pick<LoreEntry, 'id' | 'kind' | 'name' | 'text'>
+
+export interface Campaign {
+  id: string
+  name: string
+  description: string
+  settings: CampaignSettings
+  /** The lobby code it's hosted under, kept so players can reconnect with the same code. */
+  lobbyCode?: string
+  /** Copies of the characters players brought. */
+  characters: CampaignCharacter[]
+  /** Ready-to-go characters the GM made, to give to players. */
+  ready: Character[]
+  lore: LoreEntry[]
+  /** Encounters (draft) */
+  enemies: Enemy[]
+  encounters: Encounter[]
+  createdAt: string
+  updatedAt: string
+}
+
+const STORAGE_KEY = 'tomes-and-homes.campaigns'
+
+/** Campaigns saved by an older version miss the newer parts. */
+function complete(campaign: Partial<Campaign>): Campaign {
+  return {
+    ...(campaign as Campaign),
+    settings: { ownCharacters: true, ...campaign.settings },
+    characters: campaign.characters ?? [],
+    ready: campaign.ready ?? [],
+    lore: campaign.lore ?? [],
+    enemies: campaign.enemies ?? [],
+    encounters: campaign.encounters ?? [],
+  }
+}
+
+function load(): Campaign[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    return raw ? (JSON.parse(raw) as Partial<Campaign>[]).map(complete) : []
+  } catch {
+    return []
+  }
+}
+
+const campaigns = ref<Campaign[]>(load())
+
+watch(campaigns, (list) => localStorage.setItem(STORAGE_KEY, JSON.stringify(list)), { deep: true })
+
+// The app open in another tab: keep up with its changes, so neither overwrites the other.
+window.addEventListener('storage', (event) => {
+  if (event.key === STORAGE_KEY) campaigns.value = load()
+})
+
+/** Replaces the item with the same id, or adds it. */
+function upsert<T extends { id: string }>(list: T[], item: T) {
+  const index = list.findIndex((existing) => existing.id === item.id)
+  if (index === -1) list.push(item)
+  else list[index] = item
+}
+
+/** A plain copy, so later edits to the original don't reach the saved one. */
+function plain<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+export function useCampaigns() {
+  function find(id: string): Campaign | undefined {
+    return campaigns.value.find((campaign) => campaign.id === id)
+  }
+
+  /** Changes a campaign, if it still exists, and marks it changed. */
+  function change(id: string, apply: (campaign: Campaign) => void) {
+    const campaign = find(id)
+    if (!campaign) return
+    apply(campaign)
+    campaign.updatedAt = new Date().toISOString()
+  }
+
+  function create(name: string, description: string): Campaign {
+    const now = new Date().toISOString()
+    campaigns.value.push(
+      complete({ id: newId(), name, description, createdAt: now, updatedAt: now }),
+    )
+    return campaigns.value[campaigns.value.length - 1]
+  }
+
+  function update(id: string, changes: Partial<Pick<Campaign, 'name' | 'description' | 'lobbyCode'>>) {
+    change(id, (campaign) => Object.assign(campaign, changes))
+  }
+
+  function setSettings(id: string, settings: Partial<CampaignSettings>) {
+    change(id, (campaign) => Object.assign(campaign.settings, settings))
+  }
+
+  function remove(id: string) {
+    campaigns.value = campaigns.value.filter((campaign) => campaign.id !== id)
+  }
+
+  // ---------- Players' characters ----------
+
+  /** Saves the GM's copy of a character: the version just received from its player. */
+  function keepCopy(campaignId: string, character: Character, player: string) {
+    change(campaignId, (campaign) => {
+      const copy: CampaignCharacter = { character: copyCharacter(character), player, savedAt: new Date().toISOString() }
+      const index = campaign.characters.findIndex((c) => c.character.id === character.id)
+      if (index === -1) campaign.characters.push(copy)
+      else campaign.characters[index] = copy
+    })
+  }
+
+  function removeCopy(campaignId: string, characterId: string) {
+    change(campaignId, (campaign) => {
+      campaign.characters = campaign.characters.filter((c) => c.character.id !== characterId)
+    })
+  }
+
+  // ---------- Ready-to-go characters ----------
+
+  function saveReady(campaignId: string, character: Character) {
+    change(campaignId, (campaign) =>
+      upsert(campaign.ready, { ...copyCharacter(character), updatedAt: new Date().toISOString() }),
+    )
+  }
+
+  function removeReady(campaignId: string, characterId: string) {
+    change(campaignId, (campaign) => {
+      campaign.ready = campaign.ready.filter((c) => c.id !== characterId)
+    })
+  }
+
+  // ---------- Lore ----------
+
+  function saveLore(campaignId: string, entry: LoreEntry) {
+    change(campaignId, (campaign) => upsert(campaign.lore, { ...plain(entry), updatedAt: new Date().toISOString() }))
+  }
+
+  function removeLore(campaignId: string, entryId: string) {
+    change(campaignId, (campaign) => {
+      campaign.lore = campaign.lore.filter((entry) => entry.id !== entryId)
+      for (const encounter of campaign.encounters) if (encounter.locationId === entryId) encounter.locationId = null
+    })
+  }
+
+  // ---------- Encounters (draft) ----------
+
+  function saveEnemy(campaignId: string, enemy: Enemy) {
+    change(campaignId, (campaign) => upsert(campaign.enemies, plain(enemy)))
+  }
+
+  function removeEnemy(campaignId: string, enemyId: string) {
+    change(campaignId, (campaign) => {
+      campaign.enemies = campaign.enemies.filter((enemy) => enemy.id !== enemyId)
+      for (const encounter of campaign.encounters)
+        encounter.enemies = encounter.enemies.filter((e) => e.enemyId !== enemyId)
+    })
+  }
+
+  function saveEncounter(campaignId: string, encounter: Encounter) {
+    change(campaignId, (campaign) => upsert(campaign.encounters, plain(encounter)))
+  }
+
+  function removeEncounter(campaignId: string, encounterId: string) {
+    change(campaignId, (campaign) => {
+      campaign.encounters = campaign.encounters.filter((encounter) => encounter.id !== encounterId)
+    })
+  }
+
+  return {
+    campaigns,
+    find,
+    create,
+    update,
+    setSettings,
+    remove,
+    keepCopy,
+    removeCopy,
+    saveReady,
+    removeReady,
+    saveLore,
+    removeLore,
+    saveEnemy,
+    removeEnemy,
+    saveEncounter,
+    removeEncounter,
+  }
+}
+
+/** What players in the lobby get of a campaign. Secrets and unshared lore stay with the GM. */
+export function sharedLore(campaign: Campaign): SharedLore[] {
+  return campaign.lore
+    .filter((entry) => entry.shared)
+    .map(({ id, kind, name, text }) => ({ id, kind, name, text }))
+}

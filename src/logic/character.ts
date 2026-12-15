@@ -1,0 +1,214 @@
+import { DEFAULT_LEVELS, MAX_PROFICIENCY, spellSlotsFor } from '../data/rules'
+import { findBackground } from '../data/backgrounds'
+import { isMagicName, MAGIC_NAMES } from '../data/magic'
+import { ALL_PROFICIENCIES } from '../data/proficiencies'
+import { speciesStart } from '../data/species'
+import { findSpell } from '../data/spells'
+import { STATS } from '../data/stats'
+import { TRAITS } from '../data/traits'
+import { findCard, FISTS, isUnarmed } from '../data/weapons'
+import { takesPoints } from './points'
+import type {
+  Background,
+  Character,
+  CharacterSheet,
+  DieSize,
+  EquippedCard,
+  MagicName,
+  SourceLine,
+  Spell,
+  StatName,
+  Trait,
+  Weapon,
+} from '../types'
+
+export function newId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+}
+
+export function newCharacter(): Character {
+  const now = new Date().toISOString()
+  return {
+    id: newId(),
+    name: '',
+    species: '',
+    childhood: '',
+    youngAdult: '',
+    traits: [],
+    levels: DEFAULT_LEVELS,
+    dice: [4, 4],
+    weapon: null,
+    shield: null,
+    spells: [],
+    extraPoints: {},
+    experience: {},
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+/** A plain copy, safe to edit without touching the original. */
+export function copyCharacter(character: Character): Character {
+  return JSON.parse(JSON.stringify(character)) as Character
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+
+/**
+ * Works out a character's numbers. Everything starts at 0; then their species, background and traits.
+ * Every change is also written down in `sources`, so the sheet can show where a number comes from.
+ */
+export function computeSheet(character: Character): CharacterSheet {
+  const traits = character.traits
+    .map((name) => TRAITS.find((trait) => trait.name === name))
+    .filter((trait): trait is Trait => trait !== undefined)
+
+  let health = 0
+  let movement = 0
+  const stats = Object.fromEntries(STATS.map((stat) => [stat, 0])) as Record<StatName, number>
+  const magic = Object.fromEntries(MAGIC_NAMES.map((name) => [name, 0])) as Record<MagicName, number>
+  const proficiencies: Record<string, number> = Object.fromEntries(ALL_PROFICIENCIES.map((p) => [p.name, 0]))
+  const isStat = (name: string): name is StatName => name in stats
+
+  const sources: Record<string, SourceLine[]> = { Health: [], Movement: [] }
+  for (const stat of STATS) sources[stat] = []
+  for (const name of MAGIC_NAMES) sources[name] = []
+  for (const p of ALL_PROFICIENCIES) sources[p.name] = []
+
+  /** Whether the name is Health, Movement, a stat, a magic value or a proficiency. Anything else is ignored. */
+  const known = (name: string) =>
+    name === 'Health' || name === 'Movement' || isStat(name) || isMagicName(name) || name in proficiencies
+
+  function write(name: string, value: number) {
+    if (name === 'Health') health = value
+    else if (name === 'Movement') movement = value
+    else if (isStat(name)) stats[name] = value
+    else if (isMagicName(name)) magic[name] = value
+    else proficiencies[name] = value
+  }
+
+  function read(name: string): number {
+    if (name === 'Health') return health
+    if (name === 'Movement') return movement
+    if (isStat(name)) return stats[name]
+    return isMagicName(name) ? magic[name] : proficiencies[name]
+  }
+
+  function add(name: string, label: string, amount: number) {
+    if (!known(name)) return
+    write(name, read(name) + amount)
+    sources[name].push({ label, amount, kind: 'add' })
+  }
+
+  function set(name: string, label: string, value: number) {
+    if (!known(name)) return
+    write(name, value)
+    sources[name].push({ label, amount: value, kind: 'set' })
+  }
+
+  // Species, then subspecies: they set the starting values. A subspecies replaces some of its species' values.
+  for (const { label, start } of speciesStart(character.species)) {
+    for (const [name, value] of Object.entries(start)) {
+      if (!known(name)) continue
+      write(name, value)
+      sources[name] = [{ label, amount: value, kind: 'base' }]
+    }
+  }
+
+  // Backgrounds, childhood then young adult: add to proficiencies, and a few to magic values.
+  const backgrounds = [
+    findBackground(character.childhood, 'childhood'),
+    findBackground(character.youngAdult, 'young adult'),
+  ].filter((background): background is Background => background !== undefined)
+  for (const background of backgrounds) {
+    for (const [name, change] of Object.entries(background.mods)) add(name, background.name, change)
+  }
+
+  // Extra points: stats and proficiencies only.
+  for (const [name, amount] of Object.entries(character.extraPoints ?? {})) {
+    if (amount > 0 && takesPoints(name)) add(name, 'Your points', amount)
+  }
+
+  for (const trait of traits) {
+    for (const [name, change] of Object.entries(trait.mods ?? {})) add(name, trait.name, change)
+  }
+  for (const trait of traits) {
+    for (const [name, value] of Object.entries(trait.fixed ?? {})) set(name, trait.name, value)
+  }
+
+  // Nothing goes below 0. Proficiencies stop at 20. Magic values have no maximum yet.
+  if (health < 0) {
+    health = 0
+    sources.Health.push({ label: 'Minimum', amount: 0, kind: 'limit' })
+  }
+  if (movement < 0) {
+    movement = 0
+    sources.Movement.push({ label: 'Minimum', amount: 0, kind: 'limit' })
+  }
+  for (const stat of STATS) {
+    if (stats[stat] < 0) {
+      stats[stat] = 0
+      sources[stat].push({ label: 'Minimum', amount: 0, kind: 'limit' })
+    }
+  }
+  for (const name of MAGIC_NAMES) {
+    if (magic[name] < 0) {
+      magic[name] = 0
+      sources[name].push({ label: 'Minimum', amount: 0, kind: 'limit' })
+    }
+  }
+  for (const { name } of ALL_PROFICIENCIES) {
+    const limited = clamp(proficiencies[name], 0, MAX_PROFICIENCY)
+    if (limited !== proficiencies[name]) {
+      proficiencies[name] = limited
+      sources[name].push({ label: limited === 0 ? 'Minimum' : 'Maximum', amount: limited, kind: 'limit' })
+    }
+  }
+
+  const bonusDice: DieSize[] = traits.flatMap((trait) => trait.bonusDice ?? [])
+
+  const cards = withLevels(equippedCards(character), proficiencies)
+
+  const spells = (character.spells ?? [])
+    .map(findSpell)
+    .filter((spell): spell is Spell => spell !== undefined)
+
+  return {
+    stats,
+    magic,
+    proficiencies,
+    sources,
+    experience: { ...(character.experience ?? {}) },
+    health,
+    movement,
+    backgrounds,
+    traits,
+    bonusDice,
+    cards,
+    spells,
+    spellSlots: spellSlotsFor(character.levels),
+  }
+}
+
+/**
+ * The weapon, then the shield. No weapon means your fists, and so does dropping your weapon in a fight.
+ * A shield only counts next to a 1-hand weapon.
+ */
+export function equippedCards(character: Character, droppedWeapon = false): Weapon[] {
+  const weapon = findCard(droppedWeapon || isUnarmed(character.weapon) ? FISTS : character.weapon)
+  const shield = findCard(character.shield)
+  const list: Weapon[] = []
+  if (weapon?.kind === 'weapon') list.push(weapon)
+  if (shield?.kind === 'shield' && canHoldShield(weapon)) list.push(shield)
+  return list
+}
+
+/** Your proficiency with a card's weapon type unlocks its actions. Damage is on each action. */
+export function withLevels(cards: Weapon[], proficiencies: Record<string, number>): EquippedCard[] {
+  return cards.map((card) => ({ card, level: proficiencies[card.proficiency] ?? 0 }))
+}
+
+export function canHoldShield(weapon: Weapon | null): boolean {
+  return weapon === null || weapon.hands === 1
+}

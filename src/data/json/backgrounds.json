@@ -1,0 +1,127 @@
+[
+  {
+    "name": "City streets",
+    "kind": "childhood",
+    "description": "Grew up poor in the alleys of a big city.",
+    "mods": { "Pickpocketing": 2, "Sneaking": 2, "Lockpicking": 1, "Deception": 1, "Sprinting": 1, "Climbing": 1 }
+  },
+  {
+    "name": "Noble house",
+    "kind": "childhood",
+    "description": "Grew up with tutors, horses and fencing lessons.",
+    "mods": { "Persuasion": 2, "History": 2, "Riding": 1, "Performance": 1, "Swords": 1, "Perception": 1 }
+  },
+  {
+    "name": "The wilds",
+    "kind": "childhood",
+    "description": "Grew up far from any town.",
+    "mods": { "Survival": 2, "Climbing": 2, "Animal handling": 1, "Sneaking": 1, "Swimming": 1, "Perception": 1 }
+  },
+  {
+    "name": "Caravan",
+    "kind": "childhood",
+    "description": "Grew up on the road with a travelling caravan.",
+    "mods": { "Riding": 2, "Animal handling": 2, "Persuasion": 1, "Survival": 1, "Cooking": 1, "Perception": 1 }
+  },
+  {
+    "name": "Farmstead",
+    "kind": "childhood",
+    "description": "Grew up on a farm, with chores from sunrise.",
+    "mods": { "Animal handling": 2, "Crafting": 2, "Riding": 1, "Survival": 1, "Cooking": 1, "Sprinting": 1 }
+  },
+  {
+    "name": "Fishing village",
+    "kind": "childhood",
+    "description": "Grew up by the sea, in and out of the water.",
+    "mods": { "Swimming": 2, "Cooking": 1, "Crafting": 1, "Climbing": 1, "Perception": 1, "Survival": 1, "Jumping": 1 }
+  },
+  {
+    "name": "Mountain hold",
+    "kind": "childhood",
+    "description": "Grew up in a town carved into a mountain.",
+    "mods": { "Climbing": 2, "Smithing": 1, "Crafting": 1, "Survival": 1, "Perception": 1, "History": 1, "Jumping": 1 }
+  },
+  {
+    "name": "Market town",
+    "kind": "childhood",
+    "description": "Grew up among stalls, haggling and gossip.",
+    "mods": { "Persuasion": 2, "Deception": 1, "Perception": 1, "Cooking": 1, "Crafting": 1, "History": 1, "Performance": 1 }
+  },
+  {
+    "name": "Temple",
+    "kind": "childhood",
+    "description": "Grew up in a temple, among priests and pilgrims.",
+    "mods": { "History": 2, "Medicine": 2, "Persuasion": 1, "Perception": 1, "Performance": 1, "Cooking": 1 }
+  },
+  {
+    "name": "Mining town",
+    "kind": "childhood",
+    "description": "Grew up around the yellow-crystal mines.",
+    "mods": { "Engineering": 2, "Climbing": 2, "Crafting": 1, "Smithing": 1, "Perception": 1, "Unarmed": 1 }
+  },
+  {
+    "name": "Army camp",
+    "kind": "childhood",
+    "description": "Grew up following an army from camp to camp.",
+    "mods": { "Sprinting": 1, "Unarmed": 1, "Intimidation": 1, "Medicine": 1, "Riding": 1, "Survival": 1, "Cooking": 1, "Perception": 1 }
+  },
+  {
+    "name": "Weaponsmith",
+    "kind": "young adult",
+    "description": "Forged blades, axes and maces, and tested every one.",
+    "mods": { "Smithing": 5, "Crafting": 2, "Swords": 1, "Axes": 1, "Blunt weapons": 1 }
+  },
+  { "name": "Bowyer", "kind": "young adult", "description": "Made bows and arrows, and knew how to use them.", "mods": { "Crafting": 4, "Bows": 3, "Perception": 2, "Crossbows": 1 } },
+  { "name": "Farmhand", "kind": "young adult", "description": "Worked the fields and the herds for someone else.", "mods": { "Animal handling": 5, "Riding": 2, "Polearms": 2, "Cooking": 1 } },
+  { "name": "Trapper", "kind": "young adult", "description": "Caught furs to sell.", "mods": { "Traps": 5, "Sneaking": 2, "Bows": 2, "Survival": 1 } },
+  { "name": "Sailor", "kind": "young adult", "description": "Spent years on deck.", "mods": { "Swimming": 4, "Climbing": 2, "Daggers": 2, "Perception": 1, "Crafting": 1 } },
+  { "name": "Fisher", "kind": "young adult", "description": "Nets, harpoons and early mornings.", "mods": { "Polearms": 4, "Swimming": 2, "Cooking": 2, "Crafting": 1, "Perception": 1 } },
+  { "name": "Merchant", "kind": "young adult", "description": "Bought low, sold high.", "mods": { "Persuasion": 5, "Deception": 2, "Perception": 2, "History": 1 } },
+  { "name": "Soldier", "kind": "young adult", "description": "Marched, drilled and fought.", "mods": { "Swords": 4, "Shields": 3, "Polearms": 2, "Intimidation": 1 } },
+  { "name": "City watch", "kind": "young adult", "description": "Kept the peace, mostly.", "mods": { "Polearms": 4, "Perception": 2, "Intimidation": 2, "Unarmed": 1, "Persuasion": 1 } },
+  {
+    "name": "Healer",
+    "kind": "young adult",
+    "description": "Patched people up with herbs and a steady hand.",
+    "mods": { "Medicine": 5, "Green magic": 2, "Animal handling": 1, "Cooking": 1, "Persuasion": 1 }
+  },
+  { "name": "Scholar", "kind": "young adult", "description": "Read and copied old books for a living.", "mods": { "History": 5, "Persuasion": 2, "Medicine": 1, "Engineering": 1, "Perception": 1 } },
+  { "name": "Machinist", "kind": "young adult", "description": "Kept the yellow-crystal machines running.", "mods": { "Engineering": 5, "Yellow magic": 2, "Crafting": 2, "Lockpicking": 1 } },
+  { "name": "Innkeeper", "kind": "young adult", "description": "Fed travellers and threw out drunks.", "mods": { "Cooking": 5, "Persuasion": 2, "Unarmed": 2, "Intimidation": 1 } },
+  {
+    "name": "Street performer",
+    "kind": "young adult",
+    "description": "Sang, juggled and passed the hat.",
+    "mods": { "Performance": 4, "Thrown weapons": 2, "Deception": 2, "Jumping": 1, "Illusion magic": 1 }
+  },
+  { "name": "Duelist", "kind": "young adult", "description": "Spent every free hour at the fencing school.", "mods": { "Swords": 5, "Performance": 2, "Jumping": 1, "Sprinting": 1, "Persuasion": 1 } },
+  {
+    "name": "Hunter",
+    "kind": "young adult",
+    "description": "Hunted deer and boar, for the table and for sport.",
+    "mods": { "Bows": 4, "Sneaking": 2, "Survival": 2, "Animal handling": 1, "Perception": 1 }
+  },
+  { "name": "Brawler", "kind": "young adult", "description": "Fought in pits and taverns for a few coins.", "mods": { "Unarmed": 5, "Intimidation": 2, "Medicine": 1, "Sprinting": 1, "Jumping": 1 } },
+  { "name": "Woodcutter", "kind": "young adult", "description": "Felled trees all day, and split logs for fun.", "mods": { "Axes": 5, "Climbing": 2, "Crafting": 2, "Survival": 1 } },
+  {
+    "name": "Shepherd",
+    "kind": "young adult",
+    "description": "Watched the flock with a sling and a flute.",
+    "mods": { "Animal handling": 4, "Thrown weapons": 3, "Performance": 1, "Sprinting": 1, "Survival": 1 }
+  },
+  {
+    "name": "Squire",
+    "kind": "young adult",
+    "description": "Served a knight: held the horse, cleaned the armor, carried the shield.",
+    "mods": { "Riding": 4, "Shields": 3, "Swords": 2, "Animal handling": 1 }
+  },
+  { "name": "Temple guard", "kind": "young adult", "description": "Guarded a temple with mace and shield.", "mods": { "Blunt weapons": 5, "Shields": 2, "History": 1, "Medicine": 1, "Persuasion": 1 } },
+  { "name": "Militia", "kind": "young adult", "description": "Drilled with the town militia on the walls.", "mods": { "Crossbows": 5, "Perception": 2, "Shields": 1, "Crafting": 1, "Sprinting": 1 } },
+  {
+    "name": "Courier",
+    "kind": "young adult",
+    "description": "Carried letters from town to town, as fast as the horse would go.",
+    "mods": { "Riding": 5, "Sprinting": 2, "Daggers": 1, "Perception": 1, "History": 1 }
+  },
+  { "name": "Cutpurse", "kind": "young adult", "description": "Lifted purses at markets and fairs.", "mods": { "Pickpocketing": 5, "Daggers": 2, "Sneaking": 1, "Deception": 1, "Lockpicking": 1 } }
+]

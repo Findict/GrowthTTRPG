@@ -1,0 +1,73 @@
+import weaponsFile from './json/weapons.json'
+import { DATA_PROBLEMS, PROFICIENCY_NAMES, readList, type Entry } from './load'
+import type { RollRequirement, Weapon, WeaponAction } from '../types'
+
+// Weapon and shield cards: data/json/weapons.json, from the rules notes
+// Rules/Combat/Attacking/Melee Weapons, Ranged Weapons and Rules/Combat/Defending/Shields.
+// Each action unlocks at a proficiency (Rules/Equipment/Weapons#Unlocking actions): a basic weapon at 1, 2, 4, 7, 10
+// and 14, bigger and harder ones add a seventh at 18. Damage is the action's own number.
+//
+// In the file, an action's "roll" is { "dice": "single", "min": 2 } for 🎲 2+, { "dice": "combined", "min": 4 } for
+// 🎲🎲 4+, or { "dice": "combined", "opponentPlus": 1 } for 🎲🎲 their roll +1. "perTurn" is a number or "unlimited",
+// "damage" a number or null.
+
+function readRoll(roll: Entry): RollRequirement {
+  const dice = roll.oneOf('dice', ['single', 'combined'] as const)
+  if (roll.has('min') === roll.has('opponentPlus')) roll.fail('give either "min" or "opponentPlus"')
+  return roll.has('min') ? { dice, min: roll.number('min', { min: 1 }) } : { dice, opponentPlus: roll.number('opponentPlus') }
+}
+
+function readAction(action: Entry): WeaponAction {
+  return {
+    type: action.oneOf('type', ['action', 'reaction'] as const),
+    name: action.text('name'),
+    unlock: action.number('unlock', { min: 0 }),
+    roll: readRoll(action.object('roll')),
+    perTurn: action.raw('perTurn') === 'unlimited' ? 'unlimited' : action.number('perTurn', { min: 1 }),
+    damage: action.numberOrNull('damage', { min: 0 }),
+    effect: action.text('effect'),
+  }
+}
+
+function readCard(card: Entry): Weapon {
+  const weapon: Weapon = {
+    name: card.text('name'),
+    kind: card.oneOf('kind', ['weapon', 'shield'] as const),
+    proficiency: card.name('proficiency', PROFICIENCY_NAMES, 'proficiency'),
+    hands: card.oneOf('hands', [1, 2] as const),
+    range: card.oneOf('range', ['close', 'reach', 'short', 'long'] as const),
+    actions: card.list('actions').map(readAction),
+  }
+  if (card.has('notes')) weapon.notes = card.texts('notes')
+  return weapon
+}
+
+export const WEAPONS: Weapon[] = readList('weapons.json', weaponsFile, readCard)
+
+/** What you fight with when you have no weapon, or drop it: always with you. */
+export const FISTS = 'Fists'
+
+if (!WEAPONS.some((card) => card.name === FISTS && card.kind === 'weapon'))
+  DATA_PROBLEMS.push(`weapons.json: there's no "${FISTS}" weapon card. Characters without a weapon fight with it.`)
+
+export const WEAPON_CARDS = WEAPONS.filter((card) => card.kind === 'weapon')
+export const SHIELD_CARDS = WEAPONS.filter((card) => card.kind === 'shield')
+
+export function findCard(name: string | null | undefined): Weapon | null {
+  return WEAPONS.find((card) => card.name === name) ?? null
+}
+
+/** Whether this is no weapon at all: nothing picked, or your fists. */
+export function isUnarmed(name: string | null | undefined): boolean {
+  return !name || name === FISTS
+}
+
+/** The actions you can use with this proficiency: those that unlock at it or lower. */
+export function unlockedActions(card: Weapon, level: number): WeaponAction[] {
+  return card.actions.filter((action) => action.unlock <= level)
+}
+
+/** The next action to unlock, or null when everything is. */
+export function nextUnlock(card: Weapon, level: number): WeaponAction | null {
+  return card.actions.find((action) => action.unlock > level) ?? null
+}
