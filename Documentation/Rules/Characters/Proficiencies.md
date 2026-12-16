@@ -1,6 +1,6 @@
 Each proficiency goes from **0 to 20**. This is a starting list: add, merge and remove freely.
 
-**0 means you can't.** With 0 in a proficiency you can't do that thing at all, e.g. with Lockpicking 0 you can't pick a lock. You have to learn it first, through [[Down Time#Training|training]].
+**0 means you can't.** With 0 in a proficiency you can't do that thing at all, e.g. with Lockpicking 0 you can't pick a lock. You have to learn it first, in [[Down Time|downtime]]: from a [[Down Time#Tutoring|tutor]], or by [[Down Time#Study|studying]] something that teaches it.
 
 What they're used for:
 - **Weapons**: your weapon proficiency unlocks the actions on that kind of weapon card, e.g. Swords 4 unlocks a short sword's heavy attack. With 0 you can't use it at all. See [[Weapons]].
@@ -15,7 +15,7 @@ Every proficiency starts at **0**.
 # Gaining experience
 - After every combat you get **experience points**, divided over the proficiencies you used that helped you win, e.g. your weapon and your shield.
 - With the character website, the DM just ticks which proficiencies get experience.
-- New things are learned through [[Down Time#Training|training]] in downtime.
+- In [[Down Time|downtime]], [[Down Time#Training|training]] and [[Down Time#Tutoring|tutoring]] give experience too. New things are learned from a tutor, or by studying.
 # Weapons
 | Proficiency | Covers |
 | --- | --- |

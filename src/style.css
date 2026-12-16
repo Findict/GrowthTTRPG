@@ -2110,3 +2110,217 @@ ul.encounter-enemies > li {
   border-bottom: 1px solid var(--line);
   gap: 0.25rem;
 }
+
+/* ---------- The rules, in the app ---------- */
+
+.topbar .topbar-rules {
+  margin-left: auto;
+  color: var(--page-ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.topbar .topbar-rules.active {
+  color: var(--gold);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.rules-search input {
+  min-width: min(18rem, 60vw);
+}
+
+.rules-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: baseline;
+  color: var(--parchment-muted);
+  margin-bottom: 0.3rem;
+}
+
+.rules-note h1 {
+  margin-top: 0;
+}
+
+.rules-body {
+  line-height: 1.55;
+}
+
+.rules-body h2,
+.rules-body h3,
+.rules-body h4 {
+  margin: 1.2em 0 0.4em;
+  scroll-margin-top: 1rem;
+}
+
+.rules-body ul,
+.rules-body ol {
+  padding-left: 1.4rem;
+  margin: 0.4em 0;
+}
+
+.rules-body blockquote {
+  margin: 0.6em 0;
+  padding: 0.3em 0.9em;
+  border-left: 3px solid var(--parchment-edge);
+  color: var(--parchment-muted);
+}
+
+.rules-body a.rules-link {
+  color: var(--oxblood);
+}
+
+.rules-body .rules-missing {
+  color: var(--bad);
+  text-decoration: underline dotted;
+}
+
+.rules-table {
+  overflow-x: auto;
+  margin: 0.6em 0;
+}
+
+.rules-table table {
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.rules-table th,
+.rules-table td {
+  border: 1px solid var(--parchment-line);
+  padding: 0.3rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.rules-table th {
+  background: rgba(92, 64, 34, 0.08);
+}
+
+.callout {
+  margin: 0.8em 0;
+  padding: 0.5em 0.9em;
+  border-left: 4px solid var(--blue-magic);
+  background: rgba(63, 111, 174, 0.08);
+  border-radius: 4px;
+}
+
+.callout-question {
+  border-left-color: var(--warn);
+  background: rgba(138, 90, 0, 0.08);
+}
+
+.callout-title {
+  margin: 0 0 0.3em;
+  font-weight: 700;
+}
+
+ul.rules-results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+ul.rules-results .character-link {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  text-align: left;
+}
+
+/* ---------- Homebrew ---------- */
+
+ul.homebrew-entries {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+ul.homebrew-entries > li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--parchment-line);
+  border-radius: 6px;
+}
+
+ul.homebrew-entries .character-link {
+  display: grid;
+  gap: 0.15rem;
+  text-align: left;
+}
+
+.homebrew-summary {
+  display: block;
+}
+
+.shared-tag.left-out {
+  color: var(--bad);
+  background: #f6e1dc;
+  border-color: #d59a8c;
+}
+
+.amounts-editor {
+  border: 1px solid var(--parchment-line);
+  border-radius: 6px;
+  padding: 0.5rem 0.7rem 0.7rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.amounts-editor legend {
+  padding: 0 0.3rem;
+  font-weight: 600;
+}
+
+.amount-row select {
+  flex: 1 1 auto;
+}
+
+.action-edit {
+  border-top: 1px dashed var(--parchment-line);
+  padding-top: 0.5rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.action-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.4rem 0.6rem;
+  align-items: end;
+}
+
+.action-fields .wide {
+  grid-column: 1 / -1;
+}
+
+.json-edit {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.85rem;
+}
+
+ul.homebrew-problems {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--warn);
+}
+
+ul.homebrew-problems.blocking {
+  color: var(--bad);
+}

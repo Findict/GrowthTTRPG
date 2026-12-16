@@ -19,8 +19,7 @@ import {
   MAX_DICE,
   MAX_LEVELS,
   MIN_LEVELS,
-  NO_WEAPON_STAT_POINTS,
-  TRAIT_PICK,
+  NO_WEAPON_UNARMED,
 } from '../data/rules'
 import { SPECIES } from '../data/species'
 import { findSpell, missingNeeds } from '../data/spells'
@@ -29,15 +28,22 @@ import { countPicked } from '../data/traits'
 import { findCard, FISTS, isUnarmed, SHIELD_CARDS, WEAPON_CARDS } from '../data/weapons'
 import { canHoldShield, computeSheet, copyCharacter, newCharacter } from '../logic/character'
 import { diceCost } from '../logic/dice'
+import { FREE_CREATION, type CreationRules } from '../logic/campaigns'
 import { pointBudget, pointsSpent, takesPoints } from '../logic/points'
 import type { Character, Weapon } from '../types'
 
-const props = defineProps<{ initial?: Character }>()
+/** `rules`: what the campaign it's made for sets, like starting levels and draft mode. */
+const props = withDefaults(defineProps<{ initial?: Character; rules?: CreationRules }>(), { rules: () => FREE_CREATION })
 const emit = defineEmits<{ save: [character: Character]; cancel: [] }>()
 
 const draft = ref<Character>(props.initial ? copyCharacter(props.initial) : newCharacter())
 
-// Extra points come last: taking no weapon gives more stat points, and a point can unlock a weapon or a spell.
+// Made for a campaign: its homebrew, and for a new character, the levels it starts with.
+if (!draft.value.homebrew && props.rules.homebrew) draft.value.homebrew = props.rules.homebrew
+const fixedLevels = props.initial ? null : props.rules.startingLevels
+if (fixedLevels !== null) draft.value.levels = fixedLevels
+
+// Extra points come last: a point can unlock a weapon or a spell.
 const steps = ['Who you are', 'Background', 'Traits', 'Energy dice', 'Equipment', 'Magic', 'Extra points', 'Review'] as const
 const step = ref(0)
 const current = computed(() => steps[step.value])
@@ -156,15 +162,11 @@ const todos = computed<Todo[]>(() => {
   if (!draft.value.childhood) look('Pick a childhood background.', 'Background')
   if (!draft.value.youngAdult) look('Pick a young adult background.', 'Background')
   const picked = countPicked(draft.value.traits)
-  if (picked !== TRAIT_PICK) look(`You have picked ${picked} of ${TRAIT_PICK} traits.`, 'Traits')
+  if (picked !== props.rules.traitPick) look(`You have picked ${picked} of ${props.rules.traitPick} traits.`, 'Traits')
 
   if (statsLeft.value > 0) look(`${statsLeft.value} stat point(s) not spent yet.`, 'Extra points')
   if (statsLeft.value < 0)
-    must(
-      `You put ${spent.value.stats} extra points in stats, but have ${budget.value.stats}` +
-        (unarmed.value ? '.' : `: the ${NO_WEAPON_STAT_POINTS} extra are only for taking no weapon.`),
-      'Extra points',
-    )
+    must(`You put ${spent.value.stats} extra points in stats, but have ${budget.value.stats}.`, 'Extra points')
   if (proficienciesLeft.value > 0) look(`${proficienciesLeft.value} proficiency point(s) not spent yet.`, 'Extra points')
   if (proficienciesLeft.value < 0)
     must(`You put ${spent.value.proficiencies} extra points in proficiencies, but have ${budget.value.proficiencies}.`, 'Extra points')
@@ -240,7 +242,13 @@ function submit() {
       <BackgroundPicker v-model="draft.youngAdult" kind="young adult" />
     </div>
 
-    <TraitPicker v-else-if="current === 'Traits'" v-model="draft.traits" />
+    <TraitPicker
+      v-else-if="current === 'Traits'"
+      v-model="draft.traits"
+      :draw="rules.traitDraw"
+      :pick="rules.traitPick"
+      :draft-only="rules.traitDraft"
+    />
 
     <div v-else-if="current === 'Energy dice'" class="panel stack">
       <div class="panel-head">
@@ -253,10 +261,11 @@ function submit() {
         </p>
         <p>More dice means more actions; bigger dice mean stronger attacks.</p>
       </HelpButton>
-      <label>
+      <label v-if="fixedLevels === null">
         Levels
         <input v-model.number="levels" type="number" :min="MIN_LEVELS" :max="MAX_LEVELS" />
       </label>
+      <p v-else><strong>{{ fixedLevels }} levels</strong>: the campaign starts every new character at this.</p>
       <DiceBuilder v-model="draft.dice" :levels="draft.levels" />
     </div>
 
@@ -297,16 +306,12 @@ function submit() {
       </p>
       <p class="small">
         <template v-if="unarmed">
-          <strong>No weapon:</strong> you fight with your fists (Unarmed {{ fistsLevel }}), and get
-          {{ NO_WEAPON_STAT_POINTS }} more stat points to spend in Extra points.
+          <strong>No weapon:</strong> you fight with your fists, and start with +{{ NO_WEAPON_UNARMED }} Unarmed
+          (Unarmed {{ fistsLevel }}).
         </template>
         <template v-else>
-          <strong>No weapon?</strong> Fighting with your fists gives you {{ NO_WEAPON_STAT_POINTS }} more stat points.
+          <strong>No weapon?</strong> Fighting with your fists starts you with +{{ NO_WEAPON_UNARMED }} Unarmed.
         </template>
-      </p>
-      <p v-if="statsLeft < 0" class="small error">
-        You've put {{ spent.stats }} extra points in stats, but with a weapon you have {{ budget.stats }}: take
-        {{ -statsLeft }} back in Extra points.
       </p>
       <div class="card-stack">
         <WeaponCard v-for="{ card, level } in sheet.cards" :key="card.name" :weapon="card" :level="level" />
@@ -327,7 +332,7 @@ function submit() {
         </p>
         <p>Magic values (green, blue, yellow and black) can't take points.</p>
         <p>
-          With no weapon you get {{ NO_WEAPON_STAT_POINTS }} more stat points. A point in a weapon proficiency unlocks
+          With no weapon you start with +{{ NO_WEAPON_UNARMED }} Unarmed. A point in a weapon proficiency unlocks
           that kind of weapon in Equipment, and a point in a kind of magic can unlock spells.
         </p>
       </HelpButton>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The first choice: playing, or running the game.
-const emit = defineEmits<{ player: []; gm: [] }>()
+// The first choice: playing, or running the game. The rules are here too.
+const emit = defineEmits<{ player: []; gm: []; rules: [] }>()
 </script>
 
 <template>
@@ -13,8 +13,13 @@ const emit = defineEmits<{ player: []; gm: [] }>()
       </button>
       <button class="panel mode-card" @click="emit('gm')">
         <strong>GM</strong>
-        <span>Make campaigns, and open a lobby for your players.</span>
+        <span>Make campaigns and homebrew, and open a lobby for your players.</span>
       </button>
     </div>
+    <p class="muted">
+      New to Growth?
+      <button type="button" class="link-button" @click="emit('rules')">Read the rules</button>: they're also under
+      Rules, at the top of every page.
+    </p>
   </section>
 </template>

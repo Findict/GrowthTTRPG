@@ -8,7 +8,7 @@ import type { Character } from '../types'
 // Characters are saved in the browser for now.
 // When the website gets a server, this is the one file to change.
 
-const STORAGE_KEY = 'tomes-and-homes.characters'
+const STORAGE_KEY = 'growth.characters'
 
 function load(): Character[] {
   try {

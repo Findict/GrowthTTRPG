@@ -1,6 +1,6 @@
 import type { DieSize, TraitRarity } from '../types'
 
-// Numbers from the rules notes in the vault (Tomes and Homes/Rules).
+// Numbers from the rules notes (Documentation/Rules).
 // Placeholders for things that aren't decided yet are marked.
 
 export const DIE_SIZES: DieSize[] = [4, 6, 8, 10, 12]
@@ -70,5 +70,5 @@ export const RARITIES: { rarity: TraitRarity; label: string }[] = [
 /** Extra points at character creation (Rules/Characters/Character Creation/_Character Creation#Extra points). */
 export const EXTRA_STAT_POINTS = 3
 export const EXTRA_PROFICIENCY_POINTS = 3
-/** More stat points for taking no weapon: fighting with your fists. */
-export const NO_WEAPON_STAT_POINTS = 2
+/** Taking no weapon, and fighting with your fists, starts you with this much more Unarmed. */
+export const NO_WEAPON_UNARMED = 2

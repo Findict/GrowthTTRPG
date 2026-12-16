@@ -1,8 +1,7 @@
 import { isMagicName } from '../data/magic'
 import { ALL_PROFICIENCIES } from '../data/proficiencies'
-import { EXTRA_PROFICIENCY_POINTS, EXTRA_STAT_POINTS, NO_WEAPON_STAT_POINTS } from '../data/rules'
+import { EXTRA_PROFICIENCY_POINTS, EXTRA_STAT_POINTS } from '../data/rules'
 import { STATS } from '../data/stats'
-import { isUnarmed } from '../data/weapons'
 import type { Character, StatName } from '../types'
 
 // Extra points (Rules/Characters/Character Creation/_Character Creation#Extra points): a few to put into stats and
@@ -22,10 +21,10 @@ export function takesPoints(name: string): boolean {
   return !isMagicName(name) && (isStatName(name) || isProficiencyName(name))
 }
 
-/** How many points the character has to spend. No weapon (fighting with your fists) gives more stat points. */
-export function pointBudget(character: Character): Points {
+/** How many points the character has to spend. */
+export function pointBudget(_character: Character): Points {
   return {
-    stats: EXTRA_STAT_POINTS + (isUnarmed(character.weapon) ? NO_WEAPON_STAT_POINTS : 0),
+    stats: EXTRA_STAT_POINTS,
     proficiencies: EXTRA_PROFICIENCY_POINTS,
   }
 }

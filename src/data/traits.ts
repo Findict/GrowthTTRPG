@@ -1,5 +1,6 @@
+import { shallowReactive } from 'vue'
 import traitsFile from './json/traits.json'
-import { MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, readList, STAT_NAMES, type Entry } from './load'
+import { MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, readList, replaceAll, STAT_NAMES, type Entry } from './load'
 import { DIE_SIZES, RARITIES } from './rules'
 import type { Trait } from '../types'
 
@@ -11,7 +12,7 @@ import type { Trait } from '../types'
 const CHANGEABLE = ['Health', 'Movement', ...STAT_NAMES, ...MAGIC_VALUE_NAMES, ...PROFICIENCY_NAMES]
 const WHAT = 'stat, magic value or proficiency'
 
-function readTrait(entry: Entry): Trait {
+export function readTrait(entry: Entry): Trait {
   const trait: Trait = {
     name: entry.text('name'),
     rarity: entry.oneOf('rarity', RARITIES.map((r) => r.rarity)),
@@ -25,17 +26,28 @@ function readTrait(entry: Entry): Trait {
   return trait
 }
 
-export const TRAITS: Trait[] = readList('traits.json', traitsFile, readTrait)
+/** The game's own traits. */
+export const GAME_TRAITS: Trait[] = readList('traits.json', traitsFile, readTrait)
+
+/** The traits in use: the game's, with homebrew on top when a campaign has some (logic/homebrew). */
+export const TRAITS = shallowReactive<Trait[]>([])
 
 /** Whether a trait can be drawn or picked at character creation. Earned and given traits can't. */
 export function isPickable(trait: Trait): boolean {
   return (trait.gained ?? 'picked') === 'picked'
 }
 
-export const PICKABLE_TRAITS = TRAITS.filter(isPickable)
+export const PICKABLE_TRAITS = shallowReactive<Trait[]>([])
 
 /** Traits you only get in play: earned, or given (curses). */
-export const OTHER_TRAITS = TRAITS.filter((trait) => !isPickable(trait))
+export const OTHER_TRAITS = shallowReactive<Trait[]>([])
+
+export function setTraits(list: readonly Trait[]) {
+  replaceAll(TRAITS, list)
+  replaceAll(PICKABLE_TRAITS, list.filter(isPickable))
+  replaceAll(OTHER_TRAITS, list.filter((trait) => !isPickable(trait)))
+}
+setTraits(GAME_TRAITS)
 
 /** How many of these traits count towards the traits picked at character creation. */
 export function countPicked(names: string[]): number {

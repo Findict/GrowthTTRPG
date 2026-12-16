@@ -14,9 +14,9 @@ The last thing you do, on top of everything else. Spend:
 - **3 stat points** on your five [[Stats|stats]]: Strength, Dexterity, Intelligence, Charisma and Constitution. Spread them however you like, all three in one stat if you want.
 - **3 proficiency points** on any [[Proficiencies|proficiencies]], the kinds of blue magic included. Spread them however you like too.
 - [[Stats#Magic values|Magic values]] can't be raised with points.
-- **No weapon**: if you fight with your fists instead of taking a weapon, you get **2 more stat points**. See [[Weapons#Fighting with your fists|Fighting with your fists]].
+- **No weapon**: if you fight with your fists instead of taking a weapon, you start with **+2 Unarmed**. See [[Weapons#Fighting with your fists|Fighting with your fists]].
 
-> **Example**: Tamsin takes no weapon, so she has 5 stat points. She puts 3 in Dexterity and 2 in Constitution, and her 3 proficiency points in Unarmed.
+> **Example**: Tamsin takes no weapon, so she starts with +2 Unarmed. She puts her 3 stat points in Dexterity, and her 3 proficiency points in Unarmed too.
 # Traits
 Pick from the [[Traits|list of traits]]. How traits are handed out is entirely up to the GM.
 

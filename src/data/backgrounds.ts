@@ -1,5 +1,6 @@
+import { shallowReactive } from 'vue'
 import backgroundsFile from './json/backgrounds.json'
-import { describeAmounts, MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, readList, type Entry } from './load'
+import { describeAmounts, MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, readList, replaceAll, type Entry } from './load'
 import type { Background, BackgroundKind } from '../types'
 
 // Backgrounds: data/json/backgrounds.json, from Rules/Characters/Character Creation/Backgrounds.
@@ -11,7 +12,7 @@ export const BACKGROUND_KINDS: { kind: BackgroundKind; label: string; points: nu
   { kind: 'young adult', label: 'Young adult', points: 10 },
 ]
 
-function readBackground(entry: Entry): Background {
+export function readBackground(entry: Entry): Background {
   const mods = entry.amounts('mods', [...PROFICIENCY_NAMES, ...MAGIC_VALUE_NAMES], 'proficiency or magic value')
   return {
     name: entry.text('name'),
@@ -25,7 +26,18 @@ function readBackground(entry: Entry): Background {
   }
 }
 
-export const BACKGROUNDS: Background[] = readList('backgrounds.json', backgroundsFile, readBackground)
+/** Two backgrounds are the same when they have the same name and kind: a childhood and a young adult one can share it. */
+export const sameBackground = (a: Background, b: Background) => a.name === b.name && a.kind === b.kind
+
+/** The game's own backgrounds. */
+export const GAME_BACKGROUNDS: Background[] = readList('backgrounds.json', backgroundsFile, readBackground, sameBackground)
+
+/** The backgrounds in use: the game's, with homebrew on top when a campaign has some (logic/homebrew). */
+export const BACKGROUNDS = shallowReactive<Background[]>([...GAME_BACKGROUNDS])
+
+export function setBackgrounds(list: readonly Background[]) {
+  replaceAll(BACKGROUNDS, list)
+}
 
 export function findBackground(name: string | undefined, kind?: BackgroundKind): Background | undefined {
   return BACKGROUNDS.find((background) => background.name === name && (kind === undefined || background.kind === kind))

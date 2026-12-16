@@ -33,6 +33,7 @@ Reading the effects:
 | Lucky | Things just tend to work out. | Once a day, reroll one check or one energy die |
 | Gourmand | Lives to eat. | +4 Cooking. Skip a proper meal and all checks are 1 harder until you eat one |
 | Striking | Impossible to forget. | +3 Charisma, −3 Disguise. People remember you, for better or worse |
+| Good Student | Listens closely, and asks the right questions. | A [[Down Time#Tutoring|tutor]] only needs to be 2 levels better than you, instead of 3 |
 # Uncommon traits
 | Trait | Description | Effects |
 | --- | --- | --- |
@@ -42,6 +43,7 @@ Reading the effects:
 | Frail Genius | Brilliant mind, fragile body. | +4 Intelligence, +3 Wands and staves. −3 Constitution, −2 Strength |
 | Giant | Ducks through every doorway. | +3 Strength, +2 Constitution. −3 Sneaking, −2 Dexterity |
 | Demon-Touched | Met a demon and walked away, but something stuck. | You feel it when [[Demons]] are near: the DM tells you. Demons find you interesting, and people who know your past are uneasy around you |
+| Gifted Talent | Sees something done once, and can do it. | A [[Down Time#Tutoring|tutor]] only needs to be 1 level better than you, instead of 3 |
 # Rare traits
 | Trait | Description | Effects |
 | --- | --- | --- |
@@ -64,6 +66,7 @@ Traits about fighting with a particular kind of weapon. Draw them together with 
 | Shield-Bearer | Common | Always first in the line. | +3 Shields, +1 Constitution |
 | Wall Guard | Common | Spent years on a city wall with a crossbow. | +3 Crossbows, +1 Perception |
 | Circus-Raised | Common | Juggled knives before they could read. | +3 Thrown weapons, +1 Jumping, +1 Performance |
+| Quick Draw | Common | The weapon is out before anyone saw them reach for it. | Drawing a sheathed weapon costs no die. See [[Weapons#Fighting with your fists|Fighting with your fists]] |
 | Duelist | Uncommon | Fights face to face. Anything else is cowardice. | +3 Swords, +2 Daggers, +1 Dexterity. Won't use ranged weapons: Bows, Crossbows and Thrown weapons stay at 0 |
 | All Offense | Uncommon | Defense is for people who miss. | +3 Axes, +2 Blunt weapons, +1 Strength. Never got the hang of shields: Shields stays at 0 |
 | Dead Eye | Uncommon | Never misses from afar, hates it up close. | +4 Bows, +2 Perception. −2 Strength, −1 Constitution |

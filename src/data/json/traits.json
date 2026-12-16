@@ -60,6 +60,12 @@
     "mods": { "Charisma": 3, "Disguise": -3 }
   },
   {
+    "name": "Good Student",
+    "rarity": "common",
+    "description": "Listens closely, and asks the right questions.",
+    "effects": "A tutor only needs to be 2 levels better than you, instead of 3"
+  },
+  {
     "name": "Open Book",
     "rarity": "uncommon",
     "description": "Can't tell a lie, and everyone can tell.",
@@ -99,6 +105,12 @@
     "rarity": "uncommon",
     "description": "Met a demon and walked away, but something stuck.",
     "effects": "You feel it when demons are near: the DM tells you. Demons find you interesting, and people who know your past are uneasy around you"
+  },
+  {
+    "name": "Gifted Talent",
+    "rarity": "uncommon",
+    "description": "Sees something done once, and can do it.",
+    "effects": "A tutor only needs to be 1 level better than you, instead of 3"
   },
   {
     "name": "Pyromaniac",
@@ -159,6 +171,12 @@
     "description": "Juggled knives before they could read.",
     "effects": "+3 Thrown weapons, +1 Jumping, +1 Performance",
     "mods": { "Thrown weapons": 3, "Jumping": 1, "Performance": 1 }
+  },
+  {
+    "name": "Quick Draw",
+    "rarity": "common",
+    "description": "The weapon is out before anyone saw them reach for it.",
+    "effects": "Drawing a sheathed weapon costs no die"
   },
   {
     "name": "Duelist",

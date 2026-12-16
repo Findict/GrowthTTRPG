@@ -1,0 +1,482 @@
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import AmountsEditor from './AmountsEditor.vue'
+import { BACKGROUND_KINDS } from '../data/backgrounds'
+import { MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, STAT_NAMES } from '../data/load'
+import { DIE_SIZES, RARITIES } from '../data/rules'
+import { SPELL_GROUPS } from '../data/spells'
+import { formatJson } from '../logic/files'
+import { entryProblems, type HomebrewKind, type RawEntry } from '../logic/homebrew'
+
+// One entry of a homebrew dataset: a form for its kind, or its JSON as it's written in the file. Either way it's
+// checked like the game's own data, and the mistakes are listed before it's saved.
+
+const props = defineProps<{ kind: HomebrewKind; entry: RawEntry | null }>()
+const emit = defineEmits<{ save: [entry: RawEntry]; cancel: [] }>()
+
+// ---------- The form: every kind's fields, of which the kind's are shown ----------
+
+interface ActionForm {
+  type: 'action' | 'reaction'
+  name: string
+  unlock: number
+  dice: 'single' | 'combined'
+  /** "min": 🎲 4+. "opponent": their roll + something. */
+  target: 'min' | 'opponent'
+  value: number
+  unlimited: boolean
+  perTurn: number
+  /** Empty: none. */
+  damage: string
+  effect: string
+}
+
+interface Form {
+  name: string
+  description: string
+  // Traits
+  rarity: string
+  gained: string
+  effects: string
+  mods: Record<string, number>
+  fixed: Record<string, number>
+  bonusDice: number[]
+  // Backgrounds
+  backgroundKind: string
+  // Spells
+  group: string
+  needs: Record<string, number>
+  /** Empty: what it needs in magic, added up. */
+  cost: string
+  /** Empty: none. */
+  damage: string
+  concentration: boolean
+  // Weapons and shields
+  cardKind: string
+  proficiency: string
+  hands: number
+  range: string
+  /** One note per line. */
+  notes: string
+  actions: ActionForm[]
+}
+
+const isFields = (value: unknown): value is RawEntry => typeof value === 'object' && value !== null && !Array.isArray(value)
+const text = (value: unknown) => (typeof value === 'string' ? value : '')
+const number = (value: unknown, fallback: number) => (typeof value === 'number' ? value : fallback)
+const orEmpty = (value: unknown) => (typeof value === 'number' ? String(value) : '')
+const amounts = (value: unknown): Record<string, number> =>
+  isFields(value) ? (Object.fromEntries(Object.entries(value).filter(([, n]) => typeof n === 'number')) as Record<string, number>) : {}
+
+function newAction(): ActionForm {
+  return { type: 'action', name: '', unlock: 1, dice: 'single', target: 'min', value: 2, unlimited: false, perTurn: 1, damage: '', effect: '' }
+}
+
+function actionFrom(raw: unknown): ActionForm {
+  const action = isFields(raw) ? raw : {}
+  const roll = isFields(action.roll) ? action.roll : {}
+  const opponent = typeof roll.opponentPlus === 'number'
+  return {
+    type: action.type === 'reaction' ? 'reaction' : 'action',
+    name: text(action.name),
+    unlock: number(action.unlock, 1),
+    dice: roll.dice === 'combined' ? 'combined' : 'single',
+    target: opponent ? 'opponent' : 'min',
+    value: number(opponent ? roll.opponentPlus : roll.min, opponent ? 1 : 2),
+    unlimited: action.perTurn === 'unlimited',
+    perTurn: number(action.perTurn, 1),
+    damage: orEmpty(action.damage),
+    effect: text(action.effect),
+  }
+}
+
+function formFrom(raw: RawEntry): Form {
+  return {
+    name: text(raw.name),
+    description: text(raw.description),
+    rarity: text(raw.rarity) || 'common',
+    gained: text(raw.gained) || 'picked',
+    effects: text(raw.effects),
+    mods: amounts(raw.mods),
+    fixed: amounts(raw.fixed),
+    bonusDice: Array.isArray(raw.bonusDice) ? raw.bonusDice.filter((d): d is number => typeof d === 'number') : [],
+    backgroundKind: text(raw.kind) || 'childhood',
+    group: text(raw.group),
+    needs: amounts(raw.needs),
+    cost: orEmpty(raw.cost),
+    damage: orEmpty(raw.damage),
+    concentration: raw.concentration === true,
+    cardKind: raw.kind === 'shield' ? 'shield' : 'weapon',
+    proficiency: text(raw.proficiency),
+    hands: raw.hands === 2 ? 2 : 1,
+    range: text(raw.range) || 'close',
+    notes: Array.isArray(raw.notes) ? raw.notes.filter((n) => typeof n === 'string').join('\n') : '',
+    actions: Array.isArray(raw.actions) ? raw.actions.map(actionFrom) : [newAction()],
+  }
+}
+
+/** Whether a number field is empty. Vue gives a number field's value as a number once there's one in it. */
+const isEmpty = (value: string | number) => String(value).trim() === ''
+
+/** An empty number field: null, as the files have it. */
+const numberOrNull = (value: string | number) => (isEmpty(value) ? null : Number(value))
+
+/** The form as an entry in the file, with the fields in the order the game's files have them. */
+function entryFrom(form: Form): RawEntry {
+  const name = form.name.trim()
+  switch (props.kind) {
+    case 'traits': {
+      const entry: RawEntry = { name, rarity: form.rarity, description: form.description, effects: form.effects }
+      if (Object.keys(form.mods).length) entry.mods = form.mods
+      if (Object.keys(form.fixed).length) entry.fixed = form.fixed
+      if (form.bonusDice.length) entry.bonusDice = form.bonusDice
+      if (form.gained !== 'picked') entry.gained = form.gained
+      return entry
+    }
+    case 'backgrounds':
+      return { name, kind: form.backgroundKind, description: form.description, mods: form.mods }
+    case 'spells': {
+      const entry: RawEntry = { name, group: form.group.trim(), needs: form.needs }
+      if (!isEmpty(form.cost)) entry.cost = Number(form.cost)
+      return { ...entry, damage: numberOrNull(form.damage), concentration: form.concentration, description: form.description }
+    }
+    case 'weapons': {
+      const entry: RawEntry = {
+        name,
+        kind: form.cardKind,
+        proficiency: form.proficiency,
+        hands: form.hands,
+        range: form.range,
+        actions: form.actions.map((action) => ({
+          type: action.type,
+          name: action.name.trim(),
+          unlock: action.unlock,
+          roll: action.target === 'min' ? { dice: action.dice, min: action.value } : { dice: action.dice, opponentPlus: action.value },
+          perTurn: action.unlimited ? 'unlimited' : action.perTurn,
+          damage: numberOrNull(action.damage),
+          effect: action.effect,
+        })),
+      }
+      const notes = form.notes.split('\n').map((line) => line.trim()).filter(Boolean)
+      if (notes.length) entry.notes = notes
+      return entry
+    }
+  }
+}
+
+function blank(): RawEntry {
+  switch (props.kind) {
+    case 'traits':
+      return { name: '', rarity: 'common', description: '', effects: '' }
+    case 'backgrounds':
+      return { name: '', kind: 'childhood', description: '', mods: {} }
+    case 'spells':
+      return { name: '', group: SPELL_GROUPS[0]?.name ?? '', needs: {}, damage: null, concentration: false, description: '' }
+    case 'weapons':
+      return { name: '', kind: 'weapon', proficiency: 'Swords', hands: 1, range: 'close', actions: [] }
+  }
+}
+
+const form = reactive<Form>(formFrom(props.entry ?? blank()))
+
+// ---------- Or the JSON itself ----------
+
+const asJson = ref(false)
+const json = ref('')
+const jsonError = ref('')
+
+function showJson(on: boolean) {
+  if (on) {
+    json.value = formatJson(entryFrom(form), 0, 0, 1)
+    jsonError.value = ''
+    asJson.value = true
+    return
+  }
+  // Back to the form: only once the JSON reads. Fields the form doesn't have are dropped.
+  const parsed = parse(json.value)
+  if (!parsed) return
+  Object.assign(form, formFrom(parsed))
+  asJson.value = false
+}
+
+function parse(value: string): RawEntry | null {
+  try {
+    const parsed: unknown = JSON.parse(value)
+    if (!isFields(parsed)) {
+      jsonError.value = 'It should be one object: { "name": "…", … }'
+      return null
+    }
+    jsonError.value = ''
+    return parsed
+  } catch (error) {
+    jsonError.value = (error as Error).message
+    return null
+  }
+}
+
+const result = computed<RawEntry | null>(() => (asJson.value ? parse(json.value) : entryFrom(form)))
+const problems = computed(() => (result.value ? entryProblems(props.kind, result.value) : []))
+/** A mistake that leaves the entry out, as the app would. Other problems are only worth a look. */
+const leftOut = computed(() => !result.value || problems.value.some((problem) => problem.endsWith('(left out)')))
+
+function save() {
+  if (result.value && !leftOut.value) emit('save', result.value)
+}
+
+// ---------- Lists to pick from ----------
+
+const CHANGEABLE = ['Health', 'Movement', ...STAT_NAMES, ...MAGIC_VALUE_NAMES, ...PROFICIENCY_NAMES]
+const NEEDABLE = [...PROFICIENCY_NAMES, ...MAGIC_VALUE_NAMES]
+const RANGES = ['close', 'reach', 'short', 'long']
+const groups = computed(() => SPELL_GROUPS.map((group) => group.name))
+
+function addDie(event: Event) {
+  const select = event.target as HTMLSelectElement
+  const size = Number(select.value)
+  select.value = ''
+  if (size) form.bonusDice = [...form.bonusDice, size]
+}
+
+function moveAction(index: number, by: number) {
+  const to = index + by
+  if (to < 0 || to >= form.actions.length) return
+  const [action] = form.actions.splice(index, 1)
+  form.actions.splice(to, 0, action)
+}
+</script>
+
+<template>
+  <form class="panel stack homebrew-form" @submit.prevent="save">
+    <div class="panel-head">
+      <h2>{{ entry ? `Edit ${entry.name}` : 'New' }}</h2>
+      <label class="inline small">
+        <input type="checkbox" :checked="asJson" @change="showJson(($event.target as HTMLInputElement).checked)" />
+        As JSON
+      </label>
+    </div>
+
+    <template v-if="asJson">
+      <textarea v-model="json" class="json-edit" rows="16" spellcheck="false" aria-label="The entry, as JSON" />
+      <p v-if="jsonError" class="small error">{{ jsonError }}</p>
+    </template>
+
+    <template v-else>
+      <label>
+        Name
+        <input v-model="form.name" maxlength="80" />
+      </label>
+
+      <!-- Traits -->
+      <template v-if="kind === 'traits'">
+        <div class="two-columns">
+          <label>
+            Rarity
+            <select v-model="form.rarity">
+              <option v-for="r in RARITIES" :key="r.rarity" :value="r.rarity">{{ r.label }}</option>
+            </select>
+          </label>
+          <label>
+            How you get it
+            <select v-model="form.gained">
+              <option value="picked">Picked or drawn at character creation</option>
+              <option value="earned">Earned in play</option>
+              <option value="given">Given by the GM or the world</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          Description
+          <input v-model="form.description" />
+        </label>
+        <label>
+          Effects, as players read them
+          <textarea v-model="form.effects" rows="2" />
+        </label>
+        <AmountsEditor v-model="form.mods" :names="CHANGEABLE" label="Changes (+ or −)" />
+        <AmountsEditor v-model="form.fixed" :names="CHANGEABLE" label="Holds at a value (e.g. Deception 0)" />
+        <fieldset class="amounts-editor">
+          <legend>Extra energy dice</legend>
+          <div class="row wrap">
+            <button
+              v-for="(size, n) in form.bonusDice"
+              :key="n"
+              type="button"
+              class="small"
+              :aria-label="`Take the d${size} off`"
+              @click="form.bonusDice.splice(n, 1)"
+            >
+              d{{ size }} ✕
+            </button>
+            <select value="" aria-label="Add an energy die" @change="addDie">
+              <option value="">Add…</option>
+              <option v-for="size in DIE_SIZES" :key="size" :value="size">d{{ size }}</option>
+            </select>
+          </div>
+        </fieldset>
+      </template>
+
+      <!-- Backgrounds -->
+      <template v-else-if="kind === 'backgrounds'">
+        <label>
+          Kind
+          <select v-model="form.backgroundKind">
+            <option v-for="k in BACKGROUND_KINDS" :key="k.kind" :value="k.kind">{{ k.label }} ({{ k.points }} points)</option>
+          </select>
+        </label>
+        <label>
+          Description
+          <input v-model="form.description" />
+        </label>
+        <AmountsEditor v-model="form.mods" :names="NEEDABLE" label="Adds to" />
+      </template>
+
+      <!-- Spells -->
+      <template v-else-if="kind === 'spells'">
+        <label>
+          Group
+          <input v-model="form.group" list="homebrew-spell-groups" placeholder="Fire magic" />
+          <datalist id="homebrew-spell-groups">
+            <option v-for="group in groups" :key="group" :value="group" />
+          </datalist>
+        </label>
+        <AmountsEditor v-model="form.needs" :names="NEEDABLE" label="Needs" />
+        <div class="two-columns">
+          <label>
+            Cost in charge
+            <input v-model="form.cost" type="number" min="0" placeholder="What it needs in magic" />
+          </label>
+          <label>
+            Damage
+            <input v-model="form.damage" type="number" min="0" placeholder="None" />
+          </label>
+        </div>
+        <label class="inline">
+          <input v-model="form.concentration" type="checkbox" />
+          Concentration
+        </label>
+        <label>
+          Description
+          <textarea v-model="form.description" rows="3" />
+        </label>
+      </template>
+
+      <!-- Weapons and shields -->
+      <template v-else-if="kind === 'weapons'">
+        <div class="two-columns">
+          <label>
+            Kind
+            <select v-model="form.cardKind">
+              <option value="weapon">Weapon</option>
+              <option value="shield">Shield</option>
+            </select>
+          </label>
+          <label>
+            Proficiency
+            <select v-model="form.proficiency">
+              <option v-for="name in PROFICIENCY_NAMES" :key="name" :value="name">{{ name }}</option>
+            </select>
+          </label>
+          <label>
+            Hands
+            <select v-model.number="form.hands">
+              <option :value="1">1 hand</option>
+              <option :value="2">2 hands</option>
+            </select>
+          </label>
+          <label>
+            Range
+            <select v-model="form.range">
+              <option v-for="range in RANGES" :key="range" :value="range">{{ range }}</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          Notes, one per line
+          <textarea v-model="form.notes" rows="2" />
+        </label>
+        <fieldset class="amounts-editor">
+          <legend>Actions</legend>
+          <div v-for="(action, n) in form.actions" :key="n" class="action-edit">
+            <div class="row between">
+              <strong>{{ action.name || `Action ${n + 1}` }}</strong>
+              <span class="row">
+                <button type="button" class="small" :disabled="n === 0" aria-label="Move up" @click="moveAction(n, -1)">↑</button>
+                <button
+                  type="button"
+                  class="small"
+                  :disabled="n === form.actions.length - 1"
+                  aria-label="Move down"
+                  @click="moveAction(n, 1)"
+                >
+                  ↓
+                </button>
+                <button type="button" class="small" aria-label="Take this action off" @click="form.actions.splice(n, 1)">✕</button>
+              </span>
+            </div>
+            <div class="action-fields">
+              <label>
+                Type
+                <select v-model="action.type">
+                  <option value="action">➡️ Action</option>
+                  <option value="reaction">↩️ Reaction</option>
+                </select>
+              </label>
+              <label>
+                Name
+                <input v-model="action.name" />
+              </label>
+              <label>
+                Unlocks at
+                <input v-model.number="action.unlock" type="number" min="0" max="20" />
+              </label>
+              <label>
+                Dice
+                <select v-model="action.dice">
+                  <option value="single">🎲 One die</option>
+                  <option value="combined">🎲🎲 Added together</option>
+                </select>
+              </label>
+              <label>
+                Has to reach
+                <select v-model="action.target">
+                  <option value="min">A number</option>
+                  <option value="opponent">Their roll +</option>
+                </select>
+              </label>
+              <label>
+                {{ action.target === 'min' ? 'Number' : 'Plus' }}
+                <input v-model.number="action.value" type="number" :min="action.target === 'min' ? 1 : 0" />
+              </label>
+              <label>
+                Per turn
+                <input v-model.number="action.perTurn" type="number" min="1" :disabled="action.unlimited" />
+              </label>
+              <label class="inline">
+                <input v-model="action.unlimited" type="checkbox" />
+                🔄 No limit
+              </label>
+              <label>
+                Damage
+                <input v-model="action.damage" type="number" min="0" placeholder="None" />
+              </label>
+              <label class="wide">
+                Effect
+                <input v-model="action.effect" />
+              </label>
+            </div>
+          </div>
+          <div><button type="button" class="small" @click="form.actions.push(newAction())">Add an action</button></div>
+        </fieldset>
+      </template>
+    </template>
+
+    <ul v-if="problems.length" class="small homebrew-problems" :class="{ blocking: leftOut }">
+      <li v-for="problem in problems" :key="problem">{{ problem }}</li>
+    </ul>
+
+    <div class="row">
+      <button type="submit" class="primary" :disabled="leftOut">Save</button>
+      <button type="button" @click="emit('cancel')">Cancel</button>
+    </div>
+  </form>
+</template>

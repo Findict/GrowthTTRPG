@@ -1,24 +1,33 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch, watchEffect } from 'vue'
+import CampaignList from './components/CampaignList.vue'
 import CampaignView, { type CampaignTab } from './components/CampaignView.vue'
 import CharacterCreator from './components/CharacterCreator.vue'
 import CharacterSheet from './components/CharacterSheet.vue'
 import GmHome from './components/GmHome.vue'
 import GmLobby from './components/GmLobby.vue'
+import HomebrewEditor from './components/HomebrewEditor.vue'
+import HomebrewList from './components/HomebrewList.vue'
+import HostLobby from './components/HostLobby.vue'
 import JoinLobby from './components/JoinLobby.vue'
 import PlayerHome, { type PlayerTab } from './components/PlayerHome.vue'
 import PlayerLobbyBar from './components/PlayerLobbyBar.vue'
 import StartScreen from './components/StartScreen.vue'
 import { DATA_PROBLEMS } from './data/load'
-import { useCampaigns } from './logic/campaigns'
+import { FREE_CREATION, useCampaigns, type CreationRules } from './logic/campaigns'
+import { applyHomebrew, findHomebrew } from './logic/homebrew'
 import { bringCharacter, canBring, joined, normalizeCode, resumeLobby } from './logic/lobby'
 import { useCharacters } from './logic/storage'
 import { describeTime } from './logic/time'
 import type { Character } from './types'
 
+// The rules come with all their notes: loaded when they're first opened.
+const RulesView = defineAsyncComponent(() => import('./components/RulesView.vue'))
+
 // The flow: pick Player or GM.
 // Player: their home, to make a character or join a game (the GM's lobby), and bring a character there.
-// GM: campaigns (characters, lore, encounters), and a lobby for one of them, where the players' characters show up.
+// GM: campaigns (settings, characters, lore, encounters), hosting a lobby for one of them, and homebrew.
+// The rules can be opened from anywhere, over whatever's on screen.
 
 type View =
   | { name: 'start' }
@@ -28,12 +37,18 @@ type View =
   | { name: 'create'; editing?: Character; readyFor?: string }
   | { name: 'sheet'; id: string }
   | { name: 'gm' }
+  | { name: 'campaigns' }
   | { name: 'campaign'; id: string; tab: CampaignTab }
+  /** Picking a campaign to open a lobby for. */
+  | { name: 'host' }
   | { name: 'lobby' }
   /** The GM's copy of a player's character. */
   | { name: 'copy'; campaignId: string; characterId: string; from: 'lobby' | 'campaign' }
   /** A ready-to-go character of a campaign's. */
   | { name: 'ready'; campaignId: string; characterId: string }
+  | { name: 'homebrew' }
+  /** A homebrew dataset, opened from the homebrew list or from a campaign's settings. */
+  | { name: 'homebrew-edit'; id: string; fromCampaign?: string }
 
 /** A link with ?join=CODE opens the join screen with the code filled in. */
 const linkCode = normalizeCode(new URLSearchParams(location.search).get('join') ?? '')
@@ -57,15 +72,17 @@ const view = ref<View>(firstView())
 const editing = computed(() => (view.value.name === 'create' ? view.value.editing : undefined))
 const current = computed(() => (view.value.name === 'sheet' ? find(view.value.id) : undefined))
 
+const GM_VIEWS: View['name'][] = ['gm', 'campaigns', 'campaign', 'host', 'lobby', 'copy', 'ready', 'homebrew', 'homebrew-edit']
 const isGm = computed(
-  () =>
-    ['gm', 'campaign', 'lobby', 'copy', 'ready'].includes(view.value.name) ||
-    (view.value.name === 'create' && view.value.readyFor !== undefined),
+  () => GM_VIEWS.includes(view.value.name) || (view.value.name === 'create' && view.value.readyFor !== undefined),
 )
 const modeLabel = computed(() => (view.value.name === 'start' ? '' : isGm.value ? 'Game master' : 'Player'))
 
 /** In a lobby as a player. */
 const inLobby = computed(() => joined.value?.status === 'joined')
+
+/** The campaign joined as a player, as the GM shows it. */
+const joinedCampaign = computed(() => (joined.value?.campaign.id ? joined.value.campaign : null))
 
 // ---------- Player ----------
 
@@ -96,6 +113,18 @@ function onJoined() {
 }
 
 // ---------- The creator, for both ----------
+
+/** What a character is made with: the campaign's settings, for a GM's ready-to-go character or in a lobby. */
+const creationRules = computed<CreationRules>(() => {
+  const v = view.value
+  if (v.name === 'create' && v.readyFor) {
+    const settings = campaigns.find(v.readyFor)?.settings
+    if (settings) return { ...settings }
+  }
+  const campaign = joinedCampaign.value
+  if (v.name === 'create' && !v.readyFor && campaign) return { ...campaign, homebrew: campaign.homebrew?.id ?? null }
+  return FREE_CREATION
+})
 
 function onSave(character: Character) {
   if (view.value.name === 'create' && view.value.readyFor) {
@@ -150,99 +179,207 @@ const ready = computed(() => {
   const { characterId } = view.value
   return readyCampaign.value?.ready.find((c) => c.id === characterId)
 })
+
+function backFromHomebrew() {
+  if (view.value.name !== 'homebrew-edit') return
+  if (view.value.fromCampaign) showCampaign(view.value.fromCampaign)
+  else view.value = { name: 'homebrew' }
+}
+
+// ---------- Homebrew in use ----------
+
+/**
+ * Whose data is on screen: a character's homebrew (the campaign's it was made for), or the campaign's being changed.
+ * Everywhere else, the game's own.
+ */
+const homebrewInUse = computed<string | null>(() => {
+  const v = view.value
+  const campaignHomebrew = (id: string) => campaigns.find(id)?.settings.homebrew ?? null
+  switch (v.name) {
+    case 'create':
+      return v.editing?.homebrew ?? creationRules.value.homebrew
+    case 'sheet':
+      return current.value?.homebrew ?? null
+    case 'campaign':
+      return campaignHomebrew(v.id)
+    case 'copy':
+      return copy.value?.character.homebrew ?? campaignHomebrew(v.campaignId)
+    case 'ready':
+      return ready.value?.homebrew ?? campaignHomebrew(v.campaignId)
+    default:
+      return null
+  }
+})
+
+// Before anything on screen is drawn with it, and again whenever the dataset changes.
+watchEffect(() => applyHomebrew(findHomebrew(homebrewInUse.value)))
+
+// ---------- The rules: over whatever's on screen, which stays as it was ----------
+
+/** The notes opened, the last one shown. Empty: the rules are closed. */
+const rulesTrail = ref<{ path: string; heading: string | null }[]>([])
+const shownNote = computed(() => rulesTrail.value.at(-1))
+let scrollBeforeRules = 0
+
+function openRules(path = 'Overview', heading: string | null = null) {
+  if (rulesTrail.value.length === 0) scrollBeforeRules = window.scrollY
+  rulesTrail.value = [...rulesTrail.value, { path, heading }]
+}
+function rulesBack() {
+  rulesTrail.value = rulesTrail.value.slice(0, -1)
+}
+function closeRules() {
+  rulesTrail.value = []
+}
+// Closed: back where you were.
+watch(
+  () => rulesTrail.value.length === 0,
+  (closed) => {
+    if (closed) void nextTick(() => window.scrollTo({ top: scrollBeforeRules }))
+  },
+)
+
+// A rules link opened in its own tab, e.g. #rules/Combat%2FHealth%20and%20Wounds: that note.
+const rulesLink = /^#rules\/([^/]+)/.exec(location.hash)
+if (rulesLink) openRules(decodeURIComponent(rulesLink[1]))
+
+function goToStart() {
+  closeRules()
+  view.value = { name: 'start' }
+}
 </script>
 
 <template>
   <header class="topbar">
-    <button class="brand" @click="view = { name: 'start' }">Tomes and Homes</button>
+    <button class="brand" @click="goToStart">Growth</button>
     <span class="muted">{{ modeLabel }}</span>
+    <button type="button" class="link-button topbar-rules" :class="{ active: shownNote }" @click="openRules()">Rules</button>
   </header>
 
   <main>
-    <!-- Mistakes in the data files (data/json): what was left out or ignored -->
-    <div v-if="DATA_PROBLEMS.length" class="panel data-problems" role="alert">
-      <h2>The game data has mistakes</h2>
-      <p class="small">Found in the JSON files in <code>src/data/json</code>. The app still works, without what's listed.</p>
-      <ul class="small">
-        <li v-for="problem in DATA_PROBLEMS" :key="problem">{{ problem }}</li>
-      </ul>
+    <RulesView
+      v-if="shownNote"
+      :path="shownNote.path"
+      :heading="shownNote.heading"
+      :back-label="rulesTrail.length > 1 ? 'Back' : 'Close the rules'"
+      @open="openRules"
+      @back="rulesBack"
+      @close="closeRules"
+    />
+
+    <div v-show="!shownNote">
+      <!-- Mistakes in the data files (data/json): what was left out or ignored -->
+      <div v-if="DATA_PROBLEMS.length" class="panel data-problems" role="alert">
+        <h2>The game data has mistakes</h2>
+        <p class="small">Found in the JSON files in <code>src/data/json</code>. The app still works, without what's listed.</p>
+        <ul class="small">
+          <li v-for="problem in DATA_PROBLEMS" :key="problem">{{ problem }}</li>
+        </ul>
+      </div>
+
+      <!-- A player in a lobby: shown on every player screen but the join screen -->
+      <PlayerLobbyBar
+        v-if="!isGm && view.name !== 'join' && view.name !== 'start'"
+        @pick="showHome('characters')"
+        @encyclopedia="showHome('encyclopedia')"
+        @left="showHome()"
+      />
+
+      <StartScreen v-if="view.name === 'start'" @player="showHome()" @gm="showGm" @rules="openRules()" />
+
+      <!-- Player -->
+      <PlayerHome
+        v-else-if="view.name === 'home'"
+        :characters="characters"
+        :tab="view.tab"
+        @create="startCreate"
+        @join="view = { name: 'join' }"
+        @open="openSheet"
+        @remove="onRemove"
+        @bring="bring"
+        @tab="showHome"
+      />
+      <JoinLobby v-else-if="view.name === 'join'" :code="linkCode" @joined="onJoined" @back="showHome()" />
+      <CharacterCreator
+        v-else-if="view.name === 'create'"
+        :key="editing?.id ?? 'new'"
+        :initial="editing"
+        :rules="creationRules"
+        @save="onSave"
+        @cancel="onCancel"
+      />
+      <CharacterSheet
+        v-else-if="view.name === 'sheet' && current"
+        :character="current"
+        @edit="startEdit(current)"
+        @back="showHome()"
+      />
+
+      <!-- GM -->
+      <GmHome
+        v-else-if="view.name === 'gm'"
+        @campaigns="view = { name: 'campaigns' }"
+        @host="view = { name: 'host' }"
+        @homebrew="view = { name: 'homebrew' }"
+        @lobby="showLobby"
+        @back="view = { name: 'start' }"
+      />
+      <CampaignList v-else-if="view.name === 'campaigns'" @campaign="showCampaign" @back="showGm" />
+      <HostLobby
+        v-else-if="view.name === 'host'"
+        @lobby="showLobby"
+        @campaigns="view = { name: 'campaigns' }"
+        @back="showGm"
+      />
+      <CampaignView
+        v-else-if="view.name === 'campaign'"
+        :id="view.id"
+        :tab="view.tab"
+        @back="view = { name: 'campaigns' }"
+        @lobby="showLobby"
+        @tab="(tab) => view.name === 'campaign' && showCampaign(view.id, tab)"
+        @view-copy="(characterId) => view.name === 'campaign' && showCopy(view.id, characterId, 'campaign')"
+        @create-ready="view.name === 'campaign' && (view = { name: 'create', readyFor: view.id })"
+        @view-ready="(characterId) => view.name === 'campaign' && (view = { name: 'ready', campaignId: view.id, characterId })"
+        @homebrew="(id) => view.name === 'campaign' && (view = { name: 'homebrew-edit', id, fromCampaign: view.id })"
+      />
+      <GmLobby
+        v-else-if="view.name === 'lobby'"
+        @back="showGm"
+        @campaign="showCampaign"
+        @view="(campaignId, characterId) => showCopy(campaignId, characterId, 'lobby')"
+      />
+      <CharacterSheet
+        v-else-if="view.name === 'copy' && copy"
+        :character="copy.character"
+        view-only
+        :back-label="view.from === 'lobby' ? 'Lobby' : 'Campaign'"
+        :note="`${copy.player}'s character. Your copy, from ${describeTime(copy.savedAt)}.`"
+        @back="backFromCopy"
+      />
+      <CharacterSheet
+        v-else-if="view.name === 'ready' && ready && readyCampaign"
+        :character="ready"
+        no-play
+        back-label="Campaign"
+        :note="`A ready-to-go character for ${readyCampaign.name}. Give it to a player from the lobby.`"
+        @edit="view.name === 'ready' && (view = { name: 'create', editing: ready, readyFor: view.campaignId })"
+        @back="view.name === 'ready' && showCampaign(view.campaignId, 'characters')"
+      />
+      <HomebrewList
+        v-else-if="view.name === 'homebrew'"
+        @open="(id) => (view = { name: 'homebrew-edit', id })"
+        @back="showGm"
+      />
+      <HomebrewEditor
+        v-else-if="view.name === 'homebrew-edit'"
+        :id="view.id"
+        :back-label="view.fromCampaign ? 'Campaign' : 'Homebrew'"
+        @back="backFromHomebrew"
+      />
+      <p v-else class="muted">
+        That's gone. <button type="button" class="link-button" @click="goToStart">Start over</button>
+      </p>
     </div>
-
-    <!-- A player in a lobby: shown on every player screen but the join screen -->
-    <PlayerLobbyBar
-      v-if="!isGm && view.name !== 'join' && view.name !== 'start'"
-      @pick="showHome('characters')"
-      @encyclopedia="showHome('encyclopedia')"
-      @left="showHome()"
-    />
-
-    <StartScreen v-if="view.name === 'start'" @player="showHome()" @gm="showGm" />
-
-    <!-- Player -->
-    <PlayerHome
-      v-else-if="view.name === 'home'"
-      :characters="characters"
-      :tab="view.tab"
-      @create="startCreate"
-      @join="view = { name: 'join' }"
-      @open="openSheet"
-      @remove="onRemove"
-      @bring="bring"
-      @tab="showHome"
-    />
-    <JoinLobby v-else-if="view.name === 'join'" :code="linkCode" @joined="onJoined" @back="showHome()" />
-    <CharacterCreator
-      v-else-if="view.name === 'create'"
-      :key="editing?.id ?? 'new'"
-      :initial="editing"
-      @save="onSave"
-      @cancel="onCancel"
-    />
-    <CharacterSheet
-      v-else-if="view.name === 'sheet' && current"
-      :character="current"
-      @edit="startEdit(current)"
-      @back="showHome()"
-    />
-
-    <!-- GM -->
-    <GmHome v-else-if="view.name === 'gm'" @campaign="showCampaign" @lobby="showLobby" @back="view = { name: 'start' }" />
-    <CampaignView
-      v-else-if="view.name === 'campaign'"
-      :id="view.id"
-      :tab="view.tab"
-      @back="showGm"
-      @lobby="showLobby"
-      @tab="(tab) => view.name === 'campaign' && showCampaign(view.id, tab)"
-      @view-copy="(characterId) => view.name === 'campaign' && showCopy(view.id, characterId, 'campaign')"
-      @create-ready="view.name === 'campaign' && (view = { name: 'create', readyFor: view.id })"
-      @view-ready="(characterId) => view.name === 'campaign' && (view = { name: 'ready', campaignId: view.id, characterId })"
-    />
-    <GmLobby
-      v-else-if="view.name === 'lobby'"
-      @back="showGm"
-      @campaign="showCampaign"
-      @view="(campaignId, characterId) => showCopy(campaignId, characterId, 'lobby')"
-    />
-    <CharacterSheet
-      v-else-if="view.name === 'copy' && copy"
-      :character="copy.character"
-      view-only
-      :back-label="view.from === 'lobby' ? 'Lobby' : 'Campaign'"
-      :note="`${copy.player}'s character. Your copy, from ${describeTime(copy.savedAt)}.`"
-      @back="backFromCopy"
-    />
-    <CharacterSheet
-      v-else-if="view.name === 'ready' && ready && readyCampaign"
-      :character="ready"
-      no-play
-      back-label="Campaign"
-      :note="`A ready-to-go character for ${readyCampaign.name}. Give it to a player from the lobby.`"
-      @edit="view.name === 'ready' && (view = { name: 'create', editing: ready, readyFor: view.campaignId })"
-      @back="view.name === 'ready' && showCampaign(view.campaignId, 'characters')"
-    />
-    <p v-else class="muted">
-      That's gone. <button type="button" class="link-button" @click="view = { name: 'start' }">Start over</button>
-    </p>
   </main>
 </template>

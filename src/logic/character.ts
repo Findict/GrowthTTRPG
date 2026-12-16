@@ -1,4 +1,4 @@
-import { DEFAULT_LEVELS, MAX_PROFICIENCY, spellSlotsFor } from '../data/rules'
+import { DEFAULT_LEVELS, MAX_PROFICIENCY, NO_WEAPON_UNARMED, spellSlotsFor } from '../data/rules'
 import { findBackground } from '../data/backgrounds'
 import { isMagicName, MAGIC_NAMES } from '../data/magic'
 import { ALL_PROFICIENCIES } from '../data/proficiencies'
@@ -125,6 +125,9 @@ export function computeSheet(character: Character): CharacterSheet {
     for (const [name, change] of Object.entries(background.mods)) add(name, background.name, change)
   }
 
+  // No weapon: you fight with your fists, and start with more Unarmed (Rules/Equipment/Weapons#Fighting with your fists).
+  if (isUnarmed(character.weapon)) add(findCard(FISTS)?.proficiency ?? 'Unarmed', 'No weapon', NO_WEAPON_UNARMED)
+
   // Extra points: stats and proficiencies only.
   for (const [name, amount] of Object.entries(character.extraPoints ?? {})) {
     if (amount > 0 && takesPoints(name)) add(name, 'Your points', amount)
@@ -192,12 +195,12 @@ export function computeSheet(character: Character): CharacterSheet {
 }
 
 /**
- * The weapon, then the shield. No weapon means your fists, and so does dropping your weapon in a fight.
- * A shield only counts next to a 1-hand weapon.
+ * The weapon, then the shield. No weapon means your fists, and so does dropping or sheathing your weapon in a fight.
+ * Dropping it keeps the shield; sheathing puts the shield away too. A shield only counts next to a 1-hand weapon.
  */
-export function equippedCards(character: Character, droppedWeapon = false): Weapon[] {
-  const weapon = findCard(droppedWeapon || isUnarmed(character.weapon) ? FISTS : character.weapon)
-  const shield = findCard(character.shield)
+export function equippedCards(character: Character, held: 'hand' | 'dropped' | 'sheathed' = 'hand'): Weapon[] {
+  const weapon = findCard(held !== 'hand' || isUnarmed(character.weapon) ? FISTS : character.weapon)
+  const shield = held === 'sheathed' ? null : findCard(character.shield)
   const list: Weapon[] = []
   if (weapon?.kind === 'weapon') list.push(weapon)
   if (shield?.kind === 'shield' && canHoldShield(weapon)) list.push(shield)

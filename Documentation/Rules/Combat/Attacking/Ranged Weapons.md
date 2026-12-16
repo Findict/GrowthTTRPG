@@ -1,4 +1,4 @@
-Weapon cards for fighting at a distance. How to read a card: see [[Weapons|weapon cards]] and [[Weapons#Range|Range]]. **Unlock** is the proficiency you need for that action, and **Damage** is what it deals when it hits.
+Weapon cards for fighting at a distance. How to read a card: see [[Weapons|weapon cards]] and [[Weapons#Distance|Range]]. **Unlock** is the proficiency you need for that action, and **Damage** is what it deals when it hits.
 
 Arrows and bolts can be blocked with a [[Defending/Shields|shield]], but not parried.
 

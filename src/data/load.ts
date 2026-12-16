@@ -151,7 +151,7 @@ export class Entry {
     if (!Array.isArray(value)) this.fail(`"${key}" should be a list [ … ], not ${show(value)}`)
     return value.map((item, index) => {
       if (!isFields(item)) this.fail(`"${key}" ${index + 1} should be an object { … }, not ${show(item)}`)
-      const label = typeof item.name === 'string' ? `${item.name}` : `${key} ${index + 1}`
+      const label = typeof item.name === 'string' && item.name.trim() ? item.name : `${key} ${index + 1}`
       const child = new Entry(`${this.where}, ${label}`, item)
       this.children.push(child)
       return child
@@ -168,34 +168,57 @@ export class Entry {
 }
 
 /**
- * Reads a data file: a list of objects, each with a unique "name".
- * An entry with a mistake is left out, and the mistake is added to DATA_PROBLEMS.
+ * Reads a list of objects, each with a unique "name" (by `sameAs`, if given: backgrounds share names across kinds).
+ * An entry with a mistake is left out, and the mistake is listed in `problems`.
  */
-export function readList<T extends { name: string }>(file: string, data: unknown, readOne: (entry: Entry) => T): T[] {
-  if (!Array.isArray(data)) {
-    DATA_PROBLEMS.push(`${file}: should be a list: [ { … }, { … } ]`)
-    return []
-  }
+export function readEntries<T extends { name: string }>(
+  file: string,
+  data: unknown,
+  readOne: (entry: Entry) => T,
+  sameAs: (a: T, b: T) => boolean = (a, b) => a.name === b.name,
+): { list: T[]; problems: string[] } {
+  if (!Array.isArray(data)) return { list: [], problems: [`${file}: should be a list: [ { … }, { … } ]`] }
   const list: T[] = []
+  const problems: string[] = []
   data.forEach((value, index) => {
     const named = isFields(value) && typeof value.name === 'string' && value.name.trim() !== ''
     const where = `${file}, ${named ? value.name : `entry ${index + 1}`}`
     if (!isFields(value)) {
-      DATA_PROBLEMS.push(`${where}: should be an object { … }, not ${show(value)} (left out)`)
+      problems.push(`${where}: should be an object { … }, not ${show(value)} (left out)`)
       return
     }
     try {
       const entry = new Entry(where, value)
       const item = readOne(entry)
-      if (list.some((other) => other.name === item.name)) entry.fail('another entry already has this name')
-      DATA_PROBLEMS.push(...entry.problems())
+      if (list.some((other) => sameAs(other, item))) entry.fail('another entry already has this name')
+      problems.push(...entry.problems())
       list.push(item)
     } catch (error) {
       if (!(error instanceof DataError)) throw error
-      DATA_PROBLEMS.push(`${error.message} (left out)`)
+      problems.push(`${error.message} (left out)`)
     }
   })
+  return { list, problems }
+}
+
+/** Reads one of the game's data files. Mistakes go to DATA_PROBLEMS, shown at the top of the page. */
+export function readList<T extends { name: string }>(
+  file: string,
+  data: unknown,
+  readOne: (entry: Entry) => T,
+  sameAs?: (a: T, b: T) => boolean,
+): T[] {
+  const { list, problems } = readEntries(file, data, readOne, sameAs)
+  DATA_PROBLEMS.push(...problems)
   return list
+}
+
+/**
+ * Replaces what's in a list, keeping the list itself: whatever imported it sees the change. The data in use is the
+ * game's, or the game's with a campaign's homebrew (logic/homebrew), and changes with what's on screen.
+ */
+export function replaceAll<T>(list: T[], items: readonly T[]) {
+  list.splice(0, list.length, ...items)
 }
 
 /** "+2 Swords, +1 Shields, −1 Charisma", in the order they're written. */

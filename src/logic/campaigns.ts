@@ -1,4 +1,5 @@
 import { ref, watch } from 'vue'
+import { DEFAULT_LEVELS, MAX_LEVELS, MIN_LEVELS, TRAIT_DRAW, TRAIT_PICK } from '../data/rules'
 import { copyCharacter, newId } from './character'
 import type { Encounter, Enemy } from './encounters'
 import type { Character } from '../types'
@@ -18,6 +19,63 @@ export interface CampaignCharacter {
 export interface CampaignSettings {
   /** Players may bring their own characters, and make new ones. Off: they play the ready-to-go characters the GM sends. */
   ownCharacters: boolean
+  /** The homebrew dataset the campaign uses, on top of the game's data: one of the GM's (logic/homebrew). */
+  homebrew: string | null
+  /** The levels new characters start with. */
+  startingLevels: number
+  /** Draft mode: players draw `traitDraw` random traits and pick `traitPick`. Off: they may pick from all traits too. */
+  traitDraft: boolean
+  traitDraw: number
+  traitPick: number
+}
+
+export const DEFAULT_SETTINGS: CampaignSettings = {
+  ownCharacters: true,
+  homebrew: null,
+  startingLevels: DEFAULT_LEVELS,
+  traitDraft: false,
+  traitDraw: TRAIT_DRAW,
+  traitPick: TRAIT_PICK,
+}
+
+/** How many traits can be drawn or picked: a sensible number, whatever a setting or another browser says. */
+export const MAX_TRAIT_DRAW = 30
+
+/** Settings from an older save or another browser, made sensible. */
+export function checkedSettings(settings: Partial<CampaignSettings> | undefined): CampaignSettings {
+  const all = { ...DEFAULT_SETTINGS, ...settings }
+  const whole = (value: unknown, min: number, max: number, fallback: number) => {
+    const n = Math.round(Number(value))
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback
+  }
+  const traitDraw = whole(all.traitDraw, 1, MAX_TRAIT_DRAW, TRAIT_DRAW)
+  return {
+    ownCharacters: all.ownCharacters !== false,
+    homebrew: typeof all.homebrew === 'string' && all.homebrew ? all.homebrew : null,
+    startingLevels: whole(all.startingLevels, MIN_LEVELS, MAX_LEVELS, DEFAULT_LEVELS),
+    traitDraft: all.traitDraft === true,
+    traitDraw,
+    traitPick: whole(all.traitPick, 0, traitDraw, Math.min(TRAIT_PICK, traitDraw)),
+  }
+}
+
+/** What a campaign sets for making a character. Null levels: the player picks, starting from the usual 2. */
+export interface CreationRules {
+  startingLevels: number | null
+  traitDraft: boolean
+  traitDraw: number
+  traitPick: number
+  /** The homebrew dataset's id. */
+  homebrew: string | null
+}
+
+/** Outside a campaign. */
+export const FREE_CREATION: CreationRules = {
+  startingLevels: null,
+  traitDraft: false,
+  traitDraw: TRAIT_DRAW,
+  traitPick: TRAIT_PICK,
+  homebrew: null,
 }
 
 export type LoreKind = 'location' | 'person' | 'group' | 'creature' | 'history' | 'other'
@@ -67,13 +125,13 @@ export interface Campaign {
   updatedAt: string
 }
 
-const STORAGE_KEY = 'tomes-and-homes.campaigns'
+const STORAGE_KEY = 'growth.campaigns'
 
 /** Campaigns saved by an older version miss the newer parts. */
 function complete(campaign: Partial<Campaign>): Campaign {
   return {
     ...(campaign as Campaign),
-    settings: { ownCharacters: true, ...campaign.settings },
+    settings: checkedSettings(campaign.settings),
     characters: campaign.characters ?? [],
     ready: campaign.ready ?? [],
     lore: campaign.lore ?? [],
@@ -138,7 +196,7 @@ export function useCampaigns() {
   }
 
   function setSettings(id: string, settings: Partial<CampaignSettings>) {
-    change(id, (campaign) => Object.assign(campaign.settings, settings))
+    change(id, (campaign) => Object.assign(campaign.settings, checkedSettings({ ...campaign.settings, ...settings })))
   }
 
   function remove(id: string) {

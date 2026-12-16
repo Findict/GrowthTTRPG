@@ -14,7 +14,7 @@ Spells are abilities you hold next to your weapons. The list so far: [[Spells]].
 - **Changing spells**: once a day, at the end of the day.
 - **Which spells**: picked from the [[Spells|spell list]]. Each spell needs certain [[Proficiencies|proficiencies]] or magic values, e.g. Fireball needs Fire magic 4. You can only hold a spell while you have what it needs.
 - **Casting**: with charge, built up by spending dice. See [[Casting Spells]].
-- **Learning spells**: through training in [[Down Time]].
+- **Learning spells**: in [[Down Time#Learning magic|downtime]], from someone who knows the spell, or from a book or item you've studied. Each spell takes its own number of time units to learn.
 
 > [!question] Not decided yet
 > - Whether some spells also need a number of [[Levels|levels]] to learn.

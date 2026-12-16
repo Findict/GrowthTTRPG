@@ -15,9 +15,11 @@ const props = defineProps<{
 }>()
 
 /** Traits that give magic, to point to when a character has none. */
-const magicTraits = TRAITS.filter((trait) =>
-  [...MAGIC_PROFICIENCIES, ...MAGIC_NAMES].some((name) => (trait.mods?.[name] ?? 0) > 0),
-).map((trait) => trait.name)
+const magicTraits = computed(() =>
+  TRAITS.filter((trait) => [...MAGIC_PROFICIENCIES, ...MAGIC_NAMES].some((name) => (trait.mods?.[name] ?? 0) > 0)).map(
+    (trait) => trait.name,
+  ),
+)
 
 function missing(name: string) {
   const spell = SPELL_GROUPS.flatMap((g) => g.spells).find((s) => s.name === name)

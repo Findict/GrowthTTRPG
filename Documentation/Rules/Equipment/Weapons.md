@@ -2,7 +2,7 @@ Weapons are physical **cards**, and the card fully defines the weapon. There are
 
 A card lists:
 - its weapon type, i.e. which [[Proficiencies|proficiency]] it uses
-- how many [[#Hands|hands]] it takes, and its [[#Range|range]]
+- how many [[#Hands|hands]] it takes, and its [[#Distance|range]]
 - its actions, each marked as an action or a reaction
 - the proficiency each action [[#Unlocking actions|unlocks]] at, and the damage it deals
 - the [[_Combat#Energy dice|energy dice]] roll each one needs, and whether dice can be added together
@@ -30,17 +30,17 @@ See [[_Combat#Actions and reactions|Actions and reactions]].
 - You fight with one weapon card. If it takes **1 hand**, you can hold a [[Equipment/Shields|shield]] as well.
 - A **2-hand** weapon can't be used with a shield.
 # Fighting with your fists
-Your [[Melee Weapons#Fists|fists]] are always with you: they use your Unarmed proficiency. During combat, if you are holding a weapon, you may choose to drop your weapons at no cost, or sheathe your weapon and your shield for one energy dice to switch to your fists. Picking up a dropped weapon requires you to stand near it and spend an energy dice to have it back in your hands. Sheathed weapons also cost an energy dice to draw, unless you have the quick draw trait.
+Your [[Melee Weapons#Fists|fists]] are always with you: they use your Unarmed proficiency. During combat, if you are holding a weapon, you may choose to drop your weapons at no cost, or sheathe your weapon and your shield for one energy dice to switch to your fists. Picking up a dropped weapon requires you to stand near it and spend an energy dice to have it back in your hands. Sheathed weapons also cost an energy dice to draw, unless you have the [[Traits#Weapon traits|Quick Draw]] trait.
 
 If you create a character without selecting a weapon, you automatically start with 2 extra unarmed proficiency.
 
 Switching weapons is sheathing/dropping a weapon, and then drawing another (so anywhere between 0 and 2 dice depending on sheathing and/or the quick draw trait).
 # Distance
-All distances are done in meters (TODO: Every reference to distance units should explicitly mention meters. example: The default free movement speed is 4). The range a weapon has is defined in meters as well. When you are standing next to another person, your range is considered less than one meter and you can reach each other well. This is considered "close quarters" for weapon ranges. For longer ranges, weapons explicitly define the distance they can reach.
+All distances are done in meters, e.g. the standard [[_Combat#Movement|movement]] of 4 is 4 meters. The range a weapon has is defined in meters as well. When you are standing next to another person, your range is considered less than one meter and you can reach each other well. This is considered "close quarters" for weapon ranges. For longer ranges, weapons explicitly define the distance they can reach.
 
 > [!question] Not decided yet
 > - Exact distances, and how far a move takes you.
-> - Carrying more than one weapon, and switching between them in a fight.
+> - Carrying more than one weapon.
 # All cards
 | Card | Proficiency | Hands | Range |
 | --- | --- | --- | --- |

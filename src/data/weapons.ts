@@ -1,5 +1,6 @@
+import { shallowReactive } from 'vue'
 import weaponsFile from './json/weapons.json'
-import { DATA_PROBLEMS, PROFICIENCY_NAMES, readList, type Entry } from './load'
+import { DATA_PROBLEMS, PROFICIENCY_NAMES, readList, replaceAll, type Entry } from './load'
 import type { RollRequirement, Weapon, WeaponAction } from '../types'
 
 // Weapon and shield cards: data/json/weapons.json, from the rules notes
@@ -29,7 +30,7 @@ function readAction(action: Entry): WeaponAction {
   }
 }
 
-function readCard(card: Entry): Weapon {
+export function readCard(card: Entry): Weapon {
   const weapon: Weapon = {
     name: card.text('name'),
     kind: card.oneOf('kind', ['weapon', 'shield'] as const),
@@ -42,16 +43,26 @@ function readCard(card: Entry): Weapon {
   return weapon
 }
 
-export const WEAPONS: Weapon[] = readList('weapons.json', weaponsFile, readCard)
+/** The game's own cards. */
+export const GAME_WEAPONS: Weapon[] = readList('weapons.json', weaponsFile, readCard)
 
 /** What you fight with when you have no weapon, or drop it: always with you. */
 export const FISTS = 'Fists'
 
-if (!WEAPONS.some((card) => card.name === FISTS && card.kind === 'weapon'))
+if (!GAME_WEAPONS.some((card) => card.name === FISTS && card.kind === 'weapon'))
   DATA_PROBLEMS.push(`weapons.json: there's no "${FISTS}" weapon card. Characters without a weapon fight with it.`)
 
-export const WEAPON_CARDS = WEAPONS.filter((card) => card.kind === 'weapon')
-export const SHIELD_CARDS = WEAPONS.filter((card) => card.kind === 'shield')
+/** The cards in use: the game's, with homebrew on top when a campaign has some (logic/homebrew). */
+export const WEAPONS = shallowReactive<Weapon[]>([])
+export const WEAPON_CARDS = shallowReactive<Weapon[]>([])
+export const SHIELD_CARDS = shallowReactive<Weapon[]>([])
+
+export function setWeapons(list: readonly Weapon[]) {
+  replaceAll(WEAPONS, list)
+  replaceAll(WEAPON_CARDS, list.filter((card) => card.kind === 'weapon'))
+  replaceAll(SHIELD_CARDS, list.filter((card) => card.kind === 'shield'))
+}
+setWeapons(GAME_WEAPONS)
 
 export function findCard(name: string | null | undefined): Weapon | null {
   return WEAPONS.find((card) => card.name === name) ?? null

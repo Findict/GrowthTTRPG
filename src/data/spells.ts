@@ -1,5 +1,6 @@
+import { shallowReactive } from 'vue'
 import spellsFile from './json/spells.json'
-import { MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, readList, type Entry } from './load'
+import { MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, readList, replaceAll, type Entry } from './load'
 import { isMagicName, spellColor } from './magic'
 import { MAGIC_PROFICIENCIES } from './proficiencies'
 import type { CharacterSheet, Spell } from '../types'
@@ -17,7 +18,7 @@ function magicNeeded(needs: Record<string, number>): number {
 
 const NEEDABLE = [...PROFICIENCY_NAMES, ...MAGIC_VALUE_NAMES]
 
-function readSpell(spell: Entry): Spell {
+export function readSpell(spell: Entry): Spell {
   const name = spell.text('name')
   const group = spell.text('group')
   const needs = spell.amounts('needs', NEEDABLE, 'proficiency or magic value')
@@ -32,22 +33,30 @@ function readSpell(spell: Entry): Spell {
   }
 }
 
-export const SPELLS: Spell[] = readList('spells.json', spellsFile, readSpell)
+/** The game's own spells. */
+export const GAME_SPELLS: Spell[] = readList('spells.json', spellsFile, readSpell)
+
+/** The spells in use: the game's, with homebrew on top when a campaign has some (logic/homebrew). */
+export const SPELLS = shallowReactive<Spell[]>([])
 
 export function findSpell(name: string): Spell | undefined {
   return SPELLS.find((spell) => spell.name === name)
 }
 
 /** The spells in their groups, in the order they're listed. */
-export const SPELL_GROUPS: { name: string; spells: Spell[] }[] = SPELLS.reduce<{ name: string; spells: Spell[] }[]>(
-  (groups, spell) => {
+export const SPELL_GROUPS = shallowReactive<{ name: string; spells: Spell[] }[]>([])
+
+export function setSpells(list: readonly Spell[]) {
+  replaceAll(SPELLS, list)
+  const groups: { name: string; spells: Spell[] }[] = []
+  for (const spell of list) {
     const group = groups.find((g) => g.name === spell.group)
     if (group) group.spells.push(spell)
     else groups.push({ name: spell.group, spells: [spell] })
-    return groups
-  },
-  [],
-)
+  }
+  replaceAll(SPELL_GROUPS, groups)
+}
+setSpells(GAME_SPELLS)
 
 /** Proficiencies and magic values together: what a spell's needs are checked against. */
 export type Holdings = Pick<CharacterSheet, 'proficiencies' | 'magic'>

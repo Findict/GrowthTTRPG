@@ -27,12 +27,14 @@ export interface Condition {
   kit: number
   /** Bleeding, poisoned or the like. How these work isn't decided yet. */
   hurting: boolean
+  /** Someone actively tends to you: the Constitution check is this much easier. How much isn't decided yet: the GM says. */
+  tended: number
 }
 
 export type ConditionState = 'up' | 'down' | 'incapacitated' | 'dead'
 
 export function freshCondition(health: number): Condition {
-  return { health, wound: 0, down: false, out: false, dead: false, severe: [], kit: 0, hurting: false }
+  return { health, wound: 0, down: false, out: false, dead: false, severe: [], kit: 0, hurting: false, tended: 0 }
 }
 
 export function stateOf(condition: Condition): ConditionState {

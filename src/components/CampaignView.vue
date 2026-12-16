@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import CampaignCharacters from './CampaignCharacters.vue'
 import CampaignEncounters from './CampaignEncounters.vue'
 import CampaignLore from './CampaignLore.vue'
-import { useCampaigns } from '../logic/campaigns'
+import { MAX_LEVELS, MIN_LEVELS } from '../data/rules'
+import { MAX_TRAIT_DRAW, useCampaigns, type CampaignSettings } from '../logic/campaigns'
+import { findHomebrew, useHomebrew } from '../logic/homebrew'
 import { closeLobby, hosted, hostLobby } from '../logic/lobby'
 
 // One campaign, for the GM, in tabs: its lobby and settings, its characters, its lore, and encounters (draft).
@@ -18,6 +20,8 @@ const emit = defineEmits<{
   viewCopy: [characterId: string]
   createReady: []
   viewReady: [characterId: string]
+  /** Open a homebrew dataset in the editor. */
+  homebrew: [datasetId: string]
 }>()
 
 const { find, update, setSettings, remove } = useCampaigns()
@@ -49,6 +53,43 @@ function describe(event: Event) {
 
 function setOwnCharacters(event: Event) {
   setSettings(props.id, { ownCharacters: (event.target as HTMLInputElement).checked })
+}
+
+function setTraitDraft(event: Event) {
+  setSettings(props.id, { traitDraft: (event.target as HTMLInputElement).checked })
+}
+
+/** A number setting. Out of range, it's set to the nearest that works, and the field shows that. */
+function setNumber(key: 'startingLevels' | 'traitDraw' | 'traitPick', event: Event) {
+  const input = event.target as HTMLInputElement
+  setSettings(props.id, { [key]: Number(input.value) } as Partial<CampaignSettings>)
+  if (campaign.value) input.value = String(campaign.value.settings[key])
+}
+
+// ---------- Homebrew ----------
+
+const { datasets, importFile } = useHomebrew()
+const homebrew = computed(() => findHomebrew(campaign.value?.settings.homebrew))
+const fileInput = ref<HTMLInputElement | null>(null)
+const importError = ref('')
+
+function setHomebrew(event: Event) {
+  setSettings(props.id, { homebrew: (event.target as HTMLSelectElement).value || null })
+}
+
+/** A dataset file, imported into your homebrew and used for this campaign. */
+async function onImport(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const result = await importFile(file)
+  if ('error' in result) {
+    importError.value = result.error
+    return
+  }
+  importError.value = ''
+  setSettings(props.id, { homebrew: result.dataset.id })
 }
 
 function openLobby() {
@@ -124,6 +165,83 @@ function deleteCampaign() {
                 ? 'You can still give them ready-to-go characters from the lobby.'
                 : 'Players play the ready-to-go characters you give them from the lobby.'
             }}
+          </p>
+
+          <h3>New characters</h3>
+          <label class="inline">
+            Start at
+            <input
+              class="narrow"
+              type="number"
+              :min="MIN_LEVELS"
+              :max="MAX_LEVELS"
+              :value="campaign.settings.startingLevels"
+              @change="setNumber('startingLevels', $event)"
+            />
+            levels
+          </label>
+          <p class="muted small">
+            A normal campaign starts at 2 (2d4 or 1d6), some at 3. Players can't change it when they make a character.
+          </p>
+          <label class="inline">
+            <input type="checkbox" :checked="campaign.settings.traitDraft" @change="setTraitDraft" />
+            Draft mode: players draw random traits, once, and pick from those
+          </label>
+          <div class="row wrap">
+            <label class="inline">
+              Draw
+              <input
+                class="narrow"
+                type="number"
+                min="1"
+                :max="MAX_TRAIT_DRAW"
+                :value="campaign.settings.traitDraw"
+                @change="setNumber('traitDraw', $event)"
+              />
+            </label>
+            <label class="inline">
+              pick
+              <input
+                class="narrow"
+                type="number"
+                min="0"
+                :max="campaign.settings.traitDraw"
+                :value="campaign.settings.traitPick"
+                @change="setNumber('traitPick', $event)"
+              />
+              traits
+            </label>
+          </div>
+          <p class="muted small">
+            {{
+              campaign.settings.traitDraft
+                ? `Players draw ${campaign.settings.traitDraw} traits once, and pick ${campaign.settings.traitPick} of them.`
+                : `Players pick ${campaign.settings.traitPick} traits. Drawing ${campaign.settings.traitDraw} is recommended to them, but they can also pick from all traits.`
+            }}
+          </p>
+
+          <h3>Homebrew</h3>
+          <label>
+            Homebrew dataset
+            <select :value="campaign.settings.homebrew ?? ''" @change="setHomebrew">
+              <option value="">None: the game's own data</option>
+              <option v-for="dataset in datasets" :key="dataset.id" :value="dataset.id">{{ dataset.name }}</option>
+              <option v-if="campaign.settings.homebrew && !homebrew" :value="campaign.settings.homebrew">
+                (deleted)
+              </option>
+            </select>
+          </label>
+          <div class="row wrap">
+            <button type="button" class="small" @click="fileInput?.click()">Import a file</button>
+            <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onImport" />
+            <button v-if="homebrew" type="button" class="small" @click="emit('homebrew', homebrew.id)">
+              Edit {{ homebrew.name }}
+            </button>
+          </div>
+          <p v-if="importError" class="small error">{{ importError }}</p>
+          <p class="muted small">
+            Its weapons, spells, traits and backgrounds go on top of the game's own. Players get it with the campaign,
+            and the characters they make for it use it. Make and change datasets in Homebrew, from the GM menu.
           </p>
         </div>
 

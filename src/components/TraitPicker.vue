@@ -6,6 +6,16 @@ import { RARITIES, RARITY_WEIGHT, TRAIT_DRAW, TRAIT_PICK } from '../data/rules'
 import { countPicked, isPickable, OTHER_TRAITS, PICKABLE_TRAITS } from '../data/traits'
 import type { Trait } from '../types'
 
+/**
+ * `draw` and `pick`: draw that many random traits, and pick that many. `draftOnly`: draft mode, set by the campaign:
+ * one draw, no picking from all traits.
+ */
+const props = withDefaults(defineProps<{ draw?: number; pick?: number; draftOnly?: boolean }>(), {
+  draw: TRAIT_DRAW,
+  pick: TRAIT_PICK,
+  draftOnly: false,
+})
+
 /** All the character's traits: the ones picked at creation, and any earned or given ones. */
 const traits = defineModel<string[]>({ required: true })
 
@@ -19,7 +29,7 @@ const pickedCount = computed(() => countPicked(traits.value))
 function drawTraits() {
   const pool = PICKABLE_TRAITS.filter((trait) => RARITY_WEIGHT[trait.rarity] > 0)
   const result: Trait[] = []
-  while (result.length < TRAIT_DRAW && pool.length > 0) {
+  while (result.length < props.draw && pool.length > 0) {
     const total = pool.reduce((sum, trait) => sum + RARITY_WEIGHT[trait.rarity], 0)
     let roll = Math.random() * total
     let index = pool.findIndex((trait) => (roll -= RARITY_WEIGHT[trait.rarity]) < 0)
@@ -51,20 +61,26 @@ function has(name: string) {
 
 function toggle(trait: Trait) {
   if (has(trait.name)) traits.value = traits.value.filter((n) => n !== trait.name)
-  else if (!isPickable(trait) || pickedCount.value < TRAIT_PICK) traits.value = [...traits.value, trait.name]
+  else if (!isPickable(trait) || pickedCount.value < props.pick) traits.value = [...traits.value, trait.name]
 }
+
+/** In draft mode you draw once. */
+const canDraw = computed(() => !props.draftOnly || drawn.value.length === 0)
 </script>
 
 <template>
   <div class="panel stack">
     <div class="panel-head">
       <h2>Traits</h2>
-      <span class="muted small">Picked {{ pickedCount }} of {{ TRAIT_PICK }}</span>
+      <span class="muted small">Picked {{ pickedCount }} of {{ pick }}</span>
     </div>
     <HelpButton title="Traits">
-      <p>
-        Recommended: draw {{ TRAIT_DRAW }} random traits and pick {{ TRAIT_PICK }}. Only draw again, or pick from all
-        traits, if your GM allows it.
+      <p v-if="draftOnly">
+        Draft mode: your GM has you draw {{ draw }} random traits, once, and pick {{ pick }} of them.
+      </p>
+      <p v-else>
+        Recommended: draw {{ draw }} random traits and pick {{ pick }}. Only draw again, or pick from all traits, if
+        your GM allows it.
       </p>
       <p>From most to least common: Common, Uncommon, Rare and Legendary. Rarer traits come up less often when drawing.</p>
       <p>
@@ -72,10 +88,11 @@ function toggle(trait: Trait) {
       </p>
     </HelpButton>
 
-    <div class="row wrap">
+    <p v-if="draftOnly" class="muted small">Draft mode: draw {{ draw }} traits, once, and pick {{ pick }}.</p>
+    <div v-else class="row wrap">
       <label class="inline">
         <input v-model="mode" type="radio" value="draw" />
-        Draw {{ TRAIT_DRAW }}, pick {{ TRAIT_PICK }}
+        Draw {{ draw }}, pick {{ pick }}
       </label>
       <label class="inline">
         <input v-model="mode" type="radio" value="free" />
@@ -83,9 +100,9 @@ function toggle(trait: Trait) {
       </label>
     </div>
 
-    <div v-if="mode === 'draw'">
+    <div v-if="mode === 'draw' && canDraw">
       <button class="primary" @click="drawTraits">
-        {{ drawn.length ? 'Draw again' : `Draw ${TRAIT_DRAW} traits` }}
+        {{ drawn.length ? 'Draw again' : `Draw ${draw} traits` }}
       </button>
     </div>
 
@@ -96,7 +113,7 @@ function toggle(trait: Trait) {
           <button
             class="trait"
             :class="[trait.rarity, { selected: has(trait.name) }]"
-            :disabled="!has(trait.name) && pickedCount >= TRAIT_PICK"
+            :disabled="!has(trait.name) && pickedCount >= pick"
             @click="toggle(trait)"
           >
             <span class="row between">

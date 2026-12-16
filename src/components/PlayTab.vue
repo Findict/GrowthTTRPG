@@ -17,7 +17,7 @@ import { equippedCards, withLevels } from '../logic/character'
 import { balanceColumns, useColumnCount } from '../logic/columns'
 import { describeDice, describeRoll } from '../logic/dice'
 import { addCharge, concentrationHit, type HeldSpell, type MagicState } from '../logic/magic'
-import { useCondition, useDroppedWeapon, useMagic } from '../logic/playState'
+import { useCondition, useMagic, useWeaponState, type WeaponState } from '../logic/playState'
 import {
   describeCheck,
   endCombat,
@@ -127,6 +127,8 @@ interface Ability {
   charge?: MagicColor
   /** Casting this spell: it costs charge, not dice. A concentration spell also locks a die. */
   spell?: Spell
+  /** Sheathing, drawing or picking up your weapon: where it is afterwards. */
+  weapon?: WeaponState
 }
 
 /**
@@ -191,19 +193,58 @@ const woundAbilities = computed(() =>
   ),
 )
 
-// ---------- Dropping your weapon: you fight with your fists (Rules/Equipment/Weapons#Fighting with your fists) ----------
+// ---------- Dropping or sheathing your weapon: you fight with your fists (Rules/Equipment/Weapons#Fighting with your fists) ----------
+// Dropping it is free, and keeps your shield. Sheathing it puts your shield away too, for a die. Picking it up again
+// costs a die, and so does drawing it, unless you have Quick Draw.
 
-const droppedWeapon = useDroppedWeapon(props.character.id)
+const weaponState = useWeaponState(props.character.id)
 
 /** The weapon card picked: null when that's no weapon, your fists already. */
 const ownWeapon = computed(() => (isUnarmed(props.character.weapon) ? null : findCard(props.character.weapon)))
 
-/** What you fight with now: your fists while your weapon is dropped, and your shield. */
+/** The trait that makes drawing a sheathed weapon free. */
+const QUICK_DRAW = 'Quick Draw'
+const quickDraw = computed(() => props.character.traits.includes(QUICK_DRAW))
+
+/** What you fight with now: your fists while your weapon is dropped (with your shield) or sheathed (without). */
 const cards = computed(() =>
-  droppedWeapon.value && ownWeapon.value
-    ? withLevels(equippedCards(props.character, true), props.sheet.proficiencies)
+  ownWeapon.value && weaponState.value !== 'hand'
+    ? withLevels(equippedCards(props.character, weaponState.value), props.sheet.proficiencies)
     : props.sheet.cards,
 )
+
+/** Whether a shield goes away with the weapon when it's sheathed. */
+const shieldToo = computed(() => props.sheet.cards.some(({ card }) => card.kind === 'shield'))
+
+/** Sheathing, picking up or drawing your weapon: any die will do. Drawing with Quick Draw is free: a button instead. */
+const weaponAbilities = computed<Ability[]>(() => {
+  const weapon = ownWeapon.value
+  if (!weapon) return []
+  const base = { type: 'action' as const, source: weapon.name, roll: { dice: 'single' as const, min: 1 }, perTurn: 'unlimited' as const }
+  if (weaponState.value === 'hand') {
+    return [
+      {
+        ...base,
+        key: 'weapon/sheathe',
+        name: shieldToo.value ? `Sheathe your ${weapon.name} and shield` : `Sheathe your ${weapon.name}`,
+        effect: `Any die: put it away${shieldToo.value ? ', with your shield,' : ''} and fight with your fists. Drawing it again costs a die${quickDraw.value ? ', but not with Quick Draw' : ''}.`,
+        weapon: 'sheathed',
+      },
+    ]
+  }
+  if (weaponState.value === 'dropped') {
+    return [{ ...base, key: 'weapon/pick-up', name: `Pick up your ${weapon.name}`, effect: 'Any die: stand next to it, and have it back in your hands.', weapon: 'hand' }]
+  }
+  if (quickDraw.value) return []
+  return [{ ...base, key: 'weapon/draw', name: `Draw your ${weapon.name}`, effect: `Any die: have it back in your hands${shieldToo.value ? ', with your shield' : ''}.`, weapon: 'hand' }]
+})
+
+/** Dropping it costs nothing, and neither does drawing it with Quick Draw: in this turn's list, so Undo takes it back. */
+function moveWeapon(to: WeaponState, name: string) {
+  const weaponBefore = weaponState.value
+  weaponState.value = to
+  turnLog.value = [...turnLog.value, { key: `weapon/${to}`, name, dice: [], ability: false, weaponBefore }]
+}
 
 /** Only the actions your proficiency unlocks (Rules/Equipment/Weapons#Unlocking actions), each with its damage. */
 const cardAbilities = computed<Ability[]>(() =>
@@ -269,7 +310,7 @@ const columns = computed(() => [
     title: 'Actions',
     icon: '➡️',
     hint: 'Something you do',
-    abilities: [...cardAbilities.value.filter((a) => a.type === 'action'), MOVE, TREAT],
+    abilities: [...cardAbilities.value.filter((a) => a.type === 'action'), MOVE, TREAT, ...weaponAbilities.value],
   },
   {
     title: 'Reactions',
@@ -319,6 +360,8 @@ interface TurnEntry {
   before?: Condition
   /** Charge and held spells before, when it changed them: Undo puts them back. */
   magicBefore?: MagicState
+  /** Where your weapon was, when it moved it: Undo puts it back. */
+  weaponBefore?: WeaponState
 }
 const turnLog = ref<TurnEntry[]>([])
 
@@ -598,6 +641,10 @@ function spend(ability: Ability, dice: number[], note?: string) {
     entry.magicBefore = magicBefore
     entry.note = cast(ability.spell, dice[0])
   }
+  if (ability.weapon) {
+    entry.weaponBefore = weaponState.value
+    weaponState.value = ability.weapon
+  }
   // Recover and Treat: the app rolls the Medicine check, with your medical kit.
   if (MEDICINE_CHECKS.includes(ability.key)) {
     const amount = totalOf(dice)
@@ -693,6 +740,7 @@ function undo() {
     Object.assign(magic, last.magicBefore)
     syncLockedDice()
   }
+  if (last.weaponBefore) weaponState.value = last.weaponBefore
   turnLog.value = turnLog.value.slice(0, -1)
 }
 
@@ -930,7 +978,7 @@ const needsSave = computed(() => canSave.value && saveDue.value)
 
 function rollSave() {
   const before = snapshot()
-  const check = rollCheck(props.sheet.stats.Constitution)
+  const check = rollCheck(props.sheet.stats.Constitution, Math.max(0, condition.tended || 0))
   if (!check.passed) condition.dead = true
   const came = check.passed ? 'passed, you hold on' : 'failed, you die'
   record(KEYS.save, 'Constitution check', before, {
@@ -954,7 +1002,15 @@ function onCombatOver() {
 /** Back to full health, e.g. after a fight. Severe wounds stay: they're treated in downtime. */
 function fullHealth() {
   const before = snapshot()
-  Object.assign(condition, { health: props.sheet.health, wound: 0, down: false, out: false, dead: false, hurting: false })
+  Object.assign(condition, {
+    health: props.sheet.health,
+    wound: 0,
+    down: false,
+    out: false,
+    dead: false,
+    hurting: false,
+    tended: 0,
+  })
   record('event/full', 'Back to full health', before)
 }
 
@@ -1291,13 +1347,31 @@ function tier(p: Proficiency): number {
       </div>
       <p v-if="cards.length === 0" class="muted small">No weapon or shield yet: add them with Edit.</p>
       <p v-for="note in cardNotes" :key="note" class="muted small play-unlocks">{{ note }}</p>
-      <div v-if="ownWeapon" class="row play-drop">
-        <button type="button" class="small" @click="droppedWeapon = !droppedWeapon">
-          {{ droppedWeapon ? `Pick up your ${ownWeapon.name}` : `Drop your ${ownWeapon.name}` }}
-        </button>
-        <span class="muted small">
-          {{ droppedWeapon ? `Dropped: you fight with your fists.` : 'Fight with your fists instead.' }}
-        </span>
+      <div v-if="ownWeapon" class="row wrap play-drop">
+        <template v-if="weaponState === 'hand'">
+          <button type="button" class="small" @click="moveWeapon('dropped', `Dropped your ${ownWeapon.name}`)">
+            Drop your {{ ownWeapon.name }}
+          </button>
+          <span class="muted small">Free: fight with your fists. Sheathing it costs a die (➡️ Actions).</span>
+        </template>
+        <template v-else-if="weaponState === 'sheathed' && quickDraw">
+          <button type="button" class="small" @click="moveWeapon('hand', `Drew your ${ownWeapon.name}`)">
+            Draw your {{ ownWeapon.name }}
+          </button>
+          <span class="muted small">Sheathed: you fight with your fists. Quick Draw: drawing it is free.</span>
+        </template>
+        <template v-else>
+          <span class="muted small">
+            {{
+              weaponState === 'dropped'
+                ? `Dropped: you fight with your fists. Picking it up costs a die (➡️ Actions).`
+                : `Sheathed: you fight with your fists. Drawing it costs a die (➡️ Actions).`
+            }}
+          </span>
+          <button type="button" class="small link-button" @click="moveWeapon('hand', `${ownWeapon.name} back in hand`)">
+            Outside a fight: back in your hands
+          </button>
+        </template>
       </div>
       <div class="play-columns">
         <section v-for="column in columns" :key="column.title">
@@ -1512,9 +1586,17 @@ function tier(p: Proficiency): number {
             With a wound over {{ INCAPACITATED_OVER }}: a Constitution check at the start of every turn, or you die. How
             bleeding and poisoning work isn't decided yet.
           </p>
+          <label v-if="condition.hurting" class="inline small">
+            Someone tends to you: the check is
+            <input v-model.number="condition.tended" class="narrow" type="number" min="0" max="20" />
+            easier
+          </label>
+          <p v-if="condition.hurting" class="muted small">How much easier isn't decided yet: the GM says.</p>
           <div v-if="canSave">
             <button type="button" class="small" :class="{ 'play-alert': needsSave }" @click="rollSave">
-              Roll your Constitution check ({{ sheet.stats.Constitution }} or lower)
+              Roll your Constitution check ({{ sheet.stats.Constitution }} or lower{{
+                condition.tended > 0 ? `, ${condition.tended} easier` : ''
+              }})
             </button>
           </div>
         </template>
@@ -1565,7 +1647,7 @@ function tier(p: Proficiency): number {
           </span>
         </div>
         <p class="muted small">
-          Spend a die on ➡️ Move to go further: it adds what it shows, so a 3 is 3 more. Pick the die on the Move card.
+          Spend a die on ➡️ Move to go further: it adds what it shows, so a 3 is 3 meters more. Pick the die on the Move card.
         </p>
         <h3 class="play-subhead">Movement checks</h3>
         <ul class="play-chips">
@@ -1584,7 +1666,7 @@ function tier(p: Proficiency): number {
             <strong>{{ trait.name }}:</strong> {{ trait.effects }}
           </li>
         </ul>
-        <p class="muted small">Not decided yet: how far 1 movement is, and how much movement other species get.</p>
+        <p class="muted small">Movement is in meters. Not decided yet: how much movement each species gets.</p>
       </div>
     </div>
 

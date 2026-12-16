@@ -1,0 +1,277 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import HelpButton from './HelpButton.vue'
+import HomebrewEntryForm from './HomebrewEntryForm.vue'
+import { describeAmounts } from '../data/load'
+import { useCampaigns } from '../logic/campaigns'
+import { download, fileNameFor } from '../logic/files'
+import {
+  GAME_FILES,
+  gameFileWith,
+  HOMEBREW_KINDS,
+  homebrewFile,
+  readHomebrew,
+  readImport,
+  sameEntry,
+  useHomebrew,
+  type HomebrewKind,
+  type RawEntry,
+} from '../logic/homebrew'
+
+// One homebrew dataset: its weapons and shields, spells, traits and backgrounds, each checked like the game's own.
+// Entries are made or changed in a form (or as JSON), copied from the game's to change them, or imported from a file.
+
+const props = defineProps<{ id: string; backLabel: string }>()
+const emit = defineEmits<{ back: [] }>()
+
+const { find, change, saveEntry, removeEntry, addEntries } = useHomebrew()
+const { campaigns } = useCampaigns()
+
+const dataset = computed(() => find(props.id))
+const read = computed(() => (dataset.value ? readHomebrew(dataset.value) : null))
+const usedBy = computed(() => campaigns.value.filter((campaign) => campaign.settings.homebrew === props.id))
+
+const tab = ref<HomebrewKind>('weapons')
+const kindInfo = computed(() => HOMEBREW_KINDS.find((k) => k.kind === tab.value)!)
+
+/** The entry being edited, or a new one (null). `original`: the one it replaces when saved. */
+const editing = ref<{ entry: RawEntry | null; original?: RawEntry } | null>(null)
+
+function rename(event: Event) {
+  const name = (event.target as HTMLInputElement).value.trim()
+  if (name) change(props.id, (d) => (d.name = name))
+}
+
+function describe(event: Event) {
+  change(props.id, (d) => (d.description = (event.target as HTMLTextAreaElement).value.trim()))
+}
+
+function setReplaces(event: Event) {
+  change(props.id, (d) => (d.replacesGame = (event.target as HTMLInputElement).checked))
+}
+
+// ---------- The entries of the kind shown ----------
+
+const entries = computed(() => dataset.value?.[tab.value] ?? [])
+
+/** Whether the app uses it: one with a mistake that leaves it out doesn't count. */
+function isUsed(entry: RawEntry): boolean {
+  const list = (read.value?.[tab.value] ?? []) as unknown as RawEntry[]
+  return list.some((item) => sameEntry(tab.value, item, entry))
+}
+
+/** Takes the place of one of the game's own. */
+const replacesOne = (entry: RawEntry) => GAME_FILES[tab.value].some((game) => sameEntry(tab.value, game, entry))
+
+/** One line about an entry: "Common · +3 Strength", "Swords · 1 hand · 6 actions". */
+function summary(entry: RawEntry): string {
+  const amounts = (value: unknown) =>
+    typeof value === 'object' && value !== null ? describeAmounts(value as Record<string, number>) : ''
+  switch (tab.value) {
+    case 'weapons': {
+      const actions = Array.isArray(entry.actions) ? entry.actions.length : 0
+      return [entry.kind, entry.proficiency, `${entry.hands} ${entry.hands === 1 ? 'hand' : 'hands'}`, `${actions} ${actions === 1 ? 'action' : 'actions'}`].join(' · ')
+    }
+    case 'spells':
+      return [entry.group, amounts(entry.needs) && `needs ${amounts(entry.needs)}`].filter(Boolean).join(' · ')
+    case 'traits':
+      return [entry.rarity, entry.effects].filter(Boolean).join(' · ')
+    case 'backgrounds':
+      return [entry.kind, amounts(entry.mods)].filter(Boolean).join(' · ')
+  }
+}
+
+function onSave(entry: RawEntry) {
+  saveEntry(props.id, tab.value, entry, editing.value?.original)
+  editing.value = null
+}
+
+function onRemove(entry: RawEntry) {
+  if (!confirm(`Take ${String(entry.name)} out of ${dataset.value?.name}?`)) return
+  removeEntry(props.id, tab.value, entry)
+}
+
+/** The game's own entries of this kind, to start from. */
+const gameEntries = computed(() => GAME_FILES[tab.value])
+
+function copyFromGame(event: Event) {
+  const select = event.target as HTMLSelectElement
+  const game = gameEntries.value[Number(select.value)]
+  select.value = ''
+  if (game) editing.value = { entry: JSON.parse(JSON.stringify(game)) as RawEntry }
+}
+
+// ---------- Importing into this dataset ----------
+
+const fileInput = ref<HTMLInputElement | null>(null)
+const importNote = ref<{ text: string; error: boolean } | null>(null)
+
+/** A dataset file (all its entries), or one of the game's files (e.g. traits.json): each entry in place of one with the same name, or added. */
+async function onImport(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const imported = readImport(await file.text())
+  if ('error' in imported) {
+    importNote.value = { text: imported.error, error: true }
+    return
+  }
+  const counts: string[] = []
+  if ('dataset' in imported) {
+    for (const { kind, label } of HOMEBREW_KINDS) {
+      if (!imported.dataset[kind].length) continue
+      addEntries(props.id, kind, imported.dataset[kind])
+      counts.push(`${imported.dataset[kind].length} ${label.toLowerCase()}`)
+    }
+  } else {
+    addEntries(props.id, imported.kind, imported.entries)
+    counts.push(`${imported.entries.length} ${HOMEBREW_KINDS.find((k) => k.kind === imported.kind)!.label.toLowerCase()}`)
+    tab.value = imported.kind
+  }
+  importNote.value = { text: `Imported from ${file.name}: ${counts.join(', ') || 'nothing'}.`, error: false }
+}
+
+// ---------- Exporting ----------
+
+function downloadDataset() {
+  if (dataset.value) download(`${fileNameFor(dataset.value.name)}.json`, homebrewFile(dataset.value))
+}
+
+async function downloadGameFile(kind: HomebrewKind, file: string) {
+  if (dataset.value) download(file, await gameFileWith(dataset.value, kind))
+}
+</script>
+
+<template>
+  <section class="stack">
+    <div class="row between">
+      <button @click="emit('back')">← {{ backLabel }}</button>
+    </div>
+
+    <p v-if="!dataset" class="muted">This dataset doesn't exist any more.</p>
+    <template v-else>
+      <h1>{{ dataset.name }}</h1>
+
+      <div class="panel stack">
+        <div class="panel-head">
+          <h2>About</h2>
+          <span v-if="usedBy.length" class="muted small">Used by {{ usedBy.map((c) => c.name).join(', ') }}</span>
+        </div>
+        <HelpButton title="Homebrew">
+          <p>
+            A dataset holds your own weapons and shields, spells, traits and backgrounds. A campaign that uses it sends
+            it to the players, and the characters made for that campaign use it.
+          </p>
+          <p>
+            Each entry is checked like the game's own data. One with a mistake is left out, and the mistake is listed.
+          </p>
+          <p>
+            To change one of the game's own, copy it here and change it: an entry with the same name takes its place.
+          </p>
+        </HelpButton>
+        <label>
+          Name
+          <input :value="dataset.name" maxlength="80" @change="rename" />
+        </label>
+        <label>
+          Description
+          <textarea :value="dataset.description" rows="2" @change="describe" />
+        </label>
+        <label class="inline">
+          <input type="checkbox" :checked="dataset.replacesGame" @change="setReplaces" />
+          Leave the game's own out
+        </label>
+        <p class="muted small">
+          {{
+            dataset.replacesGame
+              ? "For each kind this dataset has entries of, only these are used: the game's are left out. Fists are always there."
+              : "These go on top of the game's own: an entry with the same name as one of the game's takes its place."
+          }}
+        </p>
+      </div>
+
+      <div v-if="read?.problems.length" class="panel data-problems" role="alert">
+        <h2>Mistakes</h2>
+        <ul class="small">
+          <li v-for="problem in read.problems" :key="problem">{{ problem }}</li>
+        </ul>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="Kind">
+        <button
+          v-for="k in HOMEBREW_KINDS"
+          :key="k.kind"
+          role="tab"
+          :aria-selected="tab === k.kind"
+          :class="{ active: tab === k.kind }"
+          @click="(tab = k.kind), (editing = null)"
+        >
+          {{ k.label }}<span class="tab-count">{{ dataset[k.kind].length }}</span>
+        </button>
+      </nav>
+
+      <HomebrewEntryForm
+        v-if="editing"
+        :key="`${tab}/${String(editing.entry?.name ?? '')}`"
+        :kind="tab"
+        :entry="editing.entry"
+        @save="onSave"
+        @cancel="editing = null"
+      />
+
+      <div v-else class="panel stack" role="tabpanel">
+        <div class="row wrap">
+          <button type="button" class="primary" @click="editing = { entry: null }">New {{ kindInfo.one }}</button>
+          <select value="" :aria-label="`Copy one of the game's ${kindInfo.label.toLowerCase()}`" @change="copyFromGame">
+            <option value="">Copy one of the game's…</option>
+            <option v-for="(game, n) in gameEntries" :key="n" :value="n">
+              {{ game.name }}{{ tab === 'backgrounds' ? ` (${game.kind})` : '' }}
+            </option>
+          </select>
+        </div>
+        <p v-if="entries.length === 0" class="muted">No {{ kindInfo.label.toLowerCase() }} in this dataset yet.</p>
+        <ul class="homebrew-entries">
+          <li v-for="entry in entries" :key="`${String(entry.name)}/${String(entry.kind ?? '')}`">
+            <div class="grow">
+              <strong>{{ entry.name }}</strong>
+              <span v-if="!isUsed(entry)" class="shared-tag left-out">Left out: see Mistakes</span>
+              <span v-else-if="replacesOne(entry)" class="shared-tag">Replaces the game's</span>
+              <span class="muted small homebrew-summary">{{ summary(entry) }}</span>
+            </div>
+            <div class="row">
+              <button type="button" class="small" @click="editing = { entry, original: entry }">Edit</button>
+              <button type="button" class="small" @click="onRemove(entry)">Delete</button>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="panel stack">
+        <div class="panel-head">
+          <h2>Import and export</h2>
+        </div>
+        <div class="row wrap">
+          <button type="button" @click="fileInput?.click()">Import a file into this dataset</button>
+          <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onImport" />
+          <button type="button" @click="downloadDataset">Download the dataset</button>
+        </div>
+        <p v-if="importNote" class="small" :class="{ error: importNote.error }">{{ importNote.text }}</p>
+        <p class="muted small">
+          Import a dataset, or one of the game's files like traits.json: each entry takes the place of one with the
+          same name here, or is added.
+        </p>
+        <h3>As the game's own files</h3>
+        <p class="muted small">
+          The game's data with this dataset on top, written like the files in <code>src/data/json</code>. Put one
+          there to make the change part of the game.
+        </p>
+        <div class="row wrap">
+          <button v-for="k in HOMEBREW_KINDS" :key="k.kind" type="button" class="small" @click="downloadGameFile(k.kind, k.file)">
+            {{ k.file }}
+          </button>
+        </div>
+      </div>
+    </template>
+  </section>
+</template>

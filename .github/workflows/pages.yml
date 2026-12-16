@@ -1,4 +1,4 @@
-name: Deploy character creator to GitHub Pages
+name: Deploy Growth to GitHub Pages
 
 on:
   push:

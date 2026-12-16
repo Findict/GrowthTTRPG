@@ -1,4 +1,4 @@
-Your [[_Humanoid Species|species]] sets your starting health, e.g. **12** for humans. Hits take it down: see [[_Combat#Health and damage|Health and damage]].
+Your [[_Humanoid Species|species]] sets your starting health, e.g. **12** for humans. Hits take it down: see [[_Combat#Health and damage|Health and damage]]. It comes back in [[Down Time#Healing|downtime]].
 # Down at 0 health
 At 0 health you're **down**. You can't fight, but you're not incapacitated and not dead.
 - Your [[_Combat#Energy dice|dice]] can only be used to [[_Combat#Movement|move]], to [[#Recovering|recover]] and to keep [[#Severe wounds|severe wounds]] closed.
@@ -24,7 +24,7 @@ Each hit that takes you down, or hits you while you're down, can leave a **sever
 - At severity 0 there's no severe wound.
 - At the **start of each of your turns**, every severe wound deals damage, unless you keep it closed: spend dice on it that add up to at least its severity.
 - Each severe wound needs its own dice: one 4 can't keep two severity-2 wounds closed.
-- They stay after you're back up, until they're treated in [[Down Time|downtime]].
+- They stay after you're back up, until they're treated in [[Down Time#Treating Wounds|downtime]]: pass a Medicine check there, roll your energy dice, and that much severity is treated for good.
 
 > **Example**: The goblin's hit above leaves a severe wound of (3 + 7) ÷ 4 = **2**. Its next hit, for 3 with a roll of 6, leaves a second one: (3 + 6) ÷ 4 = **2**. A hit for 1 with a roll of 2 leaves none: (1 + 2) ÷ 4 rounds down to 0.
 # Incapacitated
@@ -40,5 +40,4 @@ Treating someone who's incapacitated still helps: getting their wound below 20 t
 > - How much damage a severe wound deals when it isn't kept closed.
 > - Costly spells that help close wounds.
 > - How bleeding and poisoning work, and how much easier being tended to makes the Constitution check.
-> - How treating wounds in downtime works.
 > - The details of stopping a killing blow may still change.

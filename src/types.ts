@@ -169,6 +169,8 @@ export interface Character {
   experience?: Record<string, number>
   /** A ready-to-go character a GM gave this player: which campaign, and which of its ready characters. */
   givenBy?: { campaignId: string; readyId: string }
+  /** The homebrew dataset it was made with, a campaign's (logic/homebrew): its traits, weapons and so on. */
+  homebrew?: string
   createdAt: string
   updatedAt: string
 }

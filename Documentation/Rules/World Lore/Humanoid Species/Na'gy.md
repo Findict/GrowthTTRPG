@@ -2,7 +2,7 @@ Reptilian people, a bit like snakes. They're built like the others, with two arm
 # Starting values
 Everything not listed here starts at 0. **Bold**: where this species differs from most.
 
-| Health | Movement | Strength | Dexterity | Intelligence | Charisma | Constitution |
+| Health | Movement (meters) | Strength | Dexterity | Intelligence | Charisma | Constitution |
 | --- | --- | --- | --- | --- | --- | --- |
 | 12 | 4 | 3 | 3 | 3 | 3 | 3 |
 

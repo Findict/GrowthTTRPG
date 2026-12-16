@@ -38,8 +38,8 @@ When a player declares an action, the DM can interrupt with an enemy:
 
 The DM can hold an interruption as long as they like, but should aim for an engaging fight.
 # Movement
-- Every turn you can move as far as your **movement**, without spending dice. Your [[_Humanoid Species|species]] sets it: **4** is the standard, e.g. for [[Orian]] humans.
-- To go further, spend [[#Energy dice|energy dice]] on it: each die adds what it shows. Spend a 3 and you move 3 further.
+- Every turn you can move as far as your **movement**, in meters, without spending dice. Your [[_Humanoid Species|species]] sets it: **4 meters** is the standard, e.g. for [[Orian]] humans.
+- To go further, spend [[#Energy dice|energy dice]] on it: each die adds what it shows, in meters. Spend a 3 and you move 3 meters further.
 # Saving energy
 - Dice spent on attacking can't be used to defend. That's your choice to make.
 - Keep some dice back so you can defend when someone attacks you.
@@ -53,4 +53,3 @@ The DM can hold an interruption as long as they like, but should aim for an enga
 > [!question] Not decided yet
 > - What happens to unspent dice at the end of a turn.
 > - Damage modifiers.
-> - How far 1 movement is.

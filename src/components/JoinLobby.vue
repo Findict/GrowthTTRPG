@@ -8,7 +8,7 @@ import { CODE_LENGTH, isLobbyCode, joined, joinLobby, leaveLobby, normalizeCode 
 const props = defineProps<{ code?: string }>()
 const emit = defineEmits<{ joined: []; back: [] }>()
 
-const NAME_KEY = 'tomes-and-homes.player-name'
+const NAME_KEY = 'growth.player-name'
 
 const name = ref(localStorage.getItem(NAME_KEY) ?? '')
 const code = ref(normalizeCode(props.code ?? joined.value?.code ?? ''))

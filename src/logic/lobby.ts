@@ -1,7 +1,8 @@
 import { Peer, type DataConnection, type PeerError } from 'peerjs'
 import { reactive, ref, watch } from 'vue'
-import { LORE_KINDS, sharedLore, useCampaigns, type Campaign, type SharedLore } from './campaigns'
+import { checkedSettings, LORE_KINDS, sharedLore, useCampaigns, type Campaign, type SharedLore } from './campaigns'
 import { copyCharacter, newId } from './character'
+import { findHomebrew, keepReceived, toHomebrew, type Homebrew } from './homebrew'
 import { useCharacters } from './storage'
 import type { Character } from '../types'
 
@@ -11,13 +12,13 @@ import type { Character } from '../types'
 // between them. To use another PeerJS server, change PEER_OPTIONS.
 
 /** Raise when the messages change: a player and a GM on different versions can't play together. */
-const PROTOCOL = 2
+const PROTOCOL = 3
 
 /** The public PeerJS server by default. Another one: { host: 'peer.example.com', port: 443, secure: true }. */
 const PEER_OPTIONS = { debug: 1 }
 
 /** Every lobby's id on the PeerJS server starts with this, so codes don't clash with other apps. */
-const ID_PREFIX = 'tomes-and-homes-lobby-'
+const ID_PREFIX = 'growth-lobby-'
 
 /** No 0, O, 1 or I: easy to read out loud and to type. */
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -60,6 +61,13 @@ export interface CampaignInfo {
   description: string
   /** Players may bring their own characters and make new ones. */
   ownCharacters: boolean
+  /** For making characters: see CampaignSettings. */
+  startingLevels: number
+  traitDraft: boolean
+  traitDraw: number
+  traitPick: number
+  /** The campaign's homebrew dataset, whole: players' characters for it are made with it. */
+  homebrew: Homebrew | null
   /** The lore entries the GM shows players: their encyclopedia. */
   lore: SharedLore[]
 }
@@ -80,6 +88,11 @@ function campaignInfo(campaign: Campaign): CampaignInfo {
     name: campaign.name,
     description: campaign.description,
     ownCharacters: campaign.settings.ownCharacters,
+    startingLevels: campaign.settings.startingLevels,
+    traitDraft: campaign.settings.traitDraft,
+    traitDraw: campaign.settings.traitDraw,
+    traitPick: campaign.settings.traitPick,
+    homebrew: findHomebrew(campaign.settings.homebrew) ?? null,
     lore: sharedLore(campaign),
   }
 }
@@ -89,11 +102,18 @@ function readCampaignInfo(value: unknown): CampaignInfo {
   const info = (value ?? {}) as Partial<CampaignInfo>
   const kinds = LORE_KINDS.map((k) => k.kind as string)
   const lore = Array.isArray(info.lore) ? info.lore : []
+  const { ownCharacters, startingLevels, traitDraft, traitDraw, traitPick } = info
+  const settings = checkedSettings({ ownCharacters, startingLevels, traitDraft, traitDraw, traitPick })
   return {
     id: String(info.id ?? ''),
     name: String(info.name ?? ''),
     description: String(info.description ?? ''),
-    ownCharacters: info.ownCharacters !== false,
+    ownCharacters: settings.ownCharacters,
+    startingLevels: settings.startingLevels,
+    traitDraft: settings.traitDraft,
+    traitDraw: settings.traitDraw,
+    traitPick: settings.traitPick,
+    homebrew: toHomebrew(info.homebrew),
     lore: lore
       .filter((entry) => typeof entry === 'object' && entry !== null)
       .map((entry) => ({
@@ -408,6 +428,8 @@ export function joinLobby(code: string, player: string, characterId: string | nu
 /** The campaign's info from the GM. A character the campaign doesn't allow any more isn't brought. */
 function applyCampaignInfo(lobby: JoinedLobby, info: unknown) {
   lobby.campaign = readCampaignInfo(info)
+  // Kept, so the characters made for this campaign show right after the lobby closes too.
+  if (lobby.campaign.homebrew) keepReceived(lobby.campaign.homebrew)
   const brought = lobby.characterId ? findCharacter(lobby.characterId) : undefined
   if (brought && !canBring(brought)) bringCharacter(null)
 }
@@ -489,7 +511,7 @@ type Session =
   | { role: 'gm'; campaignId: string }
   | { role: 'player'; code: string; player: string; characterId: string | null }
 
-const SESSION_KEY = 'tomes-and-homes.lobby-session'
+const SESSION_KEY = 'growth.lobby-session'
 
 function remember(session: Session) {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))

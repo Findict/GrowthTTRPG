@@ -12,4 +12,4 @@ The playable species. Your species sets everything you start with: [[_Combat#Hea
 | [[Cyrric]] | Like humans, adapted to the ice | |
 
 > [!question] Not decided yet
-> Health, movement and stats per species. For now every species starts with 12 health, 4 movement and 3 in every stat.
+> Health, movement and stats per species. For now every species starts with 12 health, 4 meters of movement and 3 in every stat.

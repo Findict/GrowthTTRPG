@@ -6,8 +6,8 @@ import { freshCondition, type Condition } from './wounds'
 // reload doesn't lose the fight. Kept apart from the saved characters (logic/storage), so the draft can be taken out
 // in one piece.
 
-const STORAGE_KEY = 'tomes-and-homes.play'
-const MAGIC_KEY = 'tomes-and-homes.play.magic'
+const STORAGE_KEY = 'growth.play'
+const MAGIC_KEY = 'growth.play.magic'
 
 function load<T>(key: string): Record<string, T> {
   try {
@@ -38,18 +38,34 @@ export function useMagic(id: string): MagicState {
   return magics[id]
 }
 
-// Dropping your weapon to fight with your fists (Rules/Equipment/Weapons#Fighting with your fists).
-const DROPPED_KEY = 'tomes-and-homes.play.dropped'
-const dropped = reactive<Record<string, boolean>>(load<boolean>(DROPPED_KEY))
-watch(dropped, (all) => localStorage.setItem(DROPPED_KEY, JSON.stringify(all)), { deep: true })
+// Your weapon in a fight (Rules/Equipment/Weapons#Fighting with your fists): in your hands, dropped (for free), or
+// sheathed with your shield (for a die). Either way you fight with your fists.
+export type WeaponState = 'hand' | 'dropped' | 'sheathed'
 
-/** Whether the character has dropped their weapon, and fights with their fists. */
-export function useDroppedWeapon(id: string) {
+const WEAPON_KEY = 'growth.play.weapon'
+/** Older saves only knew dropping: true or false. */
+const DROPPED_KEY = 'growth.play.dropped'
+
+function loadWeapons(): Record<string, WeaponState> {
+  const states = load<WeaponState>(WEAPON_KEY)
+  if (localStorage.getItem(DROPPED_KEY) !== null) {
+    for (const [id, dropped] of Object.entries(load<boolean>(DROPPED_KEY))) if (dropped && !states[id]) states[id] = 'dropped'
+    localStorage.setItem(WEAPON_KEY, JSON.stringify(states))
+    localStorage.removeItem(DROPPED_KEY)
+  }
+  return states
+}
+
+const weapons = reactive<Record<string, WeaponState>>(loadWeapons())
+watch(weapons, (all) => localStorage.setItem(WEAPON_KEY, JSON.stringify(all)), { deep: true })
+
+/** Where the character's weapon is: in their hands unless they dropped or sheathed it. */
+export function useWeaponState(id: string) {
   return computed({
-    get: () => dropped[id] ?? false,
-    set: (value: boolean) => {
-      if (value) dropped[id] = true
-      else delete dropped[id]
+    get: (): WeaponState => weapons[id] ?? 'hand',
+    set: (value: WeaponState) => {
+      if (value === 'hand') delete weapons[id]
+      else weapons[id] = value
     },
   })
 }
