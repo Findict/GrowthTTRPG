@@ -79,7 +79,14 @@ function renderTable(lines: string[], resolve: LinkResolver): string {
   return `<div class="rules-table"><table><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div>`
 }
 
-const CALLOUT_TITLES: Record<string, string> = { question: 'Question', info: 'Info', note: 'Note', warning: 'Warning', tip: 'Tip' }
+const CALLOUT_TITLES: Record<string, string> = {
+  question: 'Question',
+  info: 'Info',
+  note: 'Note',
+  warning: 'Warning',
+  tip: 'Tip',
+  example: 'Example',
+}
 
 function renderQuote(lines: string[], resolve: LinkResolver, headingShift: number): string {
   const inner = lines.map((line) => line.replace(/^>\s?/, ''))

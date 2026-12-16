@@ -3,15 +3,22 @@ import { computed, reactive, ref } from 'vue'
 import AmountsEditor from './AmountsEditor.vue'
 import { BACKGROUND_KINDS } from '../data/backgrounds'
 import { MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, STAT_NAMES } from '../data/load'
-import { DIE_SIZES, RARITIES } from '../data/rules'
+import { GAME_PERSONALITIES } from '../data/personalities'
+import { DIE_SIZES, MAX_DICE, RARITIES } from '../data/rules'
 import { SPELL_GROUPS } from '../data/spells'
+import { FISTS, GAME_WEAPONS } from '../data/weapons'
 import { formatJson } from '../logic/files'
-import { entryProblems, type HomebrewKind, type RawEntry } from '../logic/homebrew'
+import { entryProblems, namedData, type Homebrew, type HomebrewKind, type RawEntry } from '../logic/homebrew'
 
 // One entry of a homebrew dataset: a form for its kind, or its JSON as it's written in the file. Either way it's
 // checked like the game's own data, and the mistakes are listed before it's saved.
 
-const props = defineProps<{ kind: HomebrewKind; entry: RawEntry | null }>()
+const props = defineProps<{
+  kind: HomebrewKind
+  entry: RawEntry | null
+  /** The dataset it's in: a creature can name its weapons and personalities, as well as the game's. */
+  dataset?: Homebrew
+}>()
 const emit = defineEmits<{ save: [entry: RawEntry]; cancel: [] }>()
 
 // ---------- The form: every kind's fields, of which the kind's are shown ----------
@@ -59,6 +66,16 @@ interface Form {
   /** One note per line. */
   notes: string
   actions: ActionForm[]
+  // Creatures (and their notes, above)
+  health: number
+  dice: number[]
+  stats: Record<string, number>
+  proficiencies: Record<string, number>
+  /** Empty: none. */
+  weapon: string
+  /** Empty: none. */
+  shield: string
+  personalities: string[]
 }
 
 const isFields = (value: unknown): value is RawEntry => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -67,6 +84,8 @@ const number = (value: unknown, fallback: number) => (typeof value === 'number' 
 const orEmpty = (value: unknown) => (typeof value === 'number' ? String(value) : '')
 const amounts = (value: unknown): Record<string, number> =>
   isFields(value) ? (Object.fromEntries(Object.entries(value).filter(([, n]) => typeof n === 'number')) as Record<string, number>) : {}
+const texts = (value: unknown): string[] => (Array.isArray(value) ? value.filter((n) => typeof n === 'string') : [])
+const numbers = (value: unknown): number[] => (Array.isArray(value) ? value.filter((n) => typeof n === 'number') : [])
 
 function newAction(): ActionForm {
   return { type: 'action', name: '', unlock: 1, dice: 'single', target: 'min', value: 2, unlimited: false, perTurn: 1, damage: '', effect: '' }
@@ -110,8 +129,15 @@ function formFrom(raw: RawEntry): Form {
     proficiency: text(raw.proficiency),
     hands: raw.hands === 2 ? 2 : 1,
     range: text(raw.range) || 'close',
-    notes: Array.isArray(raw.notes) ? raw.notes.filter((n) => typeof n === 'string').join('\n') : '',
+    notes: texts(raw.notes).join('\n'),
     actions: Array.isArray(raw.actions) ? raw.actions.map(actionFrom) : [newAction()],
+    health: number(raw.health, 10),
+    dice: numbers(raw.dice),
+    stats: Object.fromEntries(STAT_NAMES.map((stat) => [stat, amounts(raw.stats)[stat] ?? 0])),
+    proficiencies: amounts(raw.proficiencies),
+    weapon: text(raw.weapon),
+    shield: text(raw.shield),
+    personalities: texts(raw.personalities),
   }
 }
 
@@ -161,6 +187,24 @@ function entryFrom(form: Form): RawEntry {
       if (notes.length) entry.notes = notes
       return entry
     }
+    case 'creatures': {
+      const entry: RawEntry = {
+        name,
+        description: form.description,
+        health: Number(form.health),
+        dice: form.dice,
+        stats: Object.fromEntries(STAT_NAMES.map((stat) => [stat, Number(form.stats[stat]) || 0])),
+        proficiencies: form.proficiencies,
+      }
+      if (form.weapon) entry.weapon = form.weapon
+      if (form.shield) entry.shield = form.shield
+      const notes = form.notes.split('\n').map((line) => line.trim()).filter(Boolean)
+      if (notes.length) entry.notes = notes
+      entry.personalities = form.personalities
+      return entry
+    }
+    case 'personalities':
+      return { name, description: form.description }
   }
 }
 
@@ -174,6 +218,12 @@ function blank(): RawEntry {
       return { name: '', group: SPELL_GROUPS[0]?.name ?? '', needs: {}, damage: null, concentration: false, description: '' }
     case 'weapons':
       return { name: '', kind: 'weapon', proficiency: 'Swords', hands: 1, range: 'close', actions: [] }
+    case 'creatures': {
+      const stats = Object.fromEntries(STAT_NAMES.map((stat) => [stat, 3]))
+      return { name: '', description: '', health: 10, dice: [4, 4], stats, proficiencies: {}, personalities: [] }
+    }
+    case 'personalities':
+      return { name: '', description: '' }
   }
 }
 
@@ -215,7 +265,7 @@ function parse(value: string): RawEntry | null {
 }
 
 const result = computed<RawEntry | null>(() => (asJson.value ? parse(json.value) : entryFrom(form)))
-const problems = computed(() => (result.value ? entryProblems(props.kind, result.value) : []))
+const problems = computed(() => (result.value ? entryProblems(props.kind, result.value, props.dataset) : []))
 /** A mistake that leaves the entry out, as the app would. Other problems are only worth a look. */
 const leftOut = computed(() => !result.value || problems.value.some((problem) => problem.endsWith('(left out)')))
 
@@ -235,6 +285,30 @@ function addDie(event: Event) {
   const size = Number(select.value)
   select.value = ''
   if (size) form.bonusDice = [...form.bonusDice, size]
+}
+
+/** What a creature can name: the game's weapons, shields and personalities, with the dataset's on top. */
+const named = computed(() =>
+  props.dataset ? namedData(props.dataset) : { weapons: GAME_WEAPONS, personalities: GAME_PERSONALITIES },
+)
+const weaponNames = computed(() =>
+  named.value.weapons.filter((card) => card.kind === 'weapon' && card.name !== FISTS).map((card) => card.name),
+)
+const shieldNames = computed(() => named.value.weapons.filter((card) => card.kind === 'shield').map((card) => card.name))
+/** Its personalities, and ones it lists that aren't there (to take off). */
+const personalityChoices = computed(() => {
+  const known = named.value.personalities.map((p) => ({ name: p.name, description: p.description, missing: false }))
+  const missing = form.personalities
+    .filter((name) => !known.some((p) => p.name === name))
+    .map((name) => ({ name, description: 'Not in the game or this dataset', missing: true }))
+  return [...known, ...missing]
+})
+
+function addCreatureDie(event: Event) {
+  const select = event.target as HTMLSelectElement
+  const size = Number(select.value)
+  select.value = ''
+  if (size && form.dice.length < MAX_DICE) form.dice = [...form.dice, size]
 }
 
 function moveAction(index: number, by: number) {
@@ -467,6 +541,99 @@ function moveAction(index: number, by: number) {
           </div>
           <div><button type="button" class="small" @click="form.actions.push(newAction())">Add an action</button></div>
         </fieldset>
+      </template>
+
+      <!-- Creatures -->
+      <template v-else-if="kind === 'creatures'">
+        <label>
+          Description
+          <textarea v-model="form.description" rows="3" placeholder="What it is, how it looks, how it lives" />
+        </label>
+        <div class="row wrap">
+          <label>
+            Health
+            <input v-model.number="form.health" type="number" min="1" max="999" class="narrow" />
+          </label>
+          <fieldset class="amounts-editor grow">
+            <legend>Energy dice</legend>
+            <div class="row wrap">
+              <button
+                v-for="(size, n) in form.dice"
+                :key="n"
+                type="button"
+                class="small"
+                :aria-label="`Take the d${size} off`"
+                @click="form.dice.splice(n, 1)"
+              >
+                d{{ size }} ✕
+              </button>
+              <select v-if="form.dice.length < MAX_DICE" value="" aria-label="Add an energy die" @change="addCreatureDie">
+                <option value="">Add…</option>
+                <option v-for="size in DIE_SIZES" :key="size" :value="size">d{{ size }}</option>
+              </select>
+            </div>
+          </fieldset>
+        </div>
+        <fieldset class="amounts-editor">
+          <legend>Stats</legend>
+          <div class="enemy-stats">
+            <label v-for="stat in STAT_NAMES" :key="stat">
+              {{ stat }}
+              <input v-model.number="form.stats[stat]" type="number" min="0" />
+            </label>
+          </div>
+        </fieldset>
+        <AmountsEditor v-model="form.proficiencies" :names="PROFICIENCY_NAMES" label="Proficiencies: only the ones it has" />
+        <div class="two-columns">
+          <label>
+            Weapon
+            <select v-model="form.weapon">
+              <option value="">None: fists or claws</option>
+              <option v-for="name in weaponNames" :key="name" :value="name">{{ name }}</option>
+              <option v-if="form.weapon && !weaponNames.includes(form.weapon)" :value="form.weapon">
+                {{ form.weapon }} (not there)
+              </option>
+            </select>
+          </label>
+          <label>
+            Shield
+            <select v-model="form.shield">
+              <option value="">None</option>
+              <option v-for="name in shieldNames" :key="name" :value="name">{{ name }}</option>
+              <option v-if="form.shield && !shieldNames.includes(form.shield)" :value="form.shield">
+                {{ form.shield }} (not there)
+              </option>
+            </select>
+          </label>
+        </div>
+        <label>
+          Notes, one per line
+          <textarea v-model="form.notes" rows="2" />
+        </label>
+        <fieldset class="amounts-editor">
+          <legend>Personalities it can draw</legend>
+          <p class="muted small">
+            The GM can still give it any personality. Tick none, and it draws from all of them.
+          </p>
+          <div class="personality-checks">
+            <label v-for="p in personalityChoices" :key="p.name" class="inline" :title="p.description">
+              <input v-model="form.personalities" type="checkbox" :value="p.name" />
+              <span :class="{ error: p.missing }">{{ p.name }}</span>
+            </label>
+          </div>
+        </fieldset>
+      </template>
+
+      <!-- Enemy personalities -->
+      <template v-else-if="kind === 'personalities'">
+        <label>
+          How the GM plays it
+          <textarea
+            v-model="form.description"
+            rows="4"
+            placeholder="When surrounded by multiple enemies, they're tempted to run away…"
+          />
+        </label>
       </template>
     </template>
 

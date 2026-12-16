@@ -129,6 +129,37 @@ export interface Spell {
   description: string
 }
 
+/**
+ * An enemy personality: how the GM plays one enemy, e.g. Cowardly. Loose guidance, not a rule. From
+ * Rules/World Systems/Encounters/Enemy Personalities.
+ */
+export interface Personality {
+  name: string
+  description: string
+}
+
+/**
+ * A creature enemies are made from, e.g. a goblin: a cut-down character, its numbers set straight, with no
+ * backgrounds, traits or levels. From Rules/World Lore/Other Creatures.
+ */
+export interface Creature {
+  name: string
+  /** What it is, how it looks, how it lives. */
+  description: string
+  health: number
+  dice: DieSize[]
+  /** The five stats. One that's left out is 0. */
+  stats: Record<string, number>
+  /** Only the proficiencies it has. */
+  proficiencies: Record<string, number>
+  /** A weapon card's name. Null: it fights with its fists (or claws). */
+  weapon: string | null
+  shield: string | null
+  notes: string[]
+  /** The personalities it can draw at random, by name. None: it draws from all of them. */
+  personalities: string[]
+}
+
 /** A die rolled for this turn, on the sheet. */
 export interface RolledDie {
   size: DieSize

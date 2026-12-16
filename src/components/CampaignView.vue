@@ -5,7 +5,7 @@ import CampaignEncounters from './CampaignEncounters.vue'
 import CampaignLore from './CampaignLore.vue'
 import { MAX_LEVELS, MIN_LEVELS } from '../data/rules'
 import { MAX_TRAIT_DRAW, useCampaigns, type CampaignSettings } from '../logic/campaigns'
-import { findHomebrew, useHomebrew } from '../logic/homebrew'
+import { findHomebrew, useHomebrew, type HomebrewKind } from '../logic/homebrew'
 import { closeLobby, hosted, hostLobby } from '../logic/lobby'
 
 // One campaign, for the GM, in tabs: its lobby and settings, its characters, its lore, and encounters (draft).
@@ -20,8 +20,8 @@ const emit = defineEmits<{
   viewCopy: [characterId: string]
   createReady: []
   viewReady: [characterId: string]
-  /** Open a homebrew dataset in the editor. */
-  homebrew: [datasetId: string]
+  /** Open a homebrew dataset in the editor, at one kind of entry. */
+  homebrew: [datasetId: string, kind?: HomebrewKind]
 }>()
 
 const { find, update, setSettings, remove } = useCampaigns()
@@ -240,8 +240,9 @@ function deleteCampaign() {
           </div>
           <p v-if="importError" class="small error">{{ importError }}</p>
           <p class="muted small">
-            Its weapons, spells, traits and backgrounds go on top of the game's own. Players get it with the campaign,
-            and the characters they make for it use it. Make and change datasets in Homebrew, from the GM menu.
+            Its weapons, spells, traits, backgrounds, creatures and enemy personalities go on top of the game's own.
+            Players get it with the campaign (but for the creatures and personalities), and the characters they make for
+            it use it. Make and change datasets in Homebrew, from the GM menu.
           </p>
         </div>
 
@@ -275,7 +276,12 @@ function deleteCampaign() {
       />
       <CampaignLore v-else-if="tab === 'lore'" :campaign="campaign" role="tabpanel" />
       <!-- Encounters (draft) -->
-      <CampaignEncounters v-else-if="tab === 'encounters'" :campaign="campaign" role="tabpanel" />
+      <CampaignEncounters
+        v-else-if="tab === 'encounters'"
+        :campaign="campaign"
+        role="tabpanel"
+        @homebrew="(id, kind) => emit('homebrew', id, kind)"
+      />
     </template>
   </section>
 </template>

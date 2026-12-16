@@ -21,3 +21,12 @@ Small, quick and greedy. Goblins raid in small gangs, fight with whatever they c
 
 > [!info] Damage check
 > Swords 3 means 3 damage a hit, so a goblin needs **4 hits** to take down a 12-health human. Swords 4 makes it 3 hits.
+
+# Personalities
+When the GM draws a goblin's [[Enemy Personalities|personality]] at random, it comes from these:
+- [[Enemy Personalities#Cowardly|Cowardly]]
+- [[Enemy Personalities#Greedy|Greedy]]
+- [[Enemy Personalities#Cunning|Cunning]]
+- [[Enemy Personalities#Reckless|Reckless]]
+- [[Enemy Personalities#Show-off|Show-off]]
+- [[Enemy Personalities#Reluctant|Reluctant]]

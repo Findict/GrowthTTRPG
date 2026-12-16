@@ -29,6 +29,7 @@
 			1. [[Observation]]
 			2. [[Infiltration]]
 			3. [[Ambush]]
+		2. [[Enemy Personalities]]
 	2. [[Travel]]
 	3. [[Down Time]]
 5. [[_World Lore|World Lore]]

@@ -47,7 +47,10 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
       </button>
       <button type="button" class="panel action-card" @click="emit('homebrew')">
         <strong>Homebrew</strong>
-        <span>Your own weapons, spells, traits and backgrounds: make them, import them, and export them as JSON.</span>
+        <span>
+          Your own weapons, spells, traits, backgrounds, creatures and enemy personalities: make them, import them, and
+          export them as JSON.
+        </span>
         <span class="muted small">{{ count(datasets.length, 'dataset', 'datasets') }}</span>
       </button>
     </div>

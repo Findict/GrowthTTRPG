@@ -2095,7 +2095,6 @@ h2.section-title {
   gap: 0.6rem;
 }
 
-ul.enemy-proficiencies,
 ul.encounter-enemies {
   list-style: none;
   margin: 0;
@@ -2323,4 +2322,88 @@ ul.homebrew-problems {
 
 ul.homebrew-problems.blocking {
   color: var(--bad);
+}
+
+/* ---------- Creatures and enemy personalities ---------- */
+
+.creature-card {
+  gap: 0.45rem;
+  padding: 0.3rem 0 0.4rem;
+}
+
+.creature-card p {
+  margin: 0;
+}
+
+.creature-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.9rem;
+}
+
+.creature-card .changed,
+.creature-numbers .changed {
+  color: var(--oxblood);
+  font-weight: 700;
+}
+
+ul.creature-notes {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.encounter-group {
+  gap: 0.4rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--parchment-line);
+}
+
+.encounter-group h3 {
+  margin: 0;
+}
+
+.encounter-add {
+  align-items: end;
+}
+
+.personality {
+  margin: 0;
+  padding: 0.3rem 0.55rem;
+  border-left: 3px solid var(--gold);
+  background: rgba(200, 150, 46, 0.1);
+  border-radius: 3px;
+}
+
+.personality-name {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+dl.personality-list {
+  margin: 0.5rem 0 0;
+}
+
+dl.personality-list dt {
+  margin-top: 0.5rem;
+}
+
+dl.personality-list dd {
+  margin: 0.1rem 0 0;
+}
+
+.personality-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+}
+
+.callout-example {
+  border-left-color: var(--green-magic);
+  background: rgba(77, 124, 56, 0.08);
+}
+
+select.personality-select {
+  width: auto;
+  min-width: 10rem;
+  max-width: 100%;
 }

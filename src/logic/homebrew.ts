@@ -1,30 +1,40 @@
 import { ref, watch } from 'vue'
 import backgroundsFile from '../data/json/backgrounds.json'
+import creaturesFile from '../data/json/creatures.json'
+import personalitiesFile from '../data/json/personalities.json'
 import spellsFile from '../data/json/spells.json'
 import traitsFile from '../data/json/traits.json'
 import weaponsFile from '../data/json/weapons.json'
 import { GAME_BACKGROUNDS, readBackground, sameBackground, setBackgrounds } from '../data/backgrounds'
+import { creatureProblems, GAME_CREATURES, readCreature, setCreatures } from '../data/creatures'
 import { readEntries, type Entry } from '../data/load'
+import { GAME_PERSONALITIES, readPersonality, setPersonalities } from '../data/personalities'
 import { GAME_SPELLS, readSpell, setSpells } from '../data/spells'
 import { GAME_TRAITS, readTrait, setTraits } from '../data/traits'
 import { FISTS, GAME_WEAPONS, readCard, setWeapons } from '../data/weapons'
 import { newId } from './character'
 import { formatJson } from './files'
-import type { Background, Spell, Trait, Weapon } from '../types'
+import type { Background, Creature, Personality, Spell, Trait, Weapon } from '../types'
 
-// Homebrew: a GM's own weapons and shields, spells, traits and backgrounds, together in one dataset (one JSON file).
-// A campaign can use one: it goes to the players with the campaign, and the characters made for it use it.
+// Homebrew: a GM's own weapons and shields, spells, traits, backgrounds, creatures and enemy personalities, together
+// in one dataset (one JSON file). A campaign can use one: the characters made for it use it, and so do its
+// encounters. Players get it with the campaign, all but the creatures and personalities: those are the GM's.
 // Entries are kept just as they're written in the game's files (data/json), so a dataset exports and imports without
 // losing anything, and each entry is checked the same way the game's own are.
 
-export type HomebrewKind = 'weapons' | 'spells' | 'traits' | 'backgrounds'
+export type HomebrewKind = 'weapons' | 'spells' | 'traits' | 'backgrounds' | 'creatures' | 'personalities'
 
 export const HOMEBREW_KINDS: { kind: HomebrewKind; label: string; one: string; file: string }[] = [
   { kind: 'weapons', label: 'Weapons and shields', one: 'card', file: 'weapons.json' },
   { kind: 'spells', label: 'Spells', one: 'spell', file: 'spells.json' },
   { kind: 'traits', label: 'Traits', one: 'trait', file: 'traits.json' },
   { kind: 'backgrounds', label: 'Backgrounds', one: 'background', file: 'backgrounds.json' },
+  { kind: 'creatures', label: 'Creatures', one: 'creature', file: 'creatures.json' },
+  { kind: 'personalities', label: 'Enemy personalities', one: 'personality', file: 'personalities.json' },
 ]
+
+/** Only for the GM: players in a lobby don't get these. */
+const GM_ONLY: HomebrewKind[] = ['creatures', 'personalities']
 
 /** An entry as it's written in a data file: { "name": "…", … }. */
 export type RawEntry = Record<string, unknown>
@@ -42,6 +52,8 @@ export interface Homebrew {
   spells: RawEntry[]
   traits: RawEntry[]
   backgrounds: RawEntry[]
+  creatures: RawEntry[]
+  personalities: RawEntry[]
   updatedAt: string
 }
 
@@ -51,6 +63,8 @@ export const GAME_FILES: Record<HomebrewKind, RawEntry[]> = {
   spells: spellsFile as RawEntry[],
   traits: traitsFile as RawEntry[],
   backgrounds: backgroundsFile as RawEntry[],
+  creatures: creaturesFile as RawEntry[],
+  personalities: personalitiesFile as RawEntry[],
 }
 
 const isFields = (value: unknown): value is RawEntry => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -74,8 +88,16 @@ export function toHomebrew(value: unknown): Homebrew | null {
     spells: entriesIn(value.spells),
     traits: entriesIn(value.traits),
     backgrounds: entriesIn(value.backgrounds),
+    creatures: entriesIn(value.creatures),
+    personalities: entriesIn(value.personalities),
     updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : new Date().toISOString(),
   }
+}
+
+/** What players in a lobby get of a dataset: all but the GM's creatures and personalities. */
+export function forPlayers(dataset: Homebrew | null | undefined): Homebrew | null {
+  if (!dataset) return null
+  return { ...dataset, ...Object.fromEntries(GM_ONLY.map((kind) => [kind, []])) }
 }
 
 // ---------- Saved in the browser ----------
@@ -147,9 +169,15 @@ function kindOfList(list: RawEntry[]): HomebrewKind | null {
   if ('actions' in first) return 'weapons'
   if ('group' in first || 'needs' in first) return 'spells'
   if ('rarity' in first || 'effects' in first) return 'traits'
+  if ('health' in first || 'stats' in first) return 'creatures'
   if ('kind' in first) return 'backgrounds'
+  if ('description' in first) return 'personalities'
   return null
 }
+
+/** "weapons and shields, spells, … or enemy personalities" */
+const KIND_NAMES = HOMEBREW_KINDS.map(({ label }) => label.toLowerCase())
+const ANY_KIND = `${KIND_NAMES.slice(0, -1).join(', ')} or ${KIND_NAMES[KIND_NAMES.length - 1]}`
 
 /** Reads a file's text. */
 export function readImport(text: string): Imported {
@@ -164,12 +192,12 @@ export function readImport(text: string): Imported {
     const kind = kindOfList(entries)
     return kind
       ? { kind, entries }
-      : { error: "That's a list, but not of weapons, spells, traits or backgrounds." }
+      : { error: `That's a list, but not of ${ANY_KIND}.` }
   }
   const dataset = toHomebrew(value)
   return dataset
     ? { dataset }
-    : { error: 'That file has no "weapons", "spells", "traits" or "backgrounds" in it.' }
+    : { error: `That file has none of the game's data in it: ${ANY_KIND}.` }
 }
 
 export function useHomebrew() {
@@ -197,6 +225,8 @@ export function useHomebrew() {
       spells: copy('spells'),
       traits: copy('traits'),
       backgrounds: copy('backgrounds'),
+      creatures: copy('creatures'),
+      personalities: copy('personalities'),
       updatedAt: new Date().toISOString(),
     })
     return own.value[own.value.length - 1]
@@ -262,6 +292,8 @@ export interface ReadHomebrew {
   spells: Spell[]
   traits: Trait[]
   backgrounds: Background[]
+  creatures: Creature[]
+  personalities: Personality[]
   problems: string[]
 }
 
@@ -270,6 +302,8 @@ export const READERS: { [K in HomebrewKind]: (entry: Entry) => ReadHomebrew[K][n
   spells: readSpell,
   traits: readTrait,
   backgrounds: readBackground,
+  creatures: readCreature,
+  personalities: readPersonality,
 }
 
 export function readHomebrew(dataset: Homebrew): ReadHomebrew {
@@ -277,18 +311,43 @@ export function readHomebrew(dataset: Homebrew): ReadHomebrew {
   const spells = readEntries(`${dataset.name}, spells`, dataset.spells, readSpell)
   const traits = readEntries(`${dataset.name}, traits`, dataset.traits, readTrait)
   const backgrounds = readEntries(`${dataset.name}, backgrounds`, dataset.backgrounds, readBackground, sameBackground)
+  const creatures = readEntries(`${dataset.name}, creatures`, dataset.creatures, readCreature)
+  const personalities = readEntries(`${dataset.name}, enemy personalities`, dataset.personalities, readPersonality)
   return {
     weapons: weapons.list,
     spells: spells.list,
     traits: traits.list,
     backgrounds: backgrounds.list,
-    problems: [...weapons.problems, ...spells.problems, ...traits.problems, ...backgrounds.problems],
+    creatures: creatures.list,
+    personalities: personalities.list,
+    problems: [weapons, spells, traits, backgrounds, creatures, personalities].flatMap((read) => read.problems),
   }
 }
 
+/** The weapons and personalities a dataset's creatures can name: the game's, with the dataset's on top. */
+export function namedData(dataset: Homebrew, read = readHomebrew(dataset)) {
+  return {
+    weapons: withFists(merge(GAME_WEAPONS, read.weapons, sameName, dataset.replacesGame)),
+    personalities: merge(GAME_PERSONALITIES, read.personalities, sameName, dataset.replacesGame),
+  }
+}
+
+/** Weapons, shields and personalities the dataset's creatures name, but that aren't there. */
+export function crossProblems(dataset: Homebrew, read = readHomebrew(dataset)): string[] {
+  const { weapons, personalities } = namedData(dataset, read)
+  return read.creatures.flatMap((creature) =>
+    creatureProblems(creature, `${dataset.name}, creatures, ${creature.name}`, weapons, personalities),
+  )
+}
+
 /** The mistakes in one entry, e.g. while editing it. Empty when it's fine. */
-export function entryProblems(kind: HomebrewKind, entry: RawEntry): string[] {
-  const { problems } = readEntries('', [entry], READERS[kind] as (entry: Entry) => { name: string })
+export function entryProblems(kind: HomebrewKind, entry: RawEntry, dataset?: Homebrew): string[] {
+  const { list, problems } = readEntries('', [entry], READERS[kind] as (entry: Entry) => { name: string })
+  // A creature's weapon and personalities: in the game's data or the dataset's.
+  if (kind === 'creatures' && dataset && list[0]) {
+    const { weapons, personalities } = namedData(dataset)
+    problems.push(...creatureProblems(list[0] as Creature, `, ${list[0].name}`, weapons, personalities))
+  }
   // Each starts with where it is in the file (", Tough: "), which says nothing for one entry; inside it
   // (", Boarding axe, Chop: ") only the part inside is kept.
   const where = typeof entry.name === 'string' && entry.name.trim() ? `, ${entry.name}` : ', entry 1'
@@ -309,6 +368,13 @@ function merge<T>(game: readonly T[], brew: readonly T[], same: (a: T, b: T) => 
 
 const sameName = (a: { name: string }, b: { name: string }) => a.name === b.name
 
+/** Fists are always there: they're what you fight with without a weapon. */
+function withFists(weapons: Weapon[]): Weapon[] {
+  const fists = GAME_WEAPONS.find((card) => card.name === FISTS)
+  if (fists && !weapons.some((card) => card.name === FISTS)) weapons.unshift(fists)
+  return weapons
+}
+
 /** Puts the data in use: the game's, with this dataset on top (or the game's alone, for none). */
 export function applyHomebrew(dataset: Homebrew | null | undefined) {
   if (!dataset) {
@@ -316,25 +382,26 @@ export function applyHomebrew(dataset: Homebrew | null | undefined) {
     setSpells(GAME_SPELLS)
     setTraits(GAME_TRAITS)
     setBackgrounds(GAME_BACKGROUNDS)
+    setCreatures(GAME_CREATURES)
+    setPersonalities(GAME_PERSONALITIES)
     return
   }
   const brew = readHomebrew(dataset)
-  const weapons = merge(GAME_WEAPONS, brew.weapons, sameName, dataset.replacesGame)
-  // Fists are always there: they're what you fight with without a weapon.
-  const fists = GAME_WEAPONS.find((card) => card.name === FISTS)
-  if (fists && !weapons.some((card) => card.name === FISTS)) weapons.unshift(fists)
-  setWeapons(weapons)
+  setWeapons(withFists(merge(GAME_WEAPONS, brew.weapons, sameName, dataset.replacesGame)))
   setSpells(merge(GAME_SPELLS, brew.spells, sameName, dataset.replacesGame))
   setTraits(merge(GAME_TRAITS, brew.traits, sameName, dataset.replacesGame))
   setBackgrounds(merge(GAME_BACKGROUNDS, brew.backgrounds, sameBackground, dataset.replacesGame))
+  setCreatures(merge(GAME_CREATURES, brew.creatures, sameName, dataset.replacesGame))
+  setPersonalities(merge(GAME_PERSONALITIES, brew.personalities, sameName, dataset.replacesGame))
 }
 
 // ---------- Exporting ----------
 
 /** The whole dataset as one file, to keep, share or import elsewhere. */
 export function homebrewFile(dataset: Homebrew): string {
-  const { id, name, description, replacesGame, weapons, spells, traits, backgrounds } = dataset
-  return `${formatJson({ id, name, description, replacesGame, weapons, spells, traits, backgrounds })}\n`
+  const { id, name, description, replacesGame, weapons, spells, traits, backgrounds, creatures, personalities } = dataset
+  const file = { id, name, description, replacesGame, weapons, spells, traits, backgrounds, creatures, personalities }
+  return `${formatJson(file)}\n`
 }
 
 /** The game's files as they're written, to keep the entries nobody changed exactly as they are. Loaded when needed. */
@@ -343,6 +410,8 @@ const GAME_TEXTS: Record<HomebrewKind, () => Promise<{ default: string }>> = {
   spells: () => import('../data/json/spells.json?raw'),
   traits: () => import('../data/json/traits.json?raw'),
   backgrounds: () => import('../data/json/backgrounds.json?raw'),
+  creatures: () => import('../data/json/creatures.json?raw'),
+  personalities: () => import('../data/json/personalities.json?raw'),
 }
 
 /** The text of each entry in a file's list, as written: from its { to its }. */

@@ -2,7 +2,7 @@ import { Peer, type DataConnection, type PeerError } from 'peerjs'
 import { reactive, ref, watch } from 'vue'
 import { checkedSettings, LORE_KINDS, sharedLore, useCampaigns, type Campaign, type SharedLore } from './campaigns'
 import { copyCharacter, newId } from './character'
-import { findHomebrew, keepReceived, toHomebrew, type Homebrew } from './homebrew'
+import { findHomebrew, forPlayers, keepReceived, toHomebrew, type Homebrew } from './homebrew'
 import { useCharacters } from './storage'
 import type { Character } from '../types'
 
@@ -66,7 +66,7 @@ export interface CampaignInfo {
   traitDraft: boolean
   traitDraw: number
   traitPick: number
-  /** The campaign's homebrew dataset, whole: players' characters for it are made with it. */
+  /** The campaign's homebrew dataset, but for its creatures and personalities: players' characters are made with it. */
   homebrew: Homebrew | null
   /** The lore entries the GM shows players: their encyclopedia. */
   lore: SharedLore[]
@@ -92,7 +92,7 @@ function campaignInfo(campaign: Campaign): CampaignInfo {
     traitDraft: campaign.settings.traitDraft,
     traitDraw: campaign.settings.traitDraw,
     traitPick: campaign.settings.traitPick,
-    homebrew: findHomebrew(campaign.settings.homebrew) ?? null,
+    homebrew: forPlayers(findHomebrew(campaign.settings.homebrew)),
     lore: sharedLore(campaign),
   }
 }

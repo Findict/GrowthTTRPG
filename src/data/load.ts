@@ -80,6 +80,12 @@ export class Entry {
     return value
   }
 
+  /** Some text, or null for "none". Left out counts as none too. */
+  textOrNull(key: string): string | null {
+    const value = this.raw(key)
+    return value === null || value === undefined ? null : this.text(key)
+  }
+
   /** A number, or null for "none". */
   numberOrNull(key: string, options?: { min?: number }): number | null {
     return this.raw(key) === null ? null : this.number(key, options)

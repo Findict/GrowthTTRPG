@@ -80,8 +80,10 @@ function onRemove(dataset: Homebrew) {
       </div>
       <HelpButton title="Homebrew">
         <p>
-          A dataset is your own weapons and shields, spells, traits and backgrounds, all in one JSON file. Pick one
-          for a campaign in its settings: players get it with the campaign, and their characters for it use it.
+          A dataset is your own weapons and shields, spells, traits, backgrounds, creatures and enemy personalities,
+          all in one JSON file. Pick one for a campaign in its settings: players get it with the campaign, and their
+          characters for it use it. The creatures and personalities are for the campaign's encounters, and stay with
+          you.
         </p>
         <p>
           You can also use it to change the game's own data: start from a copy of it, change what you like, and

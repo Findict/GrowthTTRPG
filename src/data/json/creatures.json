@@ -1,0 +1,13 @@
+[
+  {
+    "name": "Goblin",
+    "description": "Small, quick and greedy. Goblins raid in small gangs, fight with whatever they can scavenge, and talk far more than they keep watch. When a fight turns against them, they run.",
+    "health": 8,
+    "dice": [4, 4],
+    "stats": { "Strength": 2, "Dexterity": 5, "Intelligence": 3, "Charisma": 1, "Constitution": 3 },
+    "proficiencies": { "Swords": 3, "Sneaking": 5, "Sprinting": 4, "Climbing": 3, "Perception": 3, "Traps": 2 },
+    "weapon": "Short sword",
+    "notes": ["Its short sword is usually a makeshift one."],
+    "personalities": ["Cowardly", "Greedy", "Cunning", "Reckless", "Show-off", "Reluctant"]
+  }
+]

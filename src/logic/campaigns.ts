@@ -1,7 +1,7 @@
 import { ref, watch } from 'vue'
 import { DEFAULT_LEVELS, MAX_LEVELS, MIN_LEVELS, TRAIT_DRAW, TRAIT_PICK } from '../data/rules'
 import { copyCharacter, newId } from './character'
-import type { Encounter, Enemy } from './encounters'
+import { toEncounterEnemy, type Encounter, type EncounterEnemy } from './encounters'
 import type { Character } from '../types'
 
 // GM mode: the GM's campaigns, saved in the GM's browser.
@@ -118,8 +118,7 @@ export interface Campaign {
   /** Ready-to-go characters the GM made, to give to players. */
   ready: Character[]
   lore: LoreEntry[]
-  /** Encounters (draft) */
-  enemies: Enemy[]
+  /** Encounters (draft). Their enemies are made from the campaign's creatures: data, like its weapons. */
   encounters: Encounter[]
   createdAt: string
   updatedAt: string
@@ -135,8 +134,12 @@ function complete(campaign: Partial<Campaign>): Campaign {
     characters: campaign.characters ?? [],
     ready: campaign.ready ?? [],
     lore: campaign.lore ?? [],
-    enemies: campaign.enemies ?? [],
-    encounters: campaign.encounters ?? [],
+    encounters: (campaign.encounters ?? []).map((encounter) => ({
+      ...encounter,
+      enemies: ((encounter.enemies ?? []) as unknown[])
+        .map(toEncounterEnemy)
+        .filter((enemy): enemy is EncounterEnemy => enemy !== null),
+    })),
   }
 }
 
@@ -250,18 +253,6 @@ export function useCampaigns() {
 
   // ---------- Encounters (draft) ----------
 
-  function saveEnemy(campaignId: string, enemy: Enemy) {
-    change(campaignId, (campaign) => upsert(campaign.enemies, plain(enemy)))
-  }
-
-  function removeEnemy(campaignId: string, enemyId: string) {
-    change(campaignId, (campaign) => {
-      campaign.enemies = campaign.enemies.filter((enemy) => enemy.id !== enemyId)
-      for (const encounter of campaign.encounters)
-        encounter.enemies = encounter.enemies.filter((e) => e.enemyId !== enemyId)
-    })
-  }
-
   function saveEncounter(campaignId: string, encounter: Encounter) {
     change(campaignId, (campaign) => upsert(campaign.encounters, plain(encounter)))
   }
@@ -285,8 +276,6 @@ export function useCampaigns() {
     removeReady,
     saveLore,
     removeLore,
-    saveEnemy,
-    removeEnemy,
     saveEncounter,
     removeEncounter,
   }

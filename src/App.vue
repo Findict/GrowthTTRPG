@@ -15,7 +15,7 @@ import PlayerLobbyBar from './components/PlayerLobbyBar.vue'
 import StartScreen from './components/StartScreen.vue'
 import { DATA_PROBLEMS } from './data/load'
 import { FREE_CREATION, useCampaigns, type CreationRules } from './logic/campaigns'
-import { applyHomebrew, findHomebrew } from './logic/homebrew'
+import { applyHomebrew, findHomebrew, type HomebrewKind } from './logic/homebrew'
 import { bringCharacter, canBring, joined, normalizeCode, resumeLobby } from './logic/lobby'
 import { useCharacters } from './logic/storage'
 import { describeTime } from './logic/time'
@@ -48,7 +48,7 @@ type View =
   | { name: 'ready'; campaignId: string; characterId: string }
   | { name: 'homebrew' }
   /** A homebrew dataset, opened from the homebrew list or from a campaign's settings. */
-  | { name: 'homebrew-edit'; id: string; fromCampaign?: string }
+  | { name: 'homebrew-edit'; id: string; fromCampaign?: string; fromTab?: CampaignTab; tab?: HomebrewKind }
 
 /** A link with ?join=CODE opens the join screen with the code filled in. */
 const linkCode = normalizeCode(new URLSearchParams(location.search).get('join') ?? '')
@@ -182,7 +182,7 @@ const ready = computed(() => {
 
 function backFromHomebrew() {
   if (view.value.name !== 'homebrew-edit') return
-  if (view.value.fromCampaign) showCampaign(view.value.fromCampaign)
+  if (view.value.fromCampaign) showCampaign(view.value.fromCampaign, view.value.fromTab)
   else view.value = { name: 'homebrew' }
 }
 
@@ -341,7 +341,11 @@ function goToStart() {
         @view-copy="(characterId) => view.name === 'campaign' && showCopy(view.id, characterId, 'campaign')"
         @create-ready="view.name === 'campaign' && (view = { name: 'create', readyFor: view.id })"
         @view-ready="(characterId) => view.name === 'campaign' && (view = { name: 'ready', campaignId: view.id, characterId })"
-        @homebrew="(id) => view.name === 'campaign' && (view = { name: 'homebrew-edit', id, fromCampaign: view.id })"
+        @homebrew="
+          (id, kind) =>
+            view.name === 'campaign' &&
+            (view = { name: 'homebrew-edit', id, fromCampaign: view.id, fromTab: view.tab, tab: kind })
+        "
       />
       <GmLobby
         v-else-if="view.name === 'lobby'"
@@ -373,7 +377,9 @@ function goToStart() {
       />
       <HomebrewEditor
         v-else-if="view.name === 'homebrew-edit'"
+        :key="view.id"
         :id="view.id"
+        :start-tab="view.tab"
         :back-label="view.fromCampaign ? 'Campaign' : 'Homebrew'"
         @back="backFromHomebrew"
       />

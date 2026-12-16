@@ -3,9 +3,11 @@ import { computed, ref } from 'vue'
 import HelpButton from './HelpButton.vue'
 import HomebrewEntryForm from './HomebrewEntryForm.vue'
 import { describeAmounts } from '../data/load'
+import { describeDice } from '../logic/dice'
 import { useCampaigns } from '../logic/campaigns'
 import { download, fileNameFor } from '../logic/files'
 import {
+  crossProblems,
   GAME_FILES,
   gameFileWith,
   HOMEBREW_KINDS,
@@ -17,11 +19,13 @@ import {
   type HomebrewKind,
   type RawEntry,
 } from '../logic/homebrew'
+import type { DieSize } from '../types'
 
-// One homebrew dataset: its weapons and shields, spells, traits and backgrounds, each checked like the game's own.
-// Entries are made or changed in a form (or as JSON), copied from the game's to change them, or imported from a file.
+// One homebrew dataset: its weapons and shields, spells, traits, backgrounds, creatures and enemy personalities, each
+// checked like the game's own. Entries are made or changed in a form (or as JSON), copied from the game's to change
+// them, or imported from a file.
 
-const props = defineProps<{ id: string; backLabel: string }>()
+const props = defineProps<{ id: string; backLabel: string; startTab?: HomebrewKind }>()
 const emit = defineEmits<{ back: [] }>()
 
 const { find, change, saveEntry, removeEntry, addEntries } = useHomebrew()
@@ -29,9 +33,13 @@ const { campaigns } = useCampaigns()
 
 const dataset = computed(() => find(props.id))
 const read = computed(() => (dataset.value ? readHomebrew(dataset.value) : null))
+/** Mistakes in entries, and things creatures name that aren't there. */
+const problems = computed(() =>
+  dataset.value && read.value ? [...read.value.problems, ...crossProblems(dataset.value, read.value)] : [],
+)
 const usedBy = computed(() => campaigns.value.filter((campaign) => campaign.settings.homebrew === props.id))
 
-const tab = ref<HomebrewKind>('weapons')
+const tab = ref<HomebrewKind>(props.startTab ?? 'weapons')
 const kindInfo = computed(() => HOMEBREW_KINDS.find((k) => k.kind === tab.value)!)
 
 /** The entry being edited, or a new one (null). `original`: the one it replaces when saved. */
@@ -78,6 +86,14 @@ function summary(entry: RawEntry): string {
       return [entry.rarity, entry.effects].filter(Boolean).join(' · ')
     case 'backgrounds':
       return [entry.kind, amounts(entry.mods)].filter(Boolean).join(' · ')
+    case 'creatures': {
+      const dice = Array.isArray(entry.dice) ? describeDice(entry.dice as DieSize[]) : ''
+      const count = Array.isArray(entry.personalities) ? entry.personalities.length : 0
+      const draws = count ? `draws from ${count} ${count === 1 ? 'personality' : 'personalities'}` : 'draws from all'
+      return [`Health ${entry.health}`, dice, entry.weapon ?? 'no weapon', draws].filter(Boolean).join(' · ')
+    }
+    case 'personalities':
+      return typeof entry.description === 'string' ? entry.description : ''
   }
 }
 
@@ -160,8 +176,9 @@ async function downloadGameFile(kind: HomebrewKind, file: string) {
         </div>
         <HelpButton title="Homebrew">
           <p>
-            A dataset holds your own weapons and shields, spells, traits and backgrounds. A campaign that uses it sends
-            it to the players, and the characters made for that campaign use it.
+            A dataset holds your own weapons and shields, spells, traits and backgrounds, and creatures and enemy
+            personalities for encounters. A campaign that uses it sends it to the players, and the characters made for
+            that campaign use it. Creatures and personalities stay with you: players don't get them.
           </p>
           <p>
             Each entry is checked like the game's own data. One with a mistake is left out, and the mistake is listed.
@@ -191,10 +208,10 @@ async function downloadGameFile(kind: HomebrewKind, file: string) {
         </p>
       </div>
 
-      <div v-if="read?.problems.length" class="panel data-problems" role="alert">
+      <div v-if="problems.length" class="panel data-problems" role="alert">
         <h2>Mistakes</h2>
         <ul class="small">
-          <li v-for="problem in read.problems" :key="problem">{{ problem }}</li>
+          <li v-for="problem in problems" :key="problem">{{ problem }}</li>
         </ul>
       </div>
 
@@ -216,6 +233,7 @@ async function downloadGameFile(kind: HomebrewKind, file: string) {
         :key="`${tab}/${String(editing.entry?.name ?? '')}`"
         :kind="tab"
         :entry="editing.entry"
+        :dataset="dataset"
         @save="onSave"
         @cancel="editing = null"
       />
