@@ -1,0 +1,44 @@
+Your [[_Humanoid Species|species]] sets your starting health, e.g. **12** for humans. Hits take it down: see [[_Combat#Health and damage|Health and damage]].
+# Down at 0 health
+At 0 health you're **down**. You can't fight, but you're not incapacitated and not dead.
+- Your [[_Combat#Energy dice|dice]] can only be used to [[_Combat#Movement|move]], to [[#Recovering|recover]] and to keep [[#Severe wounds|severe wounds]] closed.
+- You get a **wound**: 3 + overkill + their roll.
+	- **Overkill**: the damage left over after your health hit 0.
+	- **Their roll**: what the attacker's dice for that attack added up to.
+- Every attack after that adds its damage to the wound.
+- The hit that takes you down can also give you a [[#Severe wounds|severe wound]], and so can every hit after that.
+
+> **Example**: You have 2 health. A goblin hits you for 5, with two d4s that add up to 7. Overkill is 5 − 2 = 3, so the wound is 3 + 3 + 7 = **13**. Another hit for 3 makes it 16.
+# Recovering
+Heal the wound back down to 0 to get back up, with as much health as your [[Stats|Constitution]].
+- Spend any die and make a Medicine [[Checks|check]]. Pass, and the wound goes down by what the die shows.
+- One check per die.
+- Someone else can treat you the same way, with their own dice and their Medicine. There's no limit, other than dice.
+- A [[Medical Kits|medical kit]] makes the check easier.
+- With Medicine 0 you can't treat wounds at all, not even with a medical kit, like any [[Proficiencies|proficiency]] at 0.
+
+> **Example**: Wound 13, Medicine 2, a primitive kit (3 easier). You spend a 4 and roll a 5 on the d20: 5 − 3 = 2, so you pass. The wound goes down to 9.
+# Severe wounds
+Each hit that takes you down, or hits you while you're down, can leave a **severe wound** of its own.
+- **Severity**: overkill + their roll, divided by 4, rounded down. While you're down your health is already 0, so all of a hit's damage is overkill.
+- At severity 0 there's no severe wound.
+- At the **start of each of your turns**, every severe wound deals damage, unless you keep it closed: spend dice on it that add up to at least its severity.
+- Each severe wound needs its own dice: one 4 can't keep two severity-2 wounds closed.
+- They stay after you're back up, until they're treated in [[Down Time|downtime]].
+
+> **Example**: The goblin's hit above leaves a severe wound of (3 + 7) ÷ 4 = **2**. Its next hit, for 3 with a roll of 6, leaves a second one: (3 + 6) ÷ 4 = **2**. A hit for 1 with a roll of 2 leaves none: (1 + 2) ÷ 4 rounds down to 0.
+# Incapacitated
+When the wound is **over 20**, you're incapacitated. You can't do anything, and you're **out for the rest of the combat**: even when the wound gets back down to 20 or less, or to 0.
+- At the start of each of your turns, your dice go to keeping your [[#Severe wounds|severe wounds]] closed by themselves: your body trying to save itself. They close as many as they can.
+- While the wound is **20 or more**, an enemy can **choose** to go for a **killing blow**. If nobody steps in, it always succeeds.
+- A killing blow has to be **declared**, which gives everyone else the chance to interrupt: attack or distract the enemy, get in between with a [[Defending/Shields|shield]], take the hit instead, use magic, or anything else they have.
+- **Actively hurting**, e.g. bleeding or poisoned, with a wound over 20: at the start of each of your turns, make a Constitution [[Checks|check]], or die. Someone actively tending to you makes it easier.
+
+Treating someone who's incapacitated still helps: getting their wound below 20 takes them out of danger of a killing blow, and of bleeding to death.
+
+> [!question] Not decided yet
+> - How much damage a severe wound deals when it isn't kept closed.
+> - Costly spells that help close wounds.
+> - How bleeding and poisoning work, and how much easier being tended to makes the Constitution check.
+> - How treating wounds in downtime works.
+> - The details of stopping a killing blow may still change.
