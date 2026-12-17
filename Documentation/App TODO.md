@@ -18,6 +18,7 @@
 		- [x] Several of one creature each get their own personality, and one button draws for all of them
 	- [x] A rules note on enemy personalities, with about 12 first drafts; the Goblin's note lists the ones it can draw
 	- [x] Players in a lobby don't get the GM's creatures and personalities
+- [ ] Move to TypeScript 7 once vue-tsc supports it (vue-tsc 3.4.3 doesn't: it needs TypeScript's old compiler, which 7 dropped).
 
 # Character Creation
 * [x] Nothing in TODO

@@ -29,6 +29,7 @@ Versions are `major.minor.build`. For a new version, add a section at the top wi
 ### Changed
 - Spell slots are for **prepared** spells (they said "hold" before). The rules notes say so too, and that a learned spell is known, not yet prepared.
 - The rules note *Down Time*: each action takes one time unit, how the app helps, and a section on preparing spells. What's not decided yet is now a first draft to go over.
+- Build tools updated: TypeScript 6.0.3 (from 5.9), Vite 8.4.4 and vue-tsc 3.4.3. Not TypeScript 7 yet: vue-tsc, which checks the code, doesn't work with it.
 - Homebrew: whether a dataset's entries go **on top of the game's or replace them** is set for each kind now, not for the whole dataset (a dataset that left all the game's out still does). Importing a file asks which.
 - The lobby's messages changed: the GM and the players must all reload to this version.
 
