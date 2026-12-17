@@ -5,6 +5,7 @@
     "needs": { "Fire magic": 1 },
     "damage": null,
     "concentration": false,
+    "learnTime": 2,
     "description": "A small flame floats above your hand, as bright as a lantern. It doesn't burn."
   },
   {
@@ -13,6 +14,7 @@
     "needs": { "Fire magic": 1 },
     "damage": null,
     "concentration": false,
+    "learnTime": 2,
     "description": "Lights a candle, a torch or dry kindling with a snap of your fingers."
   },
   {
@@ -21,6 +23,7 @@
     "needs": { "Fire magic": 4 },
     "damage": 5,
     "concentration": false,
+    "learnTime": 7,
     "description": "A ball of fire flies from your hand and bursts on whatever it hits."
   },
   {
@@ -29,24 +32,27 @@
     "needs": { "Fire magic": 7 },
     "damage": 3,
     "concentration": true,
+    "learnTime": 12,
     "description": "A line of fire rises from the ground and keeps burning. Anyone who goes through takes the damage."
   },
-  { "name": "Chill", "group": "Ice magic", "needs": { "Ice magic": 1 }, "damage": null, "concentration": false, "description": "Cools a drink, keeps food fresh, frosts a window." },
+  { "name": "Chill", "group": "Ice magic", "needs": { "Ice magic": 1 }, "damage": null, "concentration": false, "learnTime": 2, "description": "Cools a drink, keeps food fresh, frosts a window." },
   {
     "name": "Frost shard",
     "group": "Ice magic",
     "needs": { "Ice magic": 3 },
     "damage": 3,
     "concentration": false,
+    "learnTime": 5,
     "description": "A shard of ice, thrown like a dart. Leaves a patch of frost where it lands."
   },
-  { "name": "Freeze water", "group": "Ice magic", "needs": { "Ice magic": 5 }, "damage": null, "concentration": false, "description": "Freezes a stretch of water solid enough to walk on." },
+  { "name": "Freeze water", "group": "Ice magic", "needs": { "Ice magic": 5 }, "damage": null, "concentration": false, "learnTime": 9, "description": "Freezes a stretch of water solid enough to walk on." },
   {
     "name": "Static",
     "group": "Lightning magic",
     "needs": { "Lightning magic": 1 },
     "damage": 1,
     "concentration": false,
+    "learnTime": 2,
     "description": "A small shock from your fingertip: enough to make someone drop what they're holding."
   },
   {
@@ -55,6 +61,7 @@
     "needs": { "Lightning magic": 5 },
     "damage": 6,
     "concentration": false,
+    "learnTime": 9,
     "description": "A crackling bolt jumps from your fingers to a target."
   },
   {
@@ -63,6 +70,7 @@
     "needs": { "Lightning magic": 9 },
     "damage": 5,
     "concentration": false,
+    "learnTime": 16,
     "description": "A bolt that jumps from one target to the next, and hits each of them."
   },
   {
@@ -71,6 +79,7 @@
     "needs": { "Water magic": 1 },
     "damage": null,
     "concentration": false,
+    "learnTime": 2,
     "description": "Fills a cup or a waterskin with clean water out of thin air."
   },
   {
@@ -79,16 +88,18 @@
     "needs": { "Water magic": 3 },
     "damage": 2,
     "concentration": false,
+    "learnTime": 5,
     "description": "A lash of water that grabs things or knocks them out of someone's hands."
   },
-  { "name": "Breathe water", "group": "Water magic", "needs": { "Water magic": 5 }, "damage": null, "concentration": true, "description": "You can breathe underwater." },
-  { "name": "Whisper", "group": "Wind magic", "needs": { "Wind magic": 1 }, "damage": null, "concentration": false, "description": "The wind carries your whisper to someone you can see." },
+  { "name": "Breathe water", "group": "Water magic", "needs": { "Water magic": 5 }, "damage": null, "concentration": true, "learnTime": 9, "description": "You can breathe underwater." },
+  { "name": "Whisper", "group": "Wind magic", "needs": { "Wind magic": 1 }, "damage": null, "concentration": false, "learnTime": 2, "description": "The wind carries your whisper to someone you can see." },
   {
     "name": "Gust",
     "group": "Wind magic",
     "needs": { "Wind magic": 2 },
     "damage": null,
     "concentration": false,
+    "learnTime": 4,
     "description": "A sudden blast of wind: pushes people back, blows out flames, scatters dust."
   },
   {
@@ -97,17 +108,19 @@
     "needs": { "Wind magic": 4 },
     "damage": null,
     "concentration": true,
+    "learnTime": 7,
     "description": "You, or someone you touch, fall as slowly as a feather."
   },
-  { "name": "Shape stone", "group": "Earth magic", "needs": { "Earth magic": 3 }, "damage": null, "concentration": false, "description": "Mould a small piece of stone like clay." },
-  { "name": "Tremor", "group": "Earth magic", "needs": { "Earth magic": 5 }, "damage": null, "concentration": false, "description": "The ground shakes: people nearby stumble." },
-  { "name": "Stone skin", "group": "Earth magic", "needs": { "Earth magic": 7 }, "damage": null, "concentration": true, "description": "Your skin hardens like stone." },
+  { "name": "Shape stone", "group": "Earth magic", "needs": { "Earth magic": 3 }, "damage": null, "concentration": false, "learnTime": 5, "description": "Mould a small piece of stone like clay." },
+  { "name": "Tremor", "group": "Earth magic", "needs": { "Earth magic": 5 }, "damage": null, "concentration": false, "learnTime": 9, "description": "The ground shakes: people nearby stumble." },
+  { "name": "Stone skin", "group": "Earth magic", "needs": { "Earth magic": 7 }, "damage": null, "concentration": true, "learnTime": 12, "description": "Your skin hardens like stone." },
   {
     "name": "Make a sound",
     "group": "Illusion magic",
     "needs": { "Illusion magic": 1 },
     "damage": null,
     "concentration": false,
+    "learnTime": 2,
     "description": "A sound of your choice comes from a spot you can see: a voice, footsteps, a crash."
   },
   {
@@ -116,6 +129,7 @@
     "needs": { "Illusion magic": 3 },
     "damage": null,
     "concentration": true,
+    "learnTime": 5,
     "description": "A small image that isn't really there: a figure, a crate, a closed door. Up close it gives itself away."
   },
   {
@@ -124,6 +138,7 @@
     "needs": { "Illusion magic": 4, "Disguise": 2 },
     "damage": null,
     "concentration": true,
+    "learnTime": 7,
     "description": "You look like someone else. Your voice doesn't change."
   },
   {
@@ -132,17 +147,19 @@
     "needs": { "Illusion magic": 8 },
     "damage": null,
     "concentration": true,
+    "learnTime": 14,
     "description": "You turn invisible until you move fast or attack."
   },
-  { "name": "Grow", "group": "Green magic", "needs": { "Green magic": 1 }, "damage": null, "concentration": false, "description": "Plants nearby grow a little and flowers open." },
-  { "name": "Mend wounds", "group": "Green magic", "needs": { "Green magic": 3, "Medicine": 2 }, "damage": null, "concentration": false, "description": "Closes small wounds with a touch." },
-  { "name": "Entangle", "group": "Green magic", "needs": { "Green magic": 4 }, "damage": null, "concentration": true, "description": "Roots and vines grab someone's feet." },
+  { "name": "Grow", "group": "Green magic", "needs": { "Green magic": 1 }, "damage": null, "concentration": false, "learnTime": 2, "description": "Plants nearby grow a little and flowers open." },
+  { "name": "Mend wounds", "group": "Green magic", "needs": { "Green magic": 3, "Medicine": 2 }, "damage": null, "concentration": false, "learnTime": 5, "description": "Closes small wounds with a touch." },
+  { "name": "Entangle", "group": "Green magic", "needs": { "Green magic": 4 }, "damage": null, "concentration": true, "learnTime": 7, "description": "Roots and vines grab someone's feet." },
   {
     "name": "Speak with animals",
     "group": "Green magic",
     "needs": { "Green magic": 5, "Animal handling": 3 },
     "damage": null,
     "concentration": true,
+    "learnTime": 9,
     "description": "You and an animal understand each other."
   },
   {
@@ -151,6 +168,7 @@
     "needs": { "Yellow magic": 1 },
     "damage": null,
     "concentration": false,
+    "learnTime": 2,
     "description": "Wakes a dormant yellow crystal, so a machine runs for a little while."
   },
   {
@@ -159,6 +177,7 @@
     "needs": { "Yellow magic": 3, "Engineering": 2 },
     "damage": null,
     "concentration": false,
+    "learnTime": 5,
     "description": "Touch a machine or golem and learn what it was built to do."
   },
   {
@@ -167,6 +186,7 @@
     "needs": { "Yellow magic": 6, "Engineering": 4 },
     "damage": null,
     "concentration": false,
+    "learnTime": 11,
     "description": "Give a construct a simple order. It may resist if the order goes against how it was built."
   },
   {
@@ -175,15 +195,17 @@
     "needs": { "Fire magic": 3, "Water magic": 3 },
     "damage": 2,
     "concentration": true,
+    "learnTime": 11,
     "description": "A thick cloud of hot steam: hides you and scalds anyone inside."
   },
-  { "name": "Mud", "group": "Mixed", "needs": { "Earth magic": 3, "Water magic": 3 }, "damage": null, "concentration": false, "description": "Turns the ground into deep, sticky mud." },
+  { "name": "Mud", "group": "Mixed", "needs": { "Earth magic": 3, "Water magic": 3 }, "damage": null, "concentration": false, "learnTime": 11, "description": "Turns the ground into deep, sticky mud." },
   {
     "name": "Storm",
     "group": "Mixed",
     "needs": { "Wind magic": 6, "Lightning magic": 6, "Water magic": 4 },
     "damage": 4,
     "concentration": true,
+    "learnTime": 28,
     "description": "Calls a small storm overhead: rain, wind and the odd lightning strike."
   }
 ]

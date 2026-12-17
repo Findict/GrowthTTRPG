@@ -1,6 +1,13 @@
 import { ref, watch } from 'vue'
 import { DEFAULT_LEVELS, MAX_LEVELS, MIN_LEVELS, TRAIT_DRAW, TRAIT_PICK } from '../data/rules'
 import { copyCharacter, newId } from './character'
+import {
+  toCampaignDowntime,
+  type CampaignDowntime,
+  type DowntimePlan,
+  type ExplorePlace,
+  type RunningDowntime,
+} from './downtime'
 import { toEncounterEnemy, type Encounter, type EncounterEnemy } from './encounters'
 import type { Character } from '../types'
 
@@ -120,6 +127,8 @@ export interface Campaign {
   lore: LoreEntry[]
   /** Encounters (draft). Their enemies are made from the campaign's creatures: data, like its weapons. */
   encounters: Encounter[]
+  /** Downtime: places to explore, things to study, planned downtimes, and the one going on. */
+  downtime: CampaignDowntime
   createdAt: string
   updatedAt: string
 }
@@ -140,6 +149,7 @@ function complete(campaign: Partial<Campaign>): Campaign {
         .map(toEncounterEnemy)
         .filter((enemy): enemy is EncounterEnemy => enemy !== null),
     })),
+    downtime: toCampaignDowntime(campaign.downtime),
   }
 }
 
@@ -248,6 +258,7 @@ export function useCampaigns() {
     change(campaignId, (campaign) => {
       campaign.lore = campaign.lore.filter((entry) => entry.id !== entryId)
       for (const encounter of campaign.encounters) if (encounter.locationId === entryId) encounter.locationId = null
+      for (const place of campaign.downtime.places) if (place.locationId === entryId) place.locationId = null
     })
   }
 
@@ -260,6 +271,50 @@ export function useCampaigns() {
   function removeEncounter(campaignId: string, encounterId: string) {
     change(campaignId, (campaign) => {
       campaign.encounters = campaign.encounters.filter((encounter) => encounter.id !== encounterId)
+    })
+  }
+
+  // ---------- Downtime ----------
+
+  function savePlace(campaignId: string, place: ExplorePlace) {
+    change(campaignId, (campaign) => upsert(campaign.downtime.places, plain(place)))
+  }
+
+  /** Also takes it out of planned downtimes. */
+  function removePlace(campaignId: string, placeId: string) {
+    change(campaignId, (campaign) => {
+      campaign.downtime.places = campaign.downtime.places.filter((place) => place.id !== placeId)
+      for (const plan of campaign.downtime.plans) plan.places = plan.places.filter((id) => id !== placeId)
+    })
+  }
+
+  /** Forgets who studied an item or weapon in this campaign, so they can study it again. */
+  function forgetStudied(campaignId: string, key: string) {
+    change(campaignId, (campaign) => {
+      const { [key]: _forgotten, ...rest } = campaign.downtime.studied
+      campaign.downtime.studied = rest
+    })
+  }
+
+  function savePlan(campaignId: string, plan: DowntimePlan) {
+    change(campaignId, (campaign) => upsert(campaign.downtime.plans, plain(plan)))
+  }
+
+  function removePlan(campaignId: string, planId: string) {
+    change(campaignId, (campaign) => {
+      campaign.downtime.plans = campaign.downtime.plans.filter((plan) => plan.id !== planId)
+    })
+  }
+
+  /** Changes the downtime going on, and the places and things in it: exploring and studying change them too. */
+  function changeDowntime(campaignId: string, apply: (downtime: CampaignDowntime) => void) {
+    change(campaignId, (campaign) => apply(campaign.downtime))
+  }
+
+  /** Starts a downtime, or ends the one going on (null). */
+  function setRunning(campaignId: string, running: RunningDowntime | null) {
+    change(campaignId, (campaign) => {
+      campaign.downtime.running = running ? plain(running) : null
     })
   }
 
@@ -278,6 +333,13 @@ export function useCampaigns() {
     removeLore,
     saveEncounter,
     removeEncounter,
+    savePlace,
+    removePlace,
+    forgetStudied,
+    savePlan,
+    removePlan,
+    changeDowntime,
+    setRunning,
   }
 }
 

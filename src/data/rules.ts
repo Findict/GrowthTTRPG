@@ -21,10 +21,33 @@ export function experienceForNextLevel(level: number): number {
   return (level + 1) * 10
 }
 
-/** You can hold half your levels in spells, rounded down. */
+/** You can prepare half your levels in spells, rounded down. */
 export function spellSlotsFor(levels: number): number {
   return Math.floor(levels / 2)
 }
+
+/**
+ * Time units a spell takes to learn, when its entry doesn't say: about 1.75 × its charge cost, and at least 2. The
+ * game's spells all say: these are a first draft.
+ */
+export function defaultLearnTime(cost: number): number {
+  return Math.max(2, Math.round(cost * 1.75))
+}
+
+// Downtime (Rules/World Systems/Down Time)
+
+/** One time unit per 15 minutes of downtime. */
+export const MINUTES_PER_TIME_UNIT = 15
+
+/** A tutor must be this many levels better than you in the proficiency. */
+export const TUTOR_GAP = 3
+/** Traits that make the gap smaller. */
+export const TUTOR_GAP_TRAITS: Record<string, number> = { 'Good Student': 2, 'Gifted Talent': 1 }
+
+/** Training or being tutored: your energy dice count this many times when you pass the check, and once if not. */
+export const TRAINING_PASSED = 3
+/** A tutor's energy dice always count this many times. */
+export const TUTOR_COUNTS = 3
 
 // Health and wounds (Rules/Combat/Health and Wounds)
 

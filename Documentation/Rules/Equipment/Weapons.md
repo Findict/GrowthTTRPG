@@ -62,6 +62,10 @@ All distances are done in meters, e.g. the standard [[_Combat#Movement|movement]
 | [[Ranged Weapons#Throwing knives\|Throwing knives]] | Thrown weapons | 1 | Short |
 | [[Defending/Shields#Basic shield\|Basic shield]] | Shields | 1 | Close |
 | [[Defending/Shields#Sturdy shield\|Sturdy shield]] | Shields | 1 | Close |
+# Studying a weapon
+Some weapons hide more than their card shows. When the GM gives you the chance, you can study one in [[Down Time#Study|downtime]], like an [[Items|item]]: pass its [[Checks|check]], and its hidden actions are unlocked for you. They're on the card from then on, for you only: others have to study it themselves.
+
+Until you've studied it, the card says: *It looks like there is more to learn…*
 # Make your own
 Weapons are loosely tied to the core rules on purpose. GMs are encouraged to make their own weapon cards that do crazy things: a card isn't limited by what characters can normally do.
 # Rare and enchanted weapons

@@ -2,12 +2,14 @@
 import { computed, ref } from 'vue'
 import HelpButton from './HelpButton.vue'
 import HomebrewEntryForm from './HomebrewEntryForm.vue'
+import { describeWeight } from '../data/items'
 import { describeAmounts } from '../data/load'
 import { describeDice } from '../logic/dice'
 import { useCampaigns } from '../logic/campaigns'
 import { download, fileNameFor } from '../logic/files'
 import {
   crossProblems,
+  describeImported,
   GAME_FILES,
   gameFileWith,
   HOMEBREW_KINDS,
@@ -17,18 +19,20 @@ import {
   sameEntry,
   useHomebrew,
   type HomebrewKind,
+  type ImportedData,
   type RawEntry,
 } from '../logic/homebrew'
+import ImportChoice from './ImportChoice.vue'
 import type { DieSize } from '../types'
 
-// One homebrew dataset: its weapons and shields, spells, traits, backgrounds, creatures and enemy personalities, each
-// checked like the game's own. Entries are made or changed in a form (or as JSON), copied from the game's to change
-// them, or imported from a file.
+// One homebrew dataset: its weapons and shields, spells, traits, backgrounds, items, creatures and enemy personalities,
+// each checked like the game's own. Entries are made or changed in a form (or as JSON), copied from the game's to
+// change them, or imported from a file. For each kind, they go on top of the game's, or are used instead.
 
 const props = defineProps<{ id: string; backLabel: string; startTab?: HomebrewKind }>()
 const emit = defineEmits<{ back: [] }>()
 
-const { find, change, saveEntry, removeEntry, addEntries } = useHomebrew()
+const { find, change, saveEntry, removeEntry, setReplaces, importInto } = useHomebrew()
 const { campaigns } = useCampaigns()
 
 const dataset = computed(() => find(props.id))
@@ -54,9 +58,13 @@ function describe(event: Event) {
   change(props.id, (d) => (d.description = (event.target as HTMLTextAreaElement).value.trim()))
 }
 
-function setReplaces(event: Event) {
-  change(props.id, (d) => (d.replacesGame = (event.target as HTMLInputElement).checked))
-}
+/** Whether the kind shown is used instead of the game's. */
+const replacing = computed(() => dataset.value?.replaces.includes(tab.value) ?? false)
+
+/** "Items and spells": the kinds used instead of the game's. */
+const replacedKinds = computed(() =>
+  HOMEBREW_KINDS.filter(({ kind }) => dataset.value?.replaces.includes(kind)).map(({ label }) => label.toLowerCase()),
+)
 
 // ---------- The entries of the kind shown ----------
 
@@ -77,8 +85,15 @@ function summary(entry: RawEntry): string {
     typeof value === 'object' && value !== null ? describeAmounts(value as Record<string, number>) : ''
   switch (tab.value) {
     case 'weapons': {
-      const actions = Array.isArray(entry.actions) ? entry.actions.length : 0
-      return [entry.kind, entry.proficiency, `${entry.hands} ${entry.hands === 1 ? 'hand' : 'hands'}`, `${actions} ${actions === 1 ? 'action' : 'actions'}`].join(' · ')
+      const actions = Array.isArray(entry.actions) ? entry.actions : []
+      const hidden = actions.filter((action) => typeof action === 'object' && action !== null && (action as RawEntry).hidden === true)
+      return [
+        entry.kind,
+        entry.proficiency,
+        `${entry.hands} ${entry.hands === 1 ? 'hand' : 'hands'}`,
+        `${actions.length} ${actions.length === 1 ? 'action' : 'actions'}`,
+        hidden.length ? `${hidden.length} hidden until studied` : entry.study ? 'can be studied' : '',
+      ].filter(Boolean).join(' · ')
     }
     case 'spells':
       return [entry.group, amounts(entry.needs) && `needs ${amounts(entry.needs)}`].filter(Boolean).join(' · ')
@@ -91,6 +106,13 @@ function summary(entry: RawEntry): string {
       const count = Array.isArray(entry.personalities) ? entry.personalities.length : 0
       const draws = count ? `draws from ${count} ${count === 1 ? 'personality' : 'personalities'}` : 'draws from all'
       return [`Health ${entry.health}`, dice, entry.weapon ?? 'no weapon', draws].filter(Boolean).join(' · ')
+    }
+    case 'items': {
+      const study = typeof entry.study === 'object' && entry.study !== null ? (entry.study as RawEntry) : null
+      return [
+        typeof entry.weight === 'number' ? describeWeight(entry.weight) : '',
+        study ? `study: ${String(study.check)} check` : '',
+      ].filter(Boolean).join(' · ')
     }
     case 'personalities':
       return typeof entry.description === 'string' ? entry.description : ''
@@ -122,7 +144,10 @@ function copyFromGame(event: Event) {
 const fileInput = ref<HTMLInputElement | null>(null)
 const importNote = ref<{ text: string; error: boolean } | null>(null)
 
-/** A dataset file (all its entries), or one of the game's files (e.g. traits.json): each entry in place of one with the same name, or added. */
+/** A file read, waiting for the GM to say whether it goes on top of the game's data or instead of it. */
+const pending = ref<{ fileName: string; imported: ImportedData } | null>(null)
+
+/** A dataset file (all its entries), or one of the game's files (e.g. traits.json). */
 async function onImport(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -133,19 +158,19 @@ async function onImport(event: Event) {
     importNote.value = { text: imported.error, error: true }
     return
   }
-  const counts: string[] = []
-  if ('dataset' in imported) {
-    for (const { kind, label } of HOMEBREW_KINDS) {
-      if (!imported.dataset[kind].length) continue
-      addEntries(props.id, kind, imported.dataset[kind])
-      counts.push(`${imported.dataset[kind].length} ${label.toLowerCase()}`)
-    }
-  } else {
-    addEntries(props.id, imported.kind, imported.entries)
-    counts.push(`${imported.entries.length} ${HOMEBREW_KINDS.find((k) => k.kind === imported.kind)!.label.toLowerCase()}`)
-    tab.value = imported.kind
-  }
-  importNote.value = { text: `Imported from ${file.name}: ${counts.join(', ') || 'nothing'}.`, error: false }
+  importNote.value = null
+  pending.value = { fileName: file.name, imported }
+}
+
+/** Each entry in place of one with the same name here, or added. */
+function finishImport(replace: boolean) {
+  if (!pending.value) return
+  const { fileName, imported } = pending.value
+  importInto(props.id, imported, replace)
+  if ('kind' in imported) tab.value = imported.kind
+  const how = replace ? "instead of the game's" : "on top of the game's"
+  importNote.value = { text: `Imported from ${fileName}: ${describeImported(imported)}, ${how}.`, error: false }
+  pending.value = null
 }
 
 // ---------- Exporting ----------
@@ -176,8 +201,8 @@ async function downloadGameFile(kind: HomebrewKind, file: string) {
         </div>
         <HelpButton title="Homebrew">
           <p>
-            A dataset holds your own weapons and shields, spells, traits and backgrounds, and creatures and enemy
-            personalities for encounters. A campaign that uses it sends it to the players, and the characters made for
+            A dataset holds your own weapons and shields, spells, traits and backgrounds, items, and creatures and
+            enemy personalities for encounters. A campaign that uses it sends it to the players, and the characters made for
             that campaign use it. Creatures and personalities stay with you: players don't get them.
           </p>
           <p>
@@ -195,16 +220,13 @@ async function downloadGameFile(kind: HomebrewKind, file: string) {
           Description
           <textarea :value="dataset.description" rows="2" @change="describe" />
         </label>
-        <label class="inline">
-          <input type="checkbox" :checked="dataset.replacesGame" @change="setReplaces" />
-          Leave the game's own out
-        </label>
         <p class="muted small">
           {{
-            dataset.replacesGame
-              ? "For each kind this dataset has entries of, only these are used: the game's are left out. Fists are always there."
-              : "These go on top of the game's own: an entry with the same name as one of the game's takes its place."
+            replacedKinds.length
+              ? `Used instead of the game's: ${replacedKinds.join(', ')}. The rest go on top of the game's.`
+              : "All go on top of the game's own: an entry with the same name as one of the game's takes its place."
           }}
+          Change it for each kind under its tab.
         </p>
       </div>
 
@@ -248,6 +270,17 @@ async function downloadGameFile(kind: HomebrewKind, file: string) {
             </option>
           </select>
         </div>
+        <label class="inline">
+          <input type="checkbox" :checked="replacing" @change="setReplaces(id, tab, ($event.target as HTMLInputElement).checked)" />
+          Use these instead of the game's {{ kindInfo.label.toLowerCase() }}
+        </label>
+        <p class="muted small">
+          {{
+            replacing
+              ? `Only this dataset's ${kindInfo.label.toLowerCase()} are used, while it has any: the game's are left out.${tab === 'weapons' ? ' Fists are always there.' : ''}`
+              : `These go on top of the game's ${kindInfo.label.toLowerCase()}: one with the same name as one of the game's takes its place.`
+          }}
+        </p>
         <p v-if="entries.length === 0" class="muted">No {{ kindInfo.label.toLowerCase() }} in this dataset yet.</p>
         <ul class="homebrew-entries">
           <li v-for="entry in entries" :key="`${String(entry.name)}/${String(entry.kind ?? '')}`">
@@ -274,10 +307,17 @@ async function downloadGameFile(kind: HomebrewKind, file: string) {
           <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onImport" />
           <button type="button" @click="downloadDataset">Download the dataset</button>
         </div>
+        <ImportChoice
+          v-if="pending"
+          :file-name="pending.fileName"
+          :imported="pending.imported"
+          @choose="finishImport"
+          @cancel="pending = null"
+        />
         <p v-if="importNote" class="small" :class="{ error: importNote.error }">{{ importNote.text }}</p>
         <p class="muted small">
           Import a dataset, or one of the game's files like traits.json: each entry takes the place of one with the
-          same name here, or is added.
+          same name here, or is added. You choose whether they go on top of the game's, or instead of it.
         </p>
         <h3>As the game's own files</h3>
         <p class="muted small">

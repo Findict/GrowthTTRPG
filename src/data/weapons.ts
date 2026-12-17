@@ -1,5 +1,6 @@
 import { shallowReactive } from 'vue'
 import weaponsFile from './json/weapons.json'
+import { readStudy } from './items'
 import { DATA_PROBLEMS, PROFICIENCY_NAMES, readList, replaceAll, type Entry } from './load'
 import type { RollRequirement, Weapon, WeaponAction } from '../types'
 
@@ -11,6 +12,9 @@ import type { RollRequirement, Weapon, WeaponAction } from '../types'
 // In the file, an action's "roll" is { "dice": "single", "min": 2 } for 🎲 2+, { "dice": "combined", "min": 4 } for
 // 🎲🎲 4+, or { "dice": "combined", "opponentPlus": 1 } for 🎲🎲 their roll +1. "perTurn" is a number or "unlimited",
 // "damage" a number or null.
+//
+// A card can be studied in downtime when it has a "study" (as items have it: data/items). Actions with "hidden": true
+// are unlocked by studying it: only a character who studied the card sees them.
 
 function readRoll(roll: Entry): RollRequirement {
   const dice = roll.oneOf('dice', ['single', 'combined'] as const)
@@ -27,6 +31,7 @@ function readAction(action: Entry): WeaponAction {
     perTurn: action.raw('perTurn') === 'unlimited' ? 'unlimited' : action.number('perTurn', { min: 1 }),
     damage: action.numberOrNull('damage', { min: 0 }),
     effect: action.text('effect'),
+    ...(action.has('hidden') && action.bool('hidden') ? { hidden: true } : {}),
   }
 }
 
@@ -40,7 +45,25 @@ export function readCard(card: Entry): Weapon {
     actions: card.list('actions').map(readAction),
   }
   if (card.has('notes')) weapon.notes = card.texts('notes')
+  if (card.has('study')) weapon.study = readStudy(card.object('study'))
+  if (weapon.actions.some((action) => action.hidden) && !weapon.study)
+    card.fail('it has hidden actions, but no "study" to unlock them')
   return weapon
+}
+
+/** Whether a card has something to learn by studying it. */
+export function canStudy(card: Weapon): boolean {
+  return card.study !== undefined
+}
+
+/** The actions a character sees on a card: the hidden ones only once they've studied it. */
+export function visibleActions(card: Weapon, studied: readonly string[] | undefined): WeaponAction[] {
+  return studied?.includes(card.name) ? card.actions : card.actions.filter((action) => !action.hidden)
+}
+
+/** Something left to learn on the card for this character: the note "it looks like there is more to learn…". */
+export function moreToLearn(card: Weapon, studied: readonly string[] | undefined): boolean {
+  return canStudy(card) && !studied?.includes(card.name)
 }
 
 /** The game's own cards. */

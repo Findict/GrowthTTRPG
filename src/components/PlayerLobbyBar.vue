@@ -6,7 +6,7 @@ import { describeTime } from '../logic/time'
 
 // A player in a lobby: where they are, the character they bring, and characters the GM sent.
 
-const emit = defineEmits<{ pick: []; encyclopedia: []; left: [] }>()
+const emit = defineEmits<{ pick: []; encyclopedia: []; downtime: []; left: [] }>()
 
 const { find } = useCharacters()
 
@@ -50,6 +50,9 @@ function leave() {
         </button>
         <button v-if="joined.campaign.id" type="button" class="small" @click="emit('encyclopedia')">
           Encyclopedia
+        </button>
+        <button v-if="joined.downtime" type="button" class="small primary" @click="emit('downtime')">
+          Downtime<template v-if="joined.downtime.characterId">: {{ joined.downtime.left }} left</template>
         </button>
         <button v-if="joined.status !== 'joined' && joined.status !== 'connecting'" type="button" class="small" @click="rejoinLobby">
           Rejoin

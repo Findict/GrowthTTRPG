@@ -53,13 +53,16 @@ function toggle(name: string) {
   <div class="panel stack">
     <div class="panel-head">
       <h2>Spells</h2>
-      <span class="muted small">Holding {{ held.length }} of {{ slots }}</span>
+      <span class="muted small">Prepared {{ held.length }} of {{ slots }}</span>
       <button type="button" class="pill" :class="{ on: showAll }" :aria-pressed="showAll" @click="showAll = !showAll">
         Show all
       </button>
     </div>
     <HelpButton title="Spells">
-      <p>You can hold <strong>half your levels</strong> in spells, rounded down.</p>
+      <p>
+        You can prepare <strong>half your levels</strong> in spells, rounded down. The spells you pick here are the ones
+        you know and have prepared: more can be learned in downtime.
+      </p>
       <p>
         Each spell needs certain proficiencies or magic values, e.g. Fireball needs Fire magic 4, Mend wounds needs
         Green magic 3. Only spells you have the needs for are listed.
@@ -69,15 +72,15 @@ function toggle(name: string) {
         Casting costs charge in the spell's colour: Fireball costs 4 blue. You charge up by spending energy dice in a
         fight, up to your magic value in that colour.
       </p>
-      <p>Spells are changed once a day, at the end of the day.</p>
+      <p>Prepared spells are changed once a day, at the end of the day, or in downtime for a time unit.</p>
     </HelpButton>
-    <p v-if="slots === 0" class="muted">You need 2 levels to hold a spell.</p>
+    <p v-if="slots === 0" class="muted">You need 2 levels to prepare a spell.</p>
     <p v-else-if="!showAll && groups.length === 0" class="muted">
       You don't have the magic for any spell yet. Learn some through training, or pick a trait that gives it:
       {{ magicTraits.join(', ') }}.
     </p>
     <p v-if="held.length > slots" class="error">
-      You hold {{ held.length }} spells but can only hold {{ slots }}. Take some off.
+      You've prepared {{ held.length }} spells but can only prepare {{ slots }}. Take some off.
     </p>
 
     <div v-for="group in groups" :key="group.name">

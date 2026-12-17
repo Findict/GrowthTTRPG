@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import AmountsEditor from './AmountsEditor.vue'
+import NameChips from './NameChips.vue'
 import { BACKGROUND_KINDS } from '../data/backgrounds'
 import { MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, STAT_NAMES } from '../data/load'
 import { GAME_PERSONALITIES } from '../data/personalities'
 import { DIE_SIZES, MAX_DICE, RARITIES } from '../data/rules'
-import { SPELL_GROUPS } from '../data/spells'
+import { GAME_SPELLS, SPELL_GROUPS } from '../data/spells'
 import { FISTS, GAME_WEAPONS } from '../data/weapons'
 import { formatJson } from '../logic/files'
 import { entryProblems, namedData, type Homebrew, type HomebrewKind, type RawEntry } from '../logic/homebrew'
@@ -36,6 +37,8 @@ interface ActionForm {
   /** Empty: none. */
   damage: string
   effect: string
+  /** Only a character who studied the card sees it. */
+  hidden: boolean
 }
 
 interface Form {
@@ -55,6 +58,8 @@ interface Form {
   needs: Record<string, number>
   /** Empty: what it needs in magic, added up. */
   cost: string
+  /** Empty: worked out from the cost. */
+  learnTime: string
   /** Empty: none. */
   damage: string
   concentration: boolean
@@ -76,6 +81,16 @@ interface Form {
   /** Empty: none. */
   shield: string
   personalities: string[]
+  // Items
+  weight: number
+  // Studying an item or weapon in downtime
+  studyOn: boolean
+  check: string
+  easier: number
+  reward: string
+  studyExperience: Record<string, number>
+  studySpells: string[]
+  secret: string
 }
 
 const isFields = (value: unknown): value is RawEntry => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -88,7 +103,19 @@ const texts = (value: unknown): string[] => (Array.isArray(value) ? value.filter
 const numbers = (value: unknown): number[] => (Array.isArray(value) ? value.filter((n) => typeof n === 'number') : [])
 
 function newAction(): ActionForm {
-  return { type: 'action', name: '', unlock: 1, dice: 'single', target: 'min', value: 2, unlimited: false, perTurn: 1, damage: '', effect: '' }
+  return {
+    type: 'action',
+    name: '',
+    unlock: 1,
+    dice: 'single',
+    target: 'min',
+    value: 2,
+    unlimited: false,
+    perTurn: 1,
+    damage: '',
+    effect: '',
+    hidden: false,
+  }
 }
 
 function actionFrom(raw: unknown): ActionForm {
@@ -106,10 +133,12 @@ function actionFrom(raw: unknown): ActionForm {
     perTurn: number(action.perTurn, 1),
     damage: orEmpty(action.damage),
     effect: text(action.effect),
+    hidden: action.hidden === true,
   }
 }
 
 function formFrom(raw: RawEntry): Form {
+  const study = isFields(raw.study) ? raw.study : null
   return {
     name: text(raw.name),
     description: text(raw.description),
@@ -123,6 +152,7 @@ function formFrom(raw: RawEntry): Form {
     group: text(raw.group),
     needs: amounts(raw.needs),
     cost: orEmpty(raw.cost),
+    learnTime: orEmpty(raw.learnTime),
     damage: orEmpty(raw.damage),
     concentration: raw.concentration === true,
     cardKind: raw.kind === 'shield' ? 'shield' : 'weapon',
@@ -138,7 +168,26 @@ function formFrom(raw: RawEntry): Form {
     weapon: text(raw.weapon),
     shield: text(raw.shield),
     personalities: texts(raw.personalities),
+    weight: number(raw.weight, 1),
+    studyOn: study !== null,
+    check: text(study?.check) || 'Intelligence',
+    easier: number(study?.easier, 0),
+    reward: text(study?.reward),
+    studyExperience: amounts(study?.experience),
+    studySpells: texts(study?.spells),
+    secret: text(study?.secret),
   }
+}
+
+/** The "study" of an item or weapon, as the files have it: only the fields with something in them. */
+function studyFrom(form: Form): RawEntry {
+  const study: RawEntry = { check: form.check }
+  if (Number(form.easier)) study.easier = Number(form.easier)
+  if (form.reward.trim()) study.reward = form.reward.trim()
+  if (Object.keys(form.studyExperience).length) study.experience = form.studyExperience
+  if (form.studySpells.length) study.spells = form.studySpells
+  if (form.secret.trim()) study.secret = form.secret.trim()
+  return study
 }
 
 /** Whether a number field is empty. Vue gives a number field's value as a number once there's one in it. */
@@ -164,7 +213,10 @@ function entryFrom(form: Form): RawEntry {
     case 'spells': {
       const entry: RawEntry = { name, group: form.group.trim(), needs: form.needs }
       if (!isEmpty(form.cost)) entry.cost = Number(form.cost)
-      return { ...entry, damage: numberOrNull(form.damage), concentration: form.concentration, description: form.description }
+      entry.damage = numberOrNull(form.damage)
+      entry.concentration = form.concentration
+      if (!isEmpty(form.learnTime)) entry.learnTime = Number(form.learnTime)
+      return { ...entry, description: form.description }
     }
     case 'weapons': {
       const entry: RawEntry = {
@@ -181,10 +233,18 @@ function entryFrom(form: Form): RawEntry {
           perTurn: action.unlimited ? 'unlimited' : action.perTurn,
           damage: numberOrNull(action.damage),
           effect: action.effect,
+          ...(action.hidden ? { hidden: true } : {}),
         })),
       }
       const notes = form.notes.split('\n').map((line) => line.trim()).filter(Boolean)
       if (notes.length) entry.notes = notes
+      if (form.studyOn) entry.study = studyFrom(form)
+      return entry
+    }
+    case 'items': {
+      const entry: RawEntry = { name, weight: Number(form.weight) }
+      if (form.description.trim()) entry.description = form.description.trim()
+      if (form.studyOn) entry.study = studyFrom(form)
       return entry
     }
     case 'creatures': {
@@ -218,6 +278,8 @@ function blank(): RawEntry {
       return { name: '', group: SPELL_GROUPS[0]?.name ?? '', needs: {}, damage: null, concentration: false, description: '' }
     case 'weapons':
       return { name: '', kind: 'weapon', proficiency: 'Swords', hands: 1, range: 'close', actions: [] }
+    case 'items':
+      return { name: '', weight: 1 }
     case 'creatures': {
       const stats = Object.fromEntries(STAT_NAMES.map((stat) => [stat, 3]))
       return { name: '', description: '', health: 10, dice: [4, 4], stats, proficiencies: {}, personalities: [] }
@@ -287,10 +349,13 @@ function addDie(event: Event) {
   if (size) form.bonusDice = [...form.bonusDice, size]
 }
 
-/** What a creature can name: the game's weapons, shields and personalities, with the dataset's on top. */
+/** What a creature can name, and what an item can teach: the game's weapons, shields, personalities and spells, with the dataset's on top. */
 const named = computed(() =>
-  props.dataset ? namedData(props.dataset) : { weapons: GAME_WEAPONS, personalities: GAME_PERSONALITIES },
+  props.dataset
+    ? namedData(props.dataset)
+    : { weapons: GAME_WEAPONS, personalities: GAME_PERSONALITIES, spells: GAME_SPELLS },
 )
+const spellNames = computed(() => named.value.spells.map((spell) => spell.name).sort((a, b) => a.localeCompare(b)))
 const weaponNames = computed(() =>
   named.value.weapons.filter((card) => card.kind === 'weapon' && card.name !== FISTS).map((card) => card.name),
 )
@@ -424,10 +489,16 @@ function moveAction(index: number, by: number) {
             <input v-model="form.damage" type="number" min="0" placeholder="None" />
           </label>
         </div>
-        <label class="inline">
-          <input v-model="form.concentration" type="checkbox" />
-          Concentration
-        </label>
+        <div class="two-columns">
+          <label>
+            Time units to learn
+            <input v-model="form.learnTime" type="number" min="1" placeholder="About 1.75 × the cost, at least 2" />
+          </label>
+          <label class="inline">
+            <input v-model="form.concentration" type="checkbox" />
+            Concentration
+          </label>
+        </div>
         <label>
           Description
           <textarea v-model="form.description" rows="3" />
@@ -537,6 +608,10 @@ function moveAction(index: number, by: number) {
                 Effect
                 <input v-model="action.effect" />
               </label>
+              <label class="inline wide">
+                <input v-model="action.hidden" type="checkbox" />
+                ✦ Hidden until studied: only a character who studied the card sees it
+              </label>
             </div>
           </div>
           <div><button type="button" class="small" @click="form.actions.push(newAction())">Add an action</button></div>
@@ -624,6 +699,18 @@ function moveAction(index: number, by: number) {
         </fieldset>
       </template>
 
+      <!-- Items -->
+      <template v-else-if="kind === 'items'">
+        <label>
+          Weight in kg
+          <input v-model.number="form.weight" type="number" min="0" step="0.1" class="narrow" />
+        </label>
+        <label>
+          What players read
+          <textarea v-model="form.description" rows="2" placeholder="What it looks like" />
+        </label>
+      </template>
+
       <!-- Enemy personalities -->
       <template v-else-if="kind === 'personalities'">
         <label>
@@ -635,6 +722,56 @@ function moveAction(index: number, by: number) {
           />
         </label>
       </template>
+
+      <!-- Studying an item or weapon in downtime -->
+      <fieldset v-if="kind === 'items' || kind === 'weapons'" class="amounts-editor stack">
+        <legend>Studying it</legend>
+        <label class="inline">
+          <input v-model="form.studyOn" type="checkbox" />
+          It can be studied in downtime
+        </label>
+        <p v-if="kind === 'weapons'" class="muted small">
+          Studying it unlocks its actions marked ✦, for the character who studied it. Until then, players see "it looks
+          like there is more to learn…" on the card.
+        </p>
+        <template v-if="form.studyOn">
+          <div class="two-columns">
+            <label>
+              The check to pass
+              <select v-model="form.check">
+                <optgroup label="Stats">
+                  <option v-for="name in STAT_NAMES" :key="name" :value="name">{{ name }}</option>
+                </optgroup>
+                <optgroup label="Magic values">
+                  <option v-for="name in MAGIC_VALUE_NAMES" :key="name" :value="name">{{ name }}</option>
+                </optgroup>
+                <optgroup label="Proficiencies">
+                  <option v-for="name in PROFICIENCY_NAMES" :key="name" :value="name">{{ name }}</option>
+                </optgroup>
+              </select>
+            </label>
+            <label>
+              Easier by
+              <input v-model.number="form.easier" type="number" placeholder="Below 0 makes it harder" />
+            </label>
+          </div>
+          <label>
+            What they learn
+            <textarea v-model="form.reward" rows="2" placeholder="Anything: a clue, a place, a story. They read it when they pass." />
+          </label>
+          <AmountsEditor v-model="form.studyExperience" :names="PROFICIENCY_NAMES" label="Experience it gives" />
+          <NameChips
+            v-model="form.studySpells"
+            :names="spellNames"
+            label="Spells they can learn from it"
+            placeholder="Add a spell…"
+          />
+          <label>
+            Only for you
+            <textarea v-model="form.secret" rows="2" placeholder="E.g. what happens to someone who spends too long with it" />
+          </label>
+        </template>
+      </fieldset>
     </template>
 
     <ul v-if="problems.length" class="small homebrew-problems" :class="{ blocking: leftOut }">

@@ -182,7 +182,7 @@ const todos = computed<Todo[]>(() => {
     if (level === 0) look(`You can't use your ${card.name} yet: ${card.proficiency} is 0.`, 'Equipment')
   }
   if (spells.value.length > sheet.value.spellSlots)
-    must(`You hold ${spells.value.length} spells, but with ${draft.value.levels} levels you can hold ${sheet.value.spellSlots}.`, 'Magic')
+    must(`You've prepared ${spells.value.length} spells, but with ${draft.value.levels} levels you can prepare ${sheet.value.spellSlots}.`, 'Magic')
   for (const name of spells.value) {
     const spell = findSpell(name)
     const missing = spell ? missingNeeds(spell, sheet.value) : []
@@ -314,7 +314,13 @@ function submit() {
         </template>
       </p>
       <div class="card-stack">
-        <WeaponCard v-for="{ card, level } in sheet.cards" :key="card.name" :weapon="card" :level="level" />
+        <WeaponCard
+          v-for="{ card, level, moreToLearn } in sheet.cards"
+          :key="card.name"
+          :weapon="card"
+          :level="level"
+          :more-to-learn="moreToLearn"
+        />
       </div>
     </div>
 

@@ -1,0 +1,64 @@
+[
+  {
+    "name": "Local history book",
+    "weight": 1,
+    "description": "A worn book about the region: its towns, its families, and what happened there.",
+    "study": {
+      "check": "History",
+      "reward": "The region's past: old borders, a village that's gone, a feud that never ended. The GM tells you something about where you are that you didn't know.",
+      "experience": { "History": 10 }
+    }
+  },
+  {
+    "name": "Old locket",
+    "weight": 0.1,
+    "description": "A tarnished silver locket that won't quite open.",
+    "study": {
+      "check": "Perception",
+      "reward": "Inside: a name scratched into the metal, and a lock of hair. It meant a lot to someone.",
+      "secret": "Who it belonged to, and who still looks for it."
+    }
+  },
+  {
+    "name": "Strangely shaped key",
+    "weight": 0.1,
+    "description": "A key with three bits and a twisted shaft. No lock you know of takes it.",
+    "study": {
+      "check": "Lockpicking",
+      "easier": -2,
+      "reward": "You work out what kind of lock it opens, and roughly how old that lock is.",
+      "experience": { "Lockpicking": 5 }
+    }
+  },
+  {
+    "name": "Fire primer",
+    "weight": 1.5,
+    "description": "A thin book of exercises for beginning fire mages, its pages singed at the edges.",
+    "study": {
+      "check": "Intelligence",
+      "reward": "The first exercises of fire magic, written plainly.",
+      "experience": { "Fire magic": 10 },
+      "spells": ["Light", "Spark"]
+    }
+  },
+  {
+    "name": "Field journal",
+    "weight": 0.5,
+    "description": "A ranger's notebook: tracks, plants and weather, sketched in pencil.",
+    "study": {
+      "check": "Survival",
+      "reward": "Which plants here are safe to eat, and where animals drink.",
+      "experience": { "Survival": 10, "Animal handling": 5 }
+    }
+  },
+  {
+    "name": "Primitive medical kit",
+    "weight": 1,
+    "description": "Bandages, a needle and thread, and a few herbs. Makes Medicine checks 3 easier."
+  },
+  {
+    "name": "Rope",
+    "weight": 2,
+    "description": "Ten meters of hemp rope."
+  }
+]

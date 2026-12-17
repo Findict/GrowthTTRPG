@@ -2407,3 +2407,172 @@ select.personality-select {
   min-width: 10rem;
   max-width: 100%;
 }
+
+/* ---------- Downtime ---------- */
+
+.name-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.name-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.2rem 0.1rem 0.55rem;
+  border: 1px solid var(--parchment-line);
+  border-radius: 999px;
+  background: rgba(200, 150, 46, 0.12);
+  font-size: 0.9rem;
+}
+
+.name-chip.missing {
+  border-color: var(--oxblood);
+  color: var(--oxblood);
+}
+
+.name-chip button {
+  padding: 0 0.35rem;
+  min-height: 0;
+  line-height: 1.4;
+}
+
+.place-item {
+  gap: 0.35rem;
+  padding: 0.5rem 0 0.6rem;
+  border-bottom: 1px solid var(--parchment-line);
+}
+
+.place-item.found input:first-child {
+  border-color: var(--gold);
+}
+
+.downtime-units {
+  font-size: 1.05rem;
+}
+
+.downtime-units strong,
+.downtime-left {
+  font-size: 1.3rem;
+  color: var(--oxblood);
+}
+
+.downtime-card {
+  gap: 0.4rem;
+  padding: 0.6rem 0 0.7rem;
+  border-bottom: 1px solid var(--parchment-line);
+}
+
+.downtime-card:last-child {
+  border-bottom: none;
+}
+
+.downtime-card p,
+.downtime-host p,
+.downtime-view .panel p {
+  margin: 0;
+}
+
+.downtime-card .found-items {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.downtime-ask {
+  border-left: 4px solid var(--oxblood);
+}
+
+ul.downtime-log,
+ul.downtime-people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+ul.downtime-people > li {
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--parchment-line);
+}
+
+ul.downtime-people > li:last-child {
+  border-bottom: none;
+}
+
+.downtime-host h3 {
+  margin: 0.4rem 0 0;
+}
+
+progress.downtime-progress {
+  width: 100%;
+  height: 0.5rem;
+  accent-color: var(--oxblood);
+}
+
+.downtime-latest {
+  position: sticky;
+  bottom: 0.5rem;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  background: #2a1f14;
+  color: #f3e6c8;
+}
+
+/* ---------- Items and studying ---------- */
+
+ul.study-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+ul.study-list > li {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--parchment-line);
+}
+
+ul.study-list > li:last-child {
+  border-bottom: none;
+}
+
+ul.study-list summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+  align-items: baseline;
+}
+
+.study-details {
+  gap: 0.35rem;
+  padding: 0.45rem 0 0.2rem 1rem;
+}
+
+.study-details p {
+  margin: 0;
+}
+
+.studied-mark {
+  color: var(--gold);
+  font-size: 0.85em;
+  cursor: help;
+}
+
+.more-to-learn {
+  font-style: italic;
+  color: var(--oxblood);
+}
+
+.import-choice {
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--parchment-line);
+  border-left: 4px solid var(--gold);
+  border-radius: 6px;
+}
+
+.import-choice p {
+  margin: 0;
+}

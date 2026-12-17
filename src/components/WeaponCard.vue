@@ -9,6 +9,8 @@ const props = defineProps<{
   /** Unspent energy dice. When given, the card shows what you can pay for right now. */
   unspent?: number[]
   opponentRoll?: number | null
+  /** A player who hasn't studied it yet: "it looks like there is more to learn…" */
+  moreToLearn?: boolean
 }>()
 
 const TYPE_ICON: Record<ActionType, { icon: string; title: string }> = {
@@ -71,7 +73,10 @@ function unlockTitle(action: WeaponAction): string {
         <tbody>
           <tr v-for="action in weapon.actions" :key="action.name" :class="{ 'locked-action': locked(action) }">
             <td :title="TYPE_ICON[action.type].title">{{ TYPE_ICON[action.type].icon }}</td>
-            <td>{{ action.name }}</td>
+            <td>
+              {{ action.name }}
+              <span v-if="action.hidden" class="studied-mark" title="Hidden until studied in downtime">✦</span>
+            </td>
             <td class="nowrap" :title="unlockTitle(action)">{{ locked(action) ? '🔒 ' : '' }}{{ action.unlock }}</td>
             <td class="nowrap">{{ describeRoll(action.roll) }}</td>
             <td :title="action.perTurn === 'unlimited' ? 'No limit per turn' : 'Times per turn'">
@@ -88,5 +93,6 @@ function unlockTitle(action: WeaponAction): string {
       </table>
     </div>
     <p v-for="note in weapon.notes ?? []" :key="note" class="card-note small">{{ note }}</p>
+    <p v-if="moreToLearn" class="card-note small more-to-learn">It looks like there is more to learn…</p>
   </div>
 </template>

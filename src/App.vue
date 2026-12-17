@@ -5,6 +5,9 @@ import CampaignView, { type CampaignTab } from './components/CampaignView.vue'
 import CharacterCreator from './components/CharacterCreator.vue'
 import CharacterSheet from './components/CharacterSheet.vue'
 import GmHome from './components/GmHome.vue'
+import DowntimeView from './components/DowntimeView.vue'
+// A player's downtime: puts a tutor's roll and healing from others on the character, also off the downtime screen.
+import './logic/downtimePlayer'
 import GmLobby from './components/GmLobby.vue'
 import HomebrewEditor from './components/HomebrewEditor.vue'
 import HomebrewList from './components/HomebrewList.vue'
@@ -16,7 +19,7 @@ import StartScreen from './components/StartScreen.vue'
 import { DATA_PROBLEMS } from './data/load'
 import { FREE_CREATION, useCampaigns, type CreationRules } from './logic/campaigns'
 import { applyHomebrew, findHomebrew, type HomebrewKind } from './logic/homebrew'
-import { bringCharacter, canBring, joined, normalizeCode, resumeLobby } from './logic/lobby'
+import { bringCharacter, canBring, hosted, joined, normalizeCode, resumeLobby } from './logic/lobby'
 import { useCharacters } from './logic/storage'
 import { describeTime } from './logic/time'
 import type { Character } from './types'
@@ -36,6 +39,8 @@ type View =
   /** The creator: a player's character, or a GM's ready-to-go one for a campaign. */
   | { name: 'create'; editing?: Character; readyFor?: string }
   | { name: 'sheet'; id: string }
+  /** A player in a lobby, while the GM has a downtime going on. */
+  | { name: 'downtime' }
   | { name: 'gm' }
   | { name: 'campaigns' }
   | { name: 'campaign'; id: string; tab: CampaignTab }
@@ -207,7 +212,9 @@ const homebrewInUse = computed<string | null>(() => {
     case 'ready':
       return ready.value?.homebrew ?? campaignHomebrew(v.campaignId)
     default:
-      return null
+      // In a lobby, its campaign's: so the GM and the players work out the characters' numbers the same way.
+      if (hosted.value) return campaignHomebrew(hosted.value.campaignId)
+      return joined.value?.campaign.homebrew?.id ?? null
   }
 })
 
@@ -282,6 +289,7 @@ function goToStart() {
         v-if="!isGm && view.name !== 'join' && view.name !== 'start'"
         @pick="showHome('characters')"
         @encyclopedia="showHome('encyclopedia')"
+        @downtime="view = { name: 'downtime' }"
         @left="showHome()"
       />
 
@@ -300,6 +308,7 @@ function goToStart() {
         @tab="showHome"
       />
       <JoinLobby v-else-if="view.name === 'join'" :code="linkCode" @joined="onJoined" @back="showHome()" />
+      <DowntimeView v-else-if="view.name === 'downtime'" @back="showHome()" @pick="showHome('characters')" />
       <CharacterCreator
         v-else-if="view.name === 'create'"
         :key="editing?.id ?? 'new'"

@@ -4,13 +4,14 @@ import HelpButton from './HelpButton.vue'
 import { useCampaigns } from '../logic/campaigns'
 import { describeTime } from '../logic/time'
 import { download, fileNameFor } from '../logic/files'
-import { HOMEBREW_KINDS, homebrewFile, useHomebrew, type Homebrew } from '../logic/homebrew'
+import ImportChoice from './ImportChoice.vue'
+import { HOMEBREW_KINDS, homebrewFile, readImport, useHomebrew, type Homebrew, type ImportedData } from '../logic/homebrew'
 
 // The GM's homebrew datasets: make one, import one, export one. Each is opened in the editor.
 
 const emit = defineEmits<{ open: [id: string]; back: [] }>()
 
-const { datasets, create, remove, importFile } = useHomebrew()
+const { datasets, create, remove, importAsDataset } = useHomebrew()
 const { campaigns, setSettings } = useCampaigns()
 
 /** Most recently changed first. */
@@ -39,22 +40,30 @@ function make() {
   emit('open', dataset.id)
 }
 
-// Importing a file as a new dataset.
+// Importing a file as a new dataset: once the GM says whether it goes on top of the game's data or instead of it.
 const fileInput = ref<HTMLInputElement | null>(null)
 const importError = ref('')
+const pending = ref<{ fileName: string; imported: ImportedData } | null>(null)
 
 async function onImport(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
   if (!file) return
-  const result = await importFile(file)
-  if ('error' in result) {
-    importError.value = result.error
+  const imported = readImport(await file.text())
+  if ('error' in imported) {
+    importError.value = imported.error
     return
   }
   importError.value = ''
-  emit('open', result.dataset.id)
+  pending.value = { fileName: file.name, imported }
+}
+
+function finishImport(replace: boolean) {
+  if (!pending.value) return
+  const dataset = importAsDataset(pending.value.imported, pending.value.fileName, replace)
+  pending.value = null
+  emit('open', dataset.id)
 }
 
 function onRemove(dataset: Homebrew) {
@@ -80,7 +89,7 @@ function onRemove(dataset: Homebrew) {
       </div>
       <HelpButton title="Homebrew">
         <p>
-          A dataset is your own weapons and shields, spells, traits, backgrounds, creatures and enemy personalities,
+          A dataset is your own weapons and shields, spells, traits, backgrounds, items, creatures and enemy personalities,
           all in one JSON file. Pick one for a campaign in its settings: players get it with the campaign, and their
           characters for it use it. The creatures and personalities are for the campaign's encounters, and stay with
           you.
@@ -134,6 +143,13 @@ function onRemove(dataset: Homebrew) {
         <button type="button" @click="fileInput?.click()">Import a file</button>
         <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onImport" />
       </div>
+      <ImportChoice
+        v-if="pending"
+        :file-name="pending.fileName"
+        :imported="pending.imported"
+        @choose="finishImport"
+        @cancel="pending = null"
+      />
       <p v-if="importError" class="small error">{{ importError }}</p>
       <p class="muted small">Import a dataset, or one of the game's files like traits.json.</p>
     </form>

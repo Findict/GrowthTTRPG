@@ -1,4 +1,4 @@
-import { DEFAULT_LEVELS, MAX_PROFICIENCY, NO_WEAPON_UNARMED, spellSlotsFor } from '../data/rules'
+import { DEFAULT_LEVELS, experienceForNextLevel, MAX_PROFICIENCY, NO_WEAPON_UNARMED, spellSlotsFor } from '../data/rules'
 import { findBackground } from '../data/backgrounds'
 import { isMagicName, MAGIC_NAMES } from '../data/magic'
 import { ALL_PROFICIENCIES } from '../data/proficiencies'
@@ -6,7 +6,7 @@ import { speciesStart } from '../data/species'
 import { findSpell } from '../data/spells'
 import { STATS } from '../data/stats'
 import { TRAITS } from '../data/traits'
-import { findCard, FISTS, isUnarmed } from '../data/weapons'
+import { findCard, FISTS, isUnarmed, moreToLearn, visibleActions } from '../data/weapons'
 import { takesPoints } from './points'
 import type {
   Background,
@@ -133,6 +133,11 @@ export function computeSheet(character: Character): CharacterSheet {
     if (amount > 0 && takesPoints(name)) add(name, 'Your points', amount)
   }
 
+  // Levels gained with experience, e.g. by training in downtime: proficiencies only.
+  for (const [name, amount] of Object.entries(character.gained ?? {})) {
+    if (amount > 0 && name in proficiencies) add(name, 'Experience', amount)
+  }
+
   for (const trait of traits) {
     for (const [name, change] of Object.entries(trait.mods ?? {})) add(name, trait.name, change)
   }
@@ -171,9 +176,12 @@ export function computeSheet(character: Character): CharacterSheet {
 
   const bonusDice: DieSize[] = traits.flatMap((trait) => trait.bonusDice ?? [])
 
-  const cards = withLevels(equippedCards(character), proficiencies)
+  const cards = withLevels(equippedCards(character), proficiencies, character.studiedWeapons)
 
   const spells = (character.spells ?? [])
+    .map(findSpell)
+    .filter((spell): spell is Spell => spell !== undefined)
+  const knownSpells = knownSpellNames(character)
     .map(findSpell)
     .filter((spell): spell is Spell => spell !== undefined)
 
@@ -190,8 +198,36 @@ export function computeSheet(character: Character): CharacterSheet {
     bonusDice,
     cards,
     spells,
+    known: knownSpells,
     spellSlots: spellSlotsFor(character.levels),
   }
+}
+
+/** Every spell the character knows, by name: the prepared ones first. */
+export function knownSpellNames(character: Character): string[] {
+  return [...new Set([...(character.spells ?? []), ...(character.known ?? [])])]
+}
+
+/**
+ * Adds experience to a proficiency. Enough for the next level raises it by 1, as often as it reaches, and the rest
+ * carries over (the amount per level is a placeholder: data/rules). Returns the levels gained. A proficiency at the
+ * maximum keeps no experience.
+ */
+export function addExperience(character: Character, proficiency: string, amount: number): number {
+  const experience = (character.experience ??= {})
+  const gained = (character.gained ??= {})
+  let level = computeSheet(character).proficiencies[proficiency]
+  if (level === undefined || amount <= 0) return 0
+  let total = (experience[proficiency] ?? 0) + amount
+  let levels = 0
+  while (level < MAX_PROFICIENCY && total >= experienceForNextLevel(level)) {
+    total -= experienceForNextLevel(level)
+    level++
+    levels++
+  }
+  if (levels) gained[proficiency] = (gained[proficiency] ?? 0) + levels
+  experience[proficiency] = level >= MAX_PROFICIENCY ? 0 : total
+  return levels
 }
 
 /**
@@ -204,12 +240,20 @@ export function equippedCards(character: Character, held: 'hand' | 'dropped' | '
   const list: Weapon[] = []
   if (weapon?.kind === 'weapon') list.push(weapon)
   if (shield?.kind === 'shield' && canHoldShield(weapon)) list.push(shield)
-  return list
+  // Hidden actions only once they've studied the card.
+  return list.map((card) => ({ ...card, actions: visibleActions(card, character.studiedWeapons) }))
 }
 
-/** Your proficiency with a card's weapon type unlocks its actions. Damage is on each action. */
-export function withLevels(cards: Weapon[], proficiencies: Record<string, number>): EquippedCard[] {
-  return cards.map((card) => ({ card, level: proficiencies[card.proficiency] ?? 0 }))
+/**
+ * Your proficiency with a card's weapon type unlocks its actions. Damage is on each action. `studied`: the cards the
+ * character studied, for the note that there's more to learn on the others.
+ */
+export function withLevels(cards: Weapon[], proficiencies: Record<string, number>, studied?: string[]): EquippedCard[] {
+  return cards.map((card) => ({
+    card,
+    level: proficiencies[card.proficiency] ?? 0,
+    moreToLearn: moreToLearn(card, studied),
+  }))
 }
 
 export function canHoldShield(weapon: Weapon | null): boolean {

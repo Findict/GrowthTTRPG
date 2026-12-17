@@ -1,4 +1,4 @@
-Your **levels** (1 to 30) buy your [[_Combat#Energy dice|energy dice]] and decide how many [[_Magic#Spells|spells]] you can hold.
+Your **levels** (1 to 30) buy your [[_Combat#Energy dice|energy dice]] and decide how many [[_Magic#Spells|spells]] you can prepare.
 # Dice cost
 | Die | Levels |
 | --- | --- |
@@ -21,7 +21,7 @@ Your **levels** (1 to 30) buy your [[_Combat#Energy dice|energy dice]] and decid
 - **More dice**: more actions per turn, more options.
 - **Bigger dice**: fewer actions, but higher rolls for stronger attacks. See [[_Attacking|Attacking]].
 # Spells
-You can hold **half your levels** in spells, rounded down: 2 or 3 levels hold 1 spell, 4 or 5 hold 2. Which spells depends on your [[Proficiencies]]. See [[_Magic#Spells|Spells]].
+You can prepare **half your levels** in spells, rounded down: 2 or 3 levels prepare 1 spell, 4 or 5 prepare 2. You can know more, and change which ones are prepared. Which spells depends on your [[Proficiencies]]. See [[_Magic#Spells|Spells]].
 
 > [!question] Not decided yet
 > How you gain levels.

@@ -9,7 +9,7 @@ import MagicDiamond from './MagicDiamond.vue'
 import StatRow from './StatRow.vue'
 import TraitChips from './TraitChips.vue'
 import WeaponCard from './WeaponCard.vue'
-import { missingNeeds } from '../data/spells'
+import { findSpell, missingNeeds } from '../data/spells'
 import { computeSheet } from '../logic/character'
 import { describeDice, rollDie } from '../logic/dice'
 import type { Character, RolledDie } from '../types'
@@ -65,6 +65,17 @@ function onOpponentInput(event: Event) {
 }
 
 const emptySpellSlots = computed(() => Math.max(0, sheet.value.spellSlots - sheet.value.spells.length))
+/** Spells they know but haven't prepared, and spells they're learning in downtime. */
+const unprepared = computed(() =>
+  sheet.value.known.filter((spell) => !sheet.value.spells.includes(spell)).map((spell) => spell.name),
+)
+const learning = computed(() =>
+  Object.entries(props.character.learning ?? {}).map(([name, progress]) => ({
+    name,
+    progress,
+    time: findSpell(name)?.learnTime ?? '?',
+  })),
+)
 
 /** Each held spell, with what the character is missing to hold it (empty when they have it all). */
 const heldSpells = computed(() =>
@@ -90,7 +101,7 @@ const heldSpells = computed(() =>
             <template #tip>
               <p class="tip-title">Level {{ character.levels }}</p>
               <p>
-                Buys your energy dice ({{ describeDice(character.dice) }}) and lets you hold
+                Buys your energy dice ({{ describeDice(character.dice) }}) and lets you prepare
                 {{ sheet.spellSlots }} {{ sheet.spellSlots === 1 ? 'spell' : 'spells' }}.
               </p>
             </template>
@@ -226,10 +237,11 @@ const heldSpells = computed(() =>
         </label>
         <div class="card-stack">
           <WeaponCard
-            v-for="{ card, level } in sheet.cards"
+            v-for="{ card, level, moreToLearn } in sheet.cards"
             :key="card.name"
             :weapon="card"
             :level="level"
+            :more-to-learn="moreToLearn"
             :unspent="rolled.length ? unspent : undefined"
             :opponent-roll="opponentRoll"
           />
@@ -237,25 +249,29 @@ const heldSpells = computed(() =>
       </div>
     </div>
 
-    <!-- Magic: the spells they hold -->
+    <!-- Magic: the spells they've prepared, and the others they know -->
     <div v-else-if="tab === 'magic'" class="stack" role="tabpanel">
       <div class="panel stack">
         <div class="panel-head">
           <h2>Spells</h2>
-          <span class="muted small">Holding {{ sheet.spells.length }} of {{ sheet.spellSlots }}</span>
+          <span class="muted small">Prepared {{ sheet.spells.length }} of {{ sheet.spellSlots }}</span>
         </div>
         <HelpButton title="Spells">
           <p>
-            You can hold <strong>half your levels</strong> in spells, rounded down: {{ character.levels }}
-            {{ character.levels === 1 ? 'level holds' : 'levels hold' }} {{ sheet.spellSlots }}.
+            You can prepare <strong>half your levels</strong> in spells, rounded down: {{ character.levels }}
+            {{ character.levels === 1 ? 'level prepares' : 'levels prepare' }} {{ sheet.spellSlots }}. Prepared
+            spells are the ones you can cast; you may know more.
           </p>
           <p>Each spell needs certain proficiencies, e.g. Fireball needs Fire magic 4. A spell you're missing something for is marked.</p>
-          <p>Change your spells with Edit. In the rules that's once a day, at the end of the day.</p>
+          <p>
+            In the rules you change your prepared spells once a day, at the end of the day, or in downtime for a time
+            unit. New spells are learned in downtime.
+          </p>
           <p>What a spell does in a fight isn't decided yet.</p>
         </HelpButton>
-        <p v-if="sheet.spellSlots === 0" class="muted">You need 2 levels to hold a spell.</p>
+        <p v-if="sheet.spellSlots === 0" class="muted">You need 2 levels to prepare a spell.</p>
         <p v-if="sheet.spells.length > sheet.spellSlots" class="error">
-          That's more spells than you can hold. Take some off with Edit.
+          That's more spells than you can prepare. Take some off with Edit.
         </p>
         <ul class="spell-grid">
           <li v-for="{ spell, missing } in heldSpells" :key="spell.name">
@@ -263,6 +279,13 @@ const heldSpells = computed(() =>
           </li>
           <li v-for="n in emptySpellSlots" :key="`empty-${n}`" class="spell-slot">Empty slot</li>
         </ul>
+        <p v-if="unprepared.length" class="small">
+          <strong>Known, not prepared:</strong> {{ unprepared.join(', ') }}
+        </p>
+        <p v-if="learning.length" class="small">
+          <strong>Learning:</strong>
+          {{ learning.map((l) => `${l.name} (${l.progress} of ${l.time} time units)`).join(', ') }}
+        </p>
       </div>
     </div>
   </section>

@@ -29,22 +29,24 @@ Then open the address it prints, usually http://localhost:5173.
 - **Start**: Player or GM, and a link to the rules.
 - **Rules**: at the top of every page. The notes from `Documentation/Rules`, starting at the Overview, with their links, and a search. Closing them goes back to where you were.
 - **Player home**: buttons to make a character and to join a game, and your saved characters (open or delete them). In a lobby, each character has a Bring button, and an Encyclopedia tab shows the lore the GM shares.
+- **Downtime** (player): while the GM has one going on, a Downtime button in the lobby bar shows the time units left for the character you brought, and what to spend them on, one unit each: explore a place, study something, train a proficiency (a check on one of its stats), ask a party member to tutor you (or tutor them), heal or treat wounds (yourself or someone else; resting heals only yourself), learn a spell (from something you studied, or a party member who knows it), and change your prepared spells. Dice are rolled on your screen. Experience raises a proficiency when there's enough, and healing changes the health and wounds of the Play tab.
 - **Joining a game**: the GM's lobby code, then bring a saved character or make a new one, or play a ready-to-go one the GM gives you. A new character made in a lobby follows the campaign's settings and homebrew.
 - **GM**, three parts:
-  - **Campaigns**: each in four tabs.
+  - **Campaigns**: each in five tabs.
     - **Overview**: the lobby, the settings, name and description. Settings: whether players can bring their own characters; what new characters start at (levels); draft mode (draw some traits once, pick some of them: the GM sets both numbers); and the homebrew dataset it uses.
     - **Characters**: ready-to-go characters the GM makes, and copies of the ones players brought.
     - **Locations & lore**: entries the GM writes, each with a secret part. "Show players" puts one in their encyclopedia.
+    - **Downtime**: places to explore (what they read, a location, the proficiencies that help, items found at a number of points, and the progress so far, kept between downtimes), planned downtimes (time units, places and things to study), and the things to study: the items and weapons in the data (the game's, with the campaign's homebrew on top) that can be studied, with who studied them. An item to find in a place can be one of these items or weapons: once found, the party can study it.
     - **Encounters** (a draft): encounters and their enemies. Each enemy is a creature (the game's, or the campaign's homebrew), with its own enemy personality (picked, or drawn from the ones its creature can draw) and its own changes to its numbers. The tab also lists the campaign's creatures and personalities.
-  - **Host a lobby**: pick a campaign and open its lobby. The lobby shows who's in, the characters they brought, and gives them a ready-to-go character or a saved copy.
-  - **Homebrew**: datasets of your own weapons, spells, traits, backgrounds, creatures and enemy personalities (see [Homebrew](#homebrew)).
+  - **Host a lobby**: pick a campaign and open its lobby. The lobby shows who's in, the characters they brought, and gives them a ready-to-go character or a saved copy. Start a downtime there, from a plan or set up on the spot, and follow it: each character's time units left (give or take some), the places explored, and what everyone did. Ending it keeps the progress exploring and who studied what.
+  - **Homebrew**: datasets of your own weapons, spells, traits, backgrounds, items, creatures and enemy personalities (see [Homebrew](#homebrew)).
 - **Creator**, in eight steps:
   1. Name and species
   2. Background: a childhood and a young adult one
   3. Traits: draw 10 and pick 3, or pick from all of them (in a campaign with draft mode: draw and pick what the GM set, and draw only once)
   4. Levels and energy dice (add a d4 or upgrade a die per level). A campaign can fix the levels.
   5. Equipment: a weapon (only those you have the proficiency for) or your fists (+2 Unarmed), and a shield
-  6. Magic: the spells you hold
+  6. Magic: the spells you know and have prepared
   7. Extra points: 3 for stats and 3 for proficiencies
   8. Review, with a to-do list of what's missing
 - **Character sheet**: stats, magic values, proficiencies, traits, weapon cards and spells. Roll your energy dice, click dice to spend them, and the cards show which actions you can still pay for. The Play tab (a draft) tracks a fight: health and wounds, the Constitution check for a wound over 20 (easier when someone tends to you), and your weapon in hand, sheathed or dropped.
@@ -57,21 +59,22 @@ Then open the address it prints, usually http://localhost:5173.
 | `Documentation/App TODO.md` | What's left to do |
 | `src/data/json/` | The game data: weapons, spells, traits, backgrounds, creatures and enemy personalities (see below) |
 | `src/data/` | The other rules as data: stats, proficiencies, species, numbers. Also the code that reads the JSON files |
-| `src/logic/` | Dice costs and rolls, working out a character's numbers, saving. GM mode: `campaigns.ts`, `lobby.ts`, `homebrew.ts`, and `encounters.ts` (draft). The rules page: `markdown.ts` (a small renderer for the notes) and `rulesDocs.ts`. `migrate.ts` moves saves from the game's old name, and a campaign's old enemies into its homebrew |
-| `src/components/` | The screens. Player: `StartScreen`, `PlayerHome`, `JoinLobby`, `PlayerLobbyBar`, `CampaignEncyclopedia`. GM: `GmHome`, `CampaignList`, `CampaignView` with its tabs (`CampaignCharacters`, `CampaignLore`, `CampaignEncounters`), `HostLobby`, `GmLobby`, and homebrew: `HomebrewList`, `HomebrewEditor`, `HomebrewEntryForm`, `AmountsEditor`. Rules: `RulesView`. Encounters (draft): `CampaignEncounters`, `EncounterEditor`, `CreatureCard` |
+| `src/logic/` | Dice costs and rolls, working out a character's numbers, saving. GM mode: `campaigns.ts`, `lobby.ts`, `homebrew.ts`, and `encounters.ts` (draft). Downtime: `downtime.ts` (the rules, and what the GM's browser keeps) and `downtimePlayer.ts` (a player's actions). The rules page: `markdown.ts` (a small renderer for the notes) and `rulesDocs.ts`. `migrate.ts` moves saves from the game's old name, and a campaign's old enemies into its homebrew |
+| `src/components/` | The screens. Player: `StartScreen`, `PlayerHome`, `JoinLobby`, `PlayerLobbyBar`, `CampaignEncyclopedia`. GM: `GmHome`, `CampaignList`, `CampaignView` with its tabs (`CampaignCharacters`, `CampaignLore`, `CampaignEncounters`), `HostLobby`, `GmLobby`, and homebrew: `HomebrewList`, `HomebrewEditor`, `HomebrewEntryForm`, `AmountsEditor`. Rules: `RulesView`. Encounters (draft): `CampaignEncounters`, `EncounterEditor`, `CreatureCard`. Downtime: `CampaignDowntime`, `PlaceEditor`, `DowntimePlanEditor` and `NameChips` (GM), `DowntimeHost` (the GM's lobby), `DowntimeView` (players) |
 
 The data is copied from the rules notes in `Documentation/Rules`. When you change a rule there, change it in `src/data/` too. Placeholders for things that aren't decided yet (like starting stats) are marked in `src/data/rules.ts`. The Rules page shows the notes as they are, so it's always up to date after a build. Only `Documentation/Rules` is in the app; `World of Myrria` and `Campaigns` aren't.
 
 ## Game data files
 
-Weapons, spells, traits, backgrounds, creatures and enemy personalities are JSON files in `src/data/json/`, built into the app. Edit one and the dev server reloads; run `npm run build` again for the static site. The GM's homebrew editor can also write these files for you: see [Homebrew](#homebrew).
+Weapons, spells, traits, backgrounds, items, creatures and enemy personalities are JSON files in `src/data/json/`, built into the app. Edit one and the dev server reloads; run `npm run build` again for the static site. The GM's homebrew editor can also write these files for you: see [Homebrew](#homebrew).
 
 | File | Each entry |
 | --- | --- |
-| `weapons.json` | `name`, `kind` (`"weapon"` or `"shield"`), `proficiency`, `hands` (1 or 2), `range` (`"close"`, `"reach"`, `"short"` or `"long"`), `actions`, and optional `notes` (a list of texts). Each action: `type` (`"action"` or `"reaction"`), `name`, `unlock`, `roll`, `perTurn` (a number or `"unlimited"`), `damage` (a number or `null`), `effect`. A `roll` is `{ "dice": "single", "min": 2 }` for 🎲 2+, `{ "dice": "combined", "min": 4 }` for 🎲🎲 4+, or `{ "dice": "combined", "opponentPlus": 1 }` for 🎲🎲 their roll +1. There must be a `"Fists"` card: it's what characters without a weapon fight with. |
-| `spells.json` | `name`, `group` (where it's listed: its kind of magic, or `"Mixed"`), `needs` (e.g. `{ "Fire magic": 4 }`), `damage` (a number or `null`), `concentration` (`true` or `false`), `description`. Optional `cost`: leave it out and it's what the spell needs in magic, added up. |
+| `weapons.json` | `name`, `kind` (`"weapon"` or `"shield"`), `proficiency`, `hands` (1 or 2), `range` (`"close"`, `"reach"`, `"short"` or `"long"`), `actions`, and optional `notes` (a list of texts). Each action: `type` (`"action"` or `"reaction"`), `name`, `unlock`, `roll`, `perTurn` (a number or `"unlimited"`), `damage` (a number or `null`), `effect`. A `roll` is `{ "dice": "single", "min": 2 }` for 🎲 2+, `{ "dice": "combined", "min": 4 }` for 🎲🎲 4+, or `{ "dice": "combined", "opponentPlus": 1 }` for 🎲🎲 their roll +1. There must be a `"Fists"` card: it's what characters without a weapon fight with. Optional, to make it a weapon to study in downtime: `study` (see `items.json`), and `"hidden": true` on the actions that studying it unlocks. Players see a hidden action only once their character studied the card; until then the card says "It looks like there is more to learn…". |
+| `spells.json` | `name`, `group` (where it's listed: its kind of magic, or `"Mixed"`), `needs` (e.g. `{ "Fire magic": 4 }`), `damage` (a number or `null`), `concentration` (`true` or `false`), `description`. Optional `cost`: leave it out and it's what the spell needs in magic, added up. Optional `learnTime`: the time units it takes to learn in downtime; leave it out and it's 1.75 × the cost, rounded, at least 2. |
 | `traits.json` | `name`, `rarity` (`"common"`, `"uncommon"`, `"rare"`, `"legendary"` or `"curse"`), `description`, `effects` (the text players see). Optional: `mods` (e.g. `{ "Strength": 2, "Deception": -1 }`), `fixed` (held at a value, e.g. `{ "Deception": 0 }`), `bonusDice` (e.g. `[4]`), `gained` (`"earned"` or `"given"`; leave out for traits you pick). |
 | `backgrounds.json` | `name`, `kind` (`"childhood"` or `"young adult"`), `description`, `mods` (e.g. `{ "Smithing": 5, "Crafting": 2 }`). The "+5 Smithing, +2 Crafting" text is made from `mods`. |
+| `items.json` | `name`, `weight` (in kg), optional `description` (what players read), and optional `study`, to make it something to study in downtime: `check` (a stat, magic value or proficiency), and optional `easier` (taken off the check; below 0 makes it harder), `reward` (a text players read when they pass), `experience` (e.g. `{ "History": 10 }`), `spells` (names of spells they can learn from it), `secret` (for the GM only: players never get it). A study must give something: a reward, experience or spells. |
 | `creatures.json` | For the GM's encounters. `name`, `description`, `health`, `dice` (its energy dice, e.g. `[4, 4]`), `stats` (e.g. `{ "Strength": 2, "Dexterity": 5 }`; a stat left out is 0). Optional: `proficiencies` (the ones it has, e.g. `{ "Swords": 3 }`), `weapon` and `shield` (names of cards in `weapons.json`; no weapon means Fists), `notes` (a list of texts), `personalities` (the names of the ones it can draw at random; leave it out or empty to draw from all of them). |
 | `personalities.json` | Enemy personalities, for the GM: `name` and `description` (how to play that enemy). |
 
@@ -81,15 +84,15 @@ When the app loads it checks every entry. A mistake doesn't break it: the mistak
 
 ## Homebrew
 
-A homebrew dataset is one JSON file holding weapons, spells, traits, backgrounds, creatures and enemy personalities, in the same form as the game's files. The GM makes and changes them under GM → Homebrew, in the browser:
+A homebrew dataset is one JSON file holding weapons, spells, traits, backgrounds, items, creatures and enemy personalities, in the same form as the game's files. The GM makes and changes them under GM → Homebrew, in the browser:
 
 - **Make one**: empty, or starting from a copy of all the game's data.
 - **Edit entries** with a form, or as JSON. Mistakes show while you type, the same checks the game's files get. "Copy one of the game's…" starts from a game entry, to change it.
-- **On top of the game's**: an entry with the same name as one of the game's takes its place, and the rest are added. Or tick "Leave the game's own out" to use only the dataset's.
-- **Import** a dataset file, or one of the game's own files (like `traits.json`) into a dataset.
+- **On top of the game's, or instead of them**: set for each kind (weapons, spells, …) on its tab. On top: an entry with the same name as one of the game's takes its place, and the rest are added. Instead: only the dataset's are used, if it has any of that kind. The file says so in `replaces` (e.g. `["items"]`).
+- **Import** a dataset file, or one of the game's own files (like `traits.json`) into a dataset. The GM picks whether what's in it goes on top of the game's or instead of it.
 - **Export**: the dataset as one file, or each of the game's files with the dataset on top, written like the files in `src/data/json/`. Put one of those in that folder to make the change part of the game: entries the dataset doesn't change keep their exact text, so the change is easy to review.
 
-A campaign picks one dataset in its settings. The lobby sends it to the players, so a character made for the campaign has its traits, weapons and so on, and keeps using it on its sheet. A GM's campaign screens and ready-to-go characters use it too. Its creatures and personalities are for the GM's encounters: players don't get them.
+A campaign picks one dataset in its settings. The lobby sends it to the players, so a character made for the campaign has its traits, weapons and so on, and keeps using it on its sheet. A GM's campaign screens and ready-to-go characters use it too. Its creatures and personalities are for the GM's encounters, and the `secret` of what can be studied is for the GM too: players don't get them.
 
 ## GM mode and lobbies
 
@@ -99,7 +102,7 @@ A lobby runs in the GM's browser tab. Players connect to it directly, browser to
 - **Introductions**: to find each other, the browsers use the free public PeerJS server (`0.peerjs.com`). It sees the lobby codes and the connection addresses, not the characters. After that, everything goes straight between the browsers. To use your own PeerJS server, change `PEER_OPTIONS` in `src/logic/lobby.ts`.
 - **Characters**: a player's character stays on their device. While they're in the lobby, the GM sees it and every change to it, and the campaign keeps a copy (the last version the GM saw). If a player loses theirs, the GM can send that copy back from the lobby. The player chooses whether to save it.
 - **Ready-to-go characters**: the GM gives one from the lobby. The player gets a new character of their own, marked as given in that campaign, so several players can each get one of the same. With the campaign's "own characters" setting off, players can only bring the ones they were given, and can't make new ones there.
-- **What players get**: the campaign's name, its settings, its homebrew dataset (without its creatures and personalities), and the lore entries shown to them, never the secret parts or unshown entries. Changes reach them as soon as the GM saves.
+- **What players get**: the campaign's name, its settings, its homebrew dataset (without its creatures and personalities), and the lore entries shown to them, never the secret parts or unshown entries. In a downtime: its places and things to study (never the GM's own notes; what a thing gives, and a weapon's hidden actions, only once they've studied it), the items found so far, the party's time units, proficiencies and known spells (for tutoring and learning), and the log. Changes reach them as soon as the GM saves.
 - **Reloading**: a reload opens or joins the tab's lobby again. If the GM's tab closes, players see "Connection lost" and can rejoin once it's open again.
 - **Hosting**: everyone needs to reach the app: that's the GitHub Pages address above. To try a change at home first, `npm run dev -- --host` makes it reachable from other devices on the same network, at the address it prints. The GM and the players must run the same version: after a change that touches lobbies, everyone reloads.
 
@@ -107,9 +110,10 @@ A lobby runs in the GM's browser tab. Players connect to it directly, browser to
 
 | Key | What |
 | --- | --- |
-| `growth.characters` | Your characters |
+| `growth.characters` | Your characters, with the experience and spells they got in downtime (`experience`, `gained`, `known`, `learning`, and the weapons they studied, `studiedWeapons`) |
 | `growth.play`, `growth.play.magic`, `growth.play.weapon` | The Play tab: health and wounds, magic spent, and whether your weapon is in hand, sheathed or dropped |
-| `growth.campaigns` | The GM's campaigns: settings, copies, ready-to-go characters, lore, enemies and encounters |
+| `growth.campaigns` | The GM's campaigns: settings, copies, ready-to-go characters, lore, enemies and encounters, and downtime (places, plans, who studied what, and the one going on) |
+| `growth.downtime.done` | A player's results from others in downtime (a tutor's roll, healing) that were put on their character already, so a reload doesn't do it twice |
 | `growth.homebrew` | The GM's homebrew datasets |
 | `growth.homebrew.received` | Datasets a player got from a lobby, kept for their characters |
 | `growth.player-name` | The name a player joins with |

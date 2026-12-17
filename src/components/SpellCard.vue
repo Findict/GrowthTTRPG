@@ -4,7 +4,7 @@ import type { Spell } from '../types'
 
 defineProps<{
   spell: Spell
-  /** What the character no longer has to hold this spell, e.g. after changing traits. */
+  /** What the character no longer has to prepare this spell, e.g. after changing traits. */
   missing?: string[]
 }>()
 </script>

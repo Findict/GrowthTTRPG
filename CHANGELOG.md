@@ -4,6 +4,34 @@ What changed in Growth, newest first: the app, and the rules notes it follows.
 
 Versions are `major.minor.build`. For a new version, add a section at the top with its number and date, sorted into Added, Changed, Fixed and Removed, and set the same number as `version` in `package.json`. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.11 - 2026-12-17
+
+### Added
+- **Downtime in the app.** The GM prepares it on the campaign's new Downtime tab, starts it from the lobby, and follows it there. Each player spends their character's time units on a Downtime screen, one unit per action, with their dice rolled there:
+  - **Explore** a place: the energy roll plus the best of the place's skills you have is progress for the whole party. Items show up as the progress reaches them. Progress is kept in the campaign, so the party can come back to the same place in a later downtime.
+  - **Study** an item or weapon: its own check. Passing shows what it teaches, gives its experience, and lets you learn the spells in it. Studying a weapon unlocks its hidden actions for you.
+  - **Train** a proficiency: the energy roll, and a check on one of the proficiency's stats, which you pick. Passing gives the roll three times over in experience, failing once.
+  - **Be tutored** by a party member who's 3 levels better (2 with Good Student, 1 with Gifted Talent): they accept on their screen, and it costs you each a unit. Their roll always counts three times.
+  - **Heal** with Medicine or by resting, and **treat severe wounds**, for yourself or someone else. It changes the health and wounds of the Play tab.
+  - **Learn a spell** from something you studied, or from a party member who knows it, one unit at a time. Progress is kept, also from another source.
+  - **Change your prepared spells**: the whole set, for one unit.
+- Places to explore and planned downtimes, each with its own editor. A place can be tied to one of the campaign's locations. The Downtime tab also lists what can be studied, and who studied it.
+- **Items are data**: `items.json`, with a name, a weight in kg, a description, and optionally a study: the check to pass, how much easier, and what passing gives (a text, experience, spells to learn), with a secret for the GM. A first draft of seven items, and the rules note *Items*.
+- **Weapons to study**: a weapon card can have a study, and actions that are hidden until a character studies it. Until then players see "It looks like there is more to learn…" on the card. None of the game's weapons has one yet.
+- An item to find in a place can be an item or weapon from the data: once the party finds one that can be studied, they can study it, in that downtime and the ones after.
+- Homebrew has **Items**, and the item and weapon forms have the study fields.
+- The GM can give or take time units while a downtime goes on, and sees what everyone did.
+- **Experience raises proficiencies**: at (level + 1) × 10 experience (a placeholder), a proficiency goes up by 1 and the rest carries over.
+- **Known and prepared spells**: characters can know more spells than they have prepared. The sheet's Magic tab lists the known ones that aren't prepared, and the spells being learned.
+- Spells have a **learning time** (`learnTime` in `spells.json`, and a column in the rules' spell list): a first draft, about 1.75 × the cost and at least 2. The homebrew spell form has it too.
+- Each proficiency lists the stats it's **trained with** (a first draft): a column in the rules' proficiency tables.
+
+### Changed
+- Spell slots are for **prepared** spells (they said "hold" before). The rules notes say so too, and that a learned spell is known, not yet prepared.
+- The rules note *Down Time*: each action takes one time unit, how the app helps, and a section on preparing spells. What's not decided yet is now a first draft to go over.
+- Homebrew: whether a dataset's entries go **on top of the game's or replace them** is set for each kind now, not for the whole dataset (a dataset that left all the game's out still does). Importing a file asks which.
+- The lobby's messages changed: the GM and the players must all reload to this version.
+
 ## 0.1.10 - 2026-12-16
 
 The first numbered version.

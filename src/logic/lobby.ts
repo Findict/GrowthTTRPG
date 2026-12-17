@@ -1,7 +1,15 @@
 import { Peer, type DataConnection, type PeerError } from 'peerjs'
 import { reactive, ref, watch } from 'vue'
 import { checkedSettings, LORE_KINDS, sharedLore, useCampaigns, type Campaign, type SharedLore } from './campaigns'
-import { copyCharacter, newId } from './character'
+import { computeSheet, copyCharacter, newId } from './character'
+import {
+  applyAct,
+  downtimeInfo,
+  partyMember,
+  type DowntimeAct,
+  type DowntimeInfo,
+  type PartyMember,
+} from './downtime'
 import { findHomebrew, forPlayers, keepReceived, toHomebrew, type Homebrew } from './homebrew'
 import { useCharacters } from './storage'
 import type { Character } from '../types'
@@ -12,7 +20,7 @@ import type { Character } from '../types'
 // between them. To use another PeerJS server, change PEER_OPTIONS.
 
 /** Raise when the messages change: a player and a GM on different versions can't play together. */
-const PROTOCOL = 3
+const PROTOCOL = 4
 
 /** The public PeerJS server by default. Another one: { host: 'peer.example.com', port: 443, secure: true }. */
 const PEER_OPTIONS = { debug: 1 }
@@ -53,6 +61,8 @@ type ToGm =
   | { type: 'hello'; protocol: number; player: string }
   /** The character they bring, sent again on every change. Null: none (yet). */
   | { type: 'character'; character: Character | null }
+  /** Something they did in the downtime going on, with the character they brought. */
+  | { type: 'downtime'; act: DowntimeAct }
 
 /** What players see of the campaign. Sent when they join, and again whenever it changes. */
 export interface CampaignInfo {
@@ -81,6 +91,8 @@ type ToPlayer =
   | { type: 'campaign'; campaign: CampaignInfo }
   | { type: 'refused'; reason: string }
   | { type: 'offer'; kind: OfferKind; character: Character; savedAt: string }
+  /** The downtime going on, as they see it; null when there's none. Sent again on every change. */
+  | { type: 'downtime'; downtime: DowntimeInfo | null }
 
 function campaignInfo(campaign: Campaign): CampaignInfo {
   return {
@@ -266,6 +278,8 @@ function welcomePlayer(lobby: HostedLobby, connection: DataConnection) {
         useCampaigns().keepCopy(lobby.campaignId, message.character, player.name)
         player.characterId = message.character.id
       }
+    } else if (message?.type === 'downtime' && player) {
+      takeDowntimeAct(lobby, player, message.act)
     }
   })
 
@@ -324,6 +338,56 @@ watch(
   },
 )
 
+// ---------- Downtime, as the GM ----------
+
+/** Everyone in the downtime: the characters the connected players brought, as the GM last saw them. */
+function downtimeParty(lobby: HostedLobby, campaign: Campaign): PartyMember[] {
+  const running = campaign.downtime.running
+  if (!running) return []
+  const ids = new Set(lobby.players.filter((p) => p.connected && p.characterId).map((p) => p.characterId as string))
+  return [...ids]
+    .map((id) => campaign.characters.find((copy) => copy.character.id === id)?.character)
+    .filter((character): character is Character => character !== undefined)
+    .map((character) => partyMember(running, character, computeSheet(character)))
+}
+
+/** A player's act in the downtime. One that can't be done (no time left, say) changes nothing: they get it as it is. */
+function takeDowntimeAct(lobby: HostedLobby, player: LobbyPlayer, act: DowntimeAct) {
+  const campaigns = useCampaigns()
+  const campaign = campaigns.find(lobby.campaignId)
+  const characterId = player.characterId
+  if (!campaign?.downtime.running || !characterId || typeof act !== 'object' || act === null) return
+  const character = campaign.characters.find((copy) => copy.character.id === characterId)?.character
+  const who = { id: characterId, name: character?.name || player.name }
+  const party = downtimeParty(lobby, campaign)
+  let done = false
+  campaigns.changeDowntime(campaign.id, (downtime) => {
+    done = applyAct(downtime, who, act, party, newId)
+  })
+  const connection = playerConnections.get(player.id)
+  if (!done && connection) {
+    send(connection, { type: 'downtime', downtime: downtimeInfo(campaign.downtime, characterId, party) })
+  }
+}
+
+// Each player sees the downtime for the character they brought, as it changes: time units, progress, the log.
+watch(
+  () => {
+    const lobby = hosted.value
+    const campaign = lobby ? useCampaigns().find(lobby.campaignId) : undefined
+    if (!lobby || !campaign) return ''
+    const party = downtimeParty(lobby, campaign)
+    return JSON.stringify(lobby.players.map((p) => [p.id, downtimeInfo(campaign.downtime, p.characterId, party)]))
+  },
+  (all) => {
+    if (!all) return
+    for (const [playerId, downtime] of JSON.parse(all) as [string, DowntimeInfo | null][]) {
+      const connection = playerConnections.get(playerId)
+      if (connection) send(connection, { type: 'downtime', downtime })
+    }
+  },
+)
+
 export function closeLobby() {
   forget('gm')
   const peer = hostPeer
@@ -347,6 +411,8 @@ export interface JoinedLobby {
   characterId: string | null
   /** Characters the GM sent, waiting for the player to say yes. */
   offers: { kind: OfferKind; character: Character; savedAt: string }[]
+  /** The downtime going on, for the character brought. */
+  downtime: DowntimeInfo | null
 }
 
 /** The lobby this browser joined, as a player. One at a time. */
@@ -367,6 +433,7 @@ export function joinLobby(code: string, player: string, characterId: string | nu
     campaign: readCampaignInfo(null),
     characterId,
     offers: [],
+    downtime: null,
   })
   joined.value = lobby
   const peer = new Peer(PEER_OPTIONS)
@@ -409,6 +476,8 @@ export function joinLobby(code: string, player: string, characterId: string | nu
           character: message.character,
           savedAt: String(message.savedAt ?? ''),
         })
+      } else if (message?.type === 'downtime') {
+        lobby.downtime = readDowntimeInfo(message.downtime)
       }
     })
     connection.on('close', () => {
@@ -501,6 +570,34 @@ export function acceptOffer(index: number) {
 
 export function declineOffer(index: number) {
   joined.value?.offers.splice(index, 1)
+}
+
+/** The downtime from the GM: the parts players need, checked, since it comes from another browser. */
+function readDowntimeInfo(value: unknown): DowntimeInfo | null {
+  const info = value as Partial<DowntimeInfo> | null
+  if (typeof info !== 'object' || info === null || typeof info.id !== 'string') return null
+  const list = <T>(items: unknown) => (Array.isArray(items) ? (items as T[]) : [])
+  return {
+    id: info.id,
+    name: String(info.name ?? ''),
+    units: Number(info.units) || 0,
+    characterId: typeof info.characterId === 'string' ? info.characterId : null,
+    left: Number(info.left) || 0,
+    places: list(info.places),
+    studies: list(info.studies),
+    party: list(info.party),
+    tutoring: list(info.tutoring),
+    care: list(info.care),
+    log: list(info.log),
+  }
+}
+
+/** Sends the GM something the player did in the downtime. False: not connected. */
+export function sendDowntimeAct(act: DowntimeAct): boolean {
+  const lobby = joined.value
+  if (!lobby || lobby.status !== 'joined' || !gmConnection?.open) return false
+  send(gmConnection, { type: 'downtime', act })
+  return true
 }
 
 // ---------- After a reload ----------

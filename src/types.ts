@@ -46,6 +46,8 @@ export interface Background {
 export interface Proficiency {
   name: string
   covers: string
+  /** What a training or tutoring check can be on: the player picks one. A placeholder for now (data/proficiencies). */
+  stats: string[]
 }
 
 export interface ProficiencyGroup {
@@ -95,6 +97,11 @@ export interface WeaponAction {
   /** What it deals when it hits. Null: it doesn't deal damage, e.g. a parry. */
   damage: number | null
   effect: string
+  /**
+   * Hidden until studied: only a character who studied the card in downtime sees it, and can use it. Others see "it
+   * looks like there is more to learn". The card has a `study` then.
+   */
+  hidden?: boolean
 }
 
 export type WeaponRange = 'close' | 'reach' | 'short' | 'long'
@@ -111,6 +118,38 @@ export interface Weapon {
   actions: WeaponAction[]
   /** Rules under the table, e.g. "Starts every fight loaded." */
   notes?: string[]
+  /** Some weapons can be studied in downtime: it unlocks their hidden actions, and may give more. */
+  study?: Study
+}
+
+/**
+ * What studying an item or weapon in downtime takes, and gives (Rules/World Systems/Down Time#Study). A character who
+ * passes the check gets it.
+ */
+export interface Study {
+  /** The check to pass: a stat, magic value or proficiency. */
+  check: string
+  /** How much easier the check is (taken off the d20). Below 0: harder. */
+  easier: number
+  /** What they learn, as text: anything. Players see it once they've studied it. */
+  reward: string
+  /** Experience it gives, by proficiency: also how a proficiency at 0 can be learned. */
+  experience: Record<string, number>
+  /** Spells it lets a character learn, once they've studied it. */
+  spells: string[]
+  /** For the GM only, e.g. what happens to someone who spends too long with it. Players don't get it. */
+  secret: string
+}
+
+/** An item (Rules/Equipment/Items): something to carry, find, and maybe study. */
+export interface Item {
+  name: string
+  /** In kilograms. */
+  weight: number
+  /** What it looks like: what players read. */
+  description: string
+  /** Null: there's nothing to learn from it. */
+  study: Study | null
 }
 
 /** A spell (Rules/World Lore/Magic/Spells). Cast with charge: see Rules/Combat/Casting Spells. */
@@ -126,6 +165,8 @@ export interface Spell {
   damage: number | null
   /** Lasts while you hold it, with a locked die. */
   concentration: boolean
+  /** How many downtime time units it takes to learn. */
+  learnTime: number
   description: string
 }
 
@@ -173,8 +214,11 @@ export interface RolledDie {
 
 /** A card the character fights with, and their proficiency with it: what's unlocked. */
 export interface EquippedCard {
+  /** As this character sees it: hidden actions only once they've studied it. */
   card: Weapon
   level: number
+  /** It can be studied, and they haven't yet: "it looks like there is more to learn…" */
+  moreToLearn: boolean
 }
 
 /** What gets saved. Everything else is worked out from this. */
@@ -192,14 +236,25 @@ export interface Character {
   weapon: string | null
   /** Only next to a 1-hand weapon. Older saves may not have it. */
   shield?: string | null
-  /** Spells held, by name. Older saves may not have it. */
+  /** Spells prepared, by name: the ones the character can cast. Older saves may not have it. */
   spells?: string[]
+  /**
+   * Spells the character knows, by name, beyond the prepared ones: learned in downtime, or known but not prepared.
+   * Prepared spells are always known. Changing which known spells are prepared takes downtime.
+   */
+  known?: string[]
+  /** Downtime time units spent learning each spell so far, by name. Learned spells are taken off. */
+  learning?: Record<string, number>
   /** The extra points put into stats and proficiencies at character creation, by name. Older saves may not have it. */
   extraPoints?: Record<string, number>
   /** Experience towards the next level, per proficiency. Older saves may not have it. */
   experience?: Record<string, number>
+  /** Levels gained with experience since the character was made, per proficiency. */
+  gained?: Record<string, number>
   /** A ready-to-go character a GM gave this player: which campaign, and which of its ready characters. */
   givenBy?: { campaignId: string; readyId: string }
+  /** Weapon and shield cards the character studied in downtime, by name: their hidden actions are unlocked. */
+  studiedWeapons?: string[]
   /** The homebrew dataset it was made with, a campaign's (logic/homebrew): its traits, weapons and so on. */
   homebrew?: string
   createdAt: string
@@ -234,8 +289,10 @@ export interface CharacterSheet {
   bonusDice: DieSize[]
   /** Weapon first, then shield. */
   cards: EquippedCard[]
-  /** Spells held. */
+  /** Spells prepared: the ones they can cast. */
   spells: Spell[]
-  /** How many spells the character can hold: half their levels, rounded down. */
+  /** Every spell they know, prepared or not. */
+  known: Spell[]
+  /** How many spells the character can prepare: half their levels, rounded down. */
   spellSlots: number
 }

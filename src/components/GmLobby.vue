@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
+import type { CampaignTab } from './CampaignView.vue'
+import DowntimeHost from './DowntimeHost.vue'
 import HelpButton from './HelpButton.vue'
 import { useCampaigns } from '../logic/campaigns'
 import { describeDice } from '../logic/dice'
@@ -9,7 +11,11 @@ import { describeTime } from '../logic/time'
 // The GM's open lobby: its code, who's in, the characters they brought, and giving them characters: a ready-to-go
 // one, or the GM's copy of one, to help them recover it.
 
-const emit = defineEmits<{ back: []; campaign: [id: string]; view: [campaignId: string, characterId: string] }>()
+const emit = defineEmits<{
+  back: []
+  campaign: [id: string, tab?: CampaignTab]
+  view: [campaignId: string, characterId: string]
+}>()
 
 const { find, setSettings } = useCampaigns()
 
@@ -171,6 +177,8 @@ function close() {
           </li>
         </ul>
       </div>
+
+      <DowntimeHost v-if="campaign" :campaign="campaign" @prepare="emit('campaign', hosted.campaignId, 'downtime')" />
 
       <div class="row between wrap">
         <button type="button" @click="emit('campaign', hosted.campaignId)">Campaign</button>

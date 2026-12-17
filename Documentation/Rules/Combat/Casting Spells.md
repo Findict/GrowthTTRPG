@@ -1,4 +1,4 @@
-Spells are cast with **charge**: magic built up from your [[_Combat#Energy dice|energy dice]]. Which spells you can hold: [[_Magic#Spells|Spells]]. What each one costs and does: the [[Spells|spell list]].
+Spells are cast with **charge**: magic built up from your [[_Combat#Energy dice|energy dice]]. Which spells you can prepare: [[_Magic#Spells|Spells]]. What each one costs and does: the [[Spells|spell list]].
 # Charging
 - Spend any die to charge one colour of magic: green, blue, yellow or black. It adds what the die shows: spend a 5 and you get 5 blue charge.
 - You can hold at most your [[Stats#Magic values|magic value]] in each colour: with Blue magic 4, at most 4 blue charge. What doesn't fit is lost.

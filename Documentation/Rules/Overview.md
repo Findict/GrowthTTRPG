@@ -11,6 +11,7 @@
 	2. [[Equipment/Shields|Shields]]
 	3. [[Equipment/Armor|Armor]]
 	4. [[Medical Kits]]
+	5. [[Items]]
 3. [[_Combat|Combat]]
 	1. [[_Attacking|Attacking]]
 		1. [[Melee Weapons]]

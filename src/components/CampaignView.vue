@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import CampaignCharacters from './CampaignCharacters.vue'
+import CampaignDowntime from './CampaignDowntime.vue'
 import CampaignEncounters from './CampaignEncounters.vue'
 import CampaignLore from './CampaignLore.vue'
 import { MAX_LEVELS, MIN_LEVELS } from '../data/rules'
 import { MAX_TRAIT_DRAW, useCampaigns, type CampaignSettings } from '../logic/campaigns'
-import { findHomebrew, useHomebrew, type HomebrewKind } from '../logic/homebrew'
+import ImportChoice from './ImportChoice.vue'
+import { findHomebrew, readImport, useHomebrew, type HomebrewKind, type ImportedData } from '../logic/homebrew'
 import { closeLobby, hosted, hostLobby } from '../logic/lobby'
 
-// One campaign, for the GM, in tabs: its lobby and settings, its characters, its lore, and encounters (draft).
+// One campaign, for the GM, in tabs: its lobby and settings, its characters, its lore, encounters (draft) and
+// downtime.
 
-export type CampaignTab = 'overview' | 'characters' | 'lore' | 'encounters'
+export type CampaignTab = 'overview' | 'characters' | 'lore' | 'encounters' | 'downtime'
 
 const props = defineProps<{ id: string; tab: CampaignTab }>()
 const emit = defineEmits<{
@@ -40,6 +43,11 @@ const TABS = computed<{ id: CampaignTab; label: string; count?: string }[]>(() =
   },
   { id: 'lore', label: 'Locations & lore', count: String(campaign.value?.lore.length ?? 0) },
   { id: 'encounters', label: 'Encounters', count: 'draft' }, // Encounters (draft)
+  {
+    id: 'downtime',
+    label: 'Downtime',
+    count: campaign.value?.downtime.running ? 'going on' : String(campaign.value?.downtime.plans.length ?? 0),
+  },
 ])
 
 function rename(event: Event) {
@@ -68,10 +76,12 @@ function setNumber(key: 'startingLevels' | 'traitDraw' | 'traitPick', event: Eve
 
 // ---------- Homebrew ----------
 
-const { datasets, importFile } = useHomebrew()
+const { datasets, importAsDataset } = useHomebrew()
 const homebrew = computed(() => findHomebrew(campaign.value?.settings.homebrew))
 const fileInput = ref<HTMLInputElement | null>(null)
 const importError = ref('')
+/** A file read, waiting for the GM to say whether it goes on top of the game's data or instead of it. */
+const pendingImport = ref<{ fileName: string; imported: ImportedData } | null>(null)
 
 function setHomebrew(event: Event) {
   setSettings(props.id, { homebrew: (event.target as HTMLSelectElement).value || null })
@@ -83,13 +93,20 @@ async function onImport(event: Event) {
   const file = input.files?.[0]
   input.value = ''
   if (!file) return
-  const result = await importFile(file)
-  if ('error' in result) {
-    importError.value = result.error
+  const imported = readImport(await file.text())
+  if ('error' in imported) {
+    importError.value = imported.error
     return
   }
   importError.value = ''
-  setSettings(props.id, { homebrew: result.dataset.id })
+  pendingImport.value = { fileName: file.name, imported }
+}
+
+function finishImport(replace: boolean) {
+  if (!pendingImport.value) return
+  const dataset = importAsDataset(pendingImport.value.imported, pendingImport.value.fileName, replace)
+  pendingImport.value = null
+  setSettings(props.id, { homebrew: dataset.id })
 }
 
 function openLobby() {
@@ -238,9 +255,17 @@ function deleteCampaign() {
               Edit {{ homebrew.name }}
             </button>
           </div>
+          <ImportChoice
+            v-if="pendingImport"
+            :file-name="pendingImport.fileName"
+            :imported="pendingImport.imported"
+            @choose="finishImport"
+            @cancel="pendingImport = null"
+          />
           <p v-if="importError" class="small error">{{ importError }}</p>
           <p class="muted small">
-            Its weapons, spells, traits, backgrounds, creatures and enemy personalities go on top of the game's own.
+            Its weapons, spells, traits, backgrounds, items, creatures and enemy personalities go on top of the game's
+            own, or are used instead of them: that's set for each kind in the dataset.
             Players get it with the campaign (but for the creatures and personalities), and the characters they make for
             it use it. Make and change datasets in Homebrew, from the GM menu.
           </p>
@@ -280,6 +305,13 @@ function deleteCampaign() {
         v-else-if="tab === 'encounters'"
         :campaign="campaign"
         role="tabpanel"
+        @homebrew="(id, kind) => emit('homebrew', id, kind)"
+      />
+      <CampaignDowntime
+        v-else-if="tab === 'downtime'"
+        :campaign="campaign"
+        role="tabpanel"
+        @lobby="isHosted ? emit('lobby') : openLobby()"
         @homebrew="(id, kind) => emit('homebrew', id, kind)"
       />
     </template>

@@ -209,7 +209,7 @@ const quickDraw = computed(() => props.character.traits.includes(QUICK_DRAW))
 /** What you fight with now: your fists while your weapon is dropped (with your shield) or sheathed (without). */
 const cards = computed(() =>
   ownWeapon.value && weaponState.value !== 'hand'
-    ? withLevels(equippedCards(props.character, weaponState.value), props.sheet.proficiencies)
+    ? withLevels(equippedCards(props.character, weaponState.value), props.sheet.proficiencies, props.character.studiedWeapons)
     : props.sheet.cards,
 )
 
