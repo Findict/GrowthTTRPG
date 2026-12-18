@@ -299,23 +299,28 @@ export function findRuleset(hash: string | null | undefined): Ruleset | undefine
 export function useRulesets() {
   /**
    * Keeps a ruleset, and the data to make characters with it. A campaign's takes the place of the one it had before
-   * (its GM changed the rules). The Standard ruleset is always there: it isn't saved again.
+   * (its GM changed the rules), unless drafts were made with that one (`used`): then it stays, no longer the
+   * campaign's. The Standard ruleset is always there: it isn't saved again.
    */
-  function add(ruleset: Ruleset, from: string, campaignId?: string) {
+  function add(ruleset: Ruleset, from: string, campaignId?: string, used: (hash: string) => boolean = () => false) {
     const dataset = rulesetDataset(ruleset)
     if (dataset) keepReceived(dataset)
     // Out go the same ruleset kept before, and the campaign's earlier one.
-    const others = saved.value.filter(
-      (s) => s.ruleset.hash !== ruleset.hash && (!campaignId || s.campaignId !== campaignId),
-    )
+    let earlier = false
+    const others = saved.value.flatMap((s): SavedRuleset[] => {
+      if (s.ruleset.hash === ruleset.hash) return []
+      if (!campaignId || s.campaignId !== campaignId) return [s]
+      earlier = true
+      return used(s.ruleset.hash) ? [{ ruleset: s.ruleset, from: `${s.from}, before its rules changed`, savedAt: s.savedAt }] : []
+    })
     if (isStandard(ruleset.hash)) {
-      if (others.length !== saved.value.length) saved.value = others
+      if (earlier || others.length !== saved.value.length) saved.value = others
       return
     }
     // Already kept, just the same: nothing to change. (A campaign's info comes again on every change in the lobby.)
     const same = saved.value.find((s) => s.ruleset.hash === ruleset.hash)
     const unchanged = same && same.from === from && same.campaignId === campaignId && same.ruleset.name === ruleset.name
-    if (unchanged && others.length + 1 === saved.value.length) return
+    if (unchanged && !earlier && others.length + 1 === saved.value.length) return
     const entry: SavedRuleset = { ruleset, from, savedAt: same?.savedAt || new Date().toISOString() }
     if (campaignId) entry.campaignId = campaignId
     saved.value = [...others, entry]

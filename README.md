@@ -28,9 +28,9 @@ Then open the address it prints, usually http://localhost:5173.
 
 - **Start**: Player or GM, and a link to the rules.
 - **Rules**: at the top of every page. The notes from `Documentation/Rules`, starting at the Overview, with their links, and a search. Closing them goes back to where you were.
-- **Player home**: buttons to make a character and to join a game, your saved characters (open or delete them; one in play in a campaign says which), and your rulesets: the Standard one, and those you loaded from a file or got by joining a campaign (see [Rulesets](#rulesets)). In a lobby, each character the campaign allows has a Bring button, one made with other rules or in play elsewhere has "Ask your GM", and an Encyclopedia tab shows the lore the GM shares.
+- **Player home**: buttons to make a character and to join a game, your characters in play (each says which campaign), your drafts below them (see [Drafts](#drafts)), and your rulesets: the Standard one, and those you loaded from a file or got by joining a campaign (see [Rulesets](#rulesets)). Open or delete any of them. In a lobby, a character in play in the campaign has a Bring button, a draft made with its rules has "Bring a copy" and "Start from it", one made with other rules or in play elsewhere has "Ask your GM", and an Encyclopedia tab shows the lore the GM shares.
 - **Downtime** (player): while the GM has one going on, a Downtime button in the lobby bar shows the time units left for the character you brought, and what to spend them on, one unit each: explore a place, study something, train a proficiency (a check on one of its stats), ask a party member to tutor you (or tutor them), heal or treat wounds (yourself or someone else; resting heals only yourself), learn a spell (from something you studied, or a party member who knows it), and change your prepared spells. Dice are rolled on your screen. Experience raises a proficiency when there's enough, and healing changes the health and wounds of the Play tab.
-- **Joining a game**: the GM's lobby code, then bring a saved character or make a new one, or play a ready-to-go one the GM gives you. A new character made in a lobby follows the campaign's ruleset. A character brought there, or made there, is in play in that campaign from then on. One made with other rules, or in play in another campaign, needs the GM's yes: the player then gets a copy, in play in this campaign, without the traits, weapons, spells and backgrounds the campaign doesn't have. The one they had stays as it was.
+- **Joining a game**: the GM's lobby code, then bring a character in play there, bring a copy of a draft or start from one, make a new character, or play a ready-to-go one the GM gives you. A new character made in a lobby follows the campaign's ruleset, is in play there, and is kept as a draft too. A draft made with other rules, or a character in play in another campaign, needs the GM's yes: the player then gets a copy, in play in this campaign, without the traits, weapons, spells and backgrounds the campaign doesn't have. The one they had stays as it was.
 - **GM**, three parts:
   - **Campaigns**: each in five tabs.
     - **Overview**: the lobby, the settings, the files, name and description. Settings: whether players can bring their own characters; what new characters start at (levels); how players get their traits (one of six draft modes, like draw 10 and pick 3, with its numbers and the chance of each rarity, and about how many of each rarity a player gets); the homebrew dataset it uses; and its ruleset, which those make ("Use the Standard rules", or load the rules from a file). Files: download the campaign's ruleset, homebrew or the whole campaign.
@@ -45,12 +45,12 @@ Then open the address it prints, usually http://localhost:5173.
   1. Name and species. Outside a campaign, also the ruleset to make it with: the Standard one, or one you loaded
   2. Background: a childhood and a young adult one
   3. Traits, the way the ruleset says. Outside a campaign, draw again as often as you like. In a campaign's lobby, draw once (ask the GM for a reroll), and pick if the mode has a choice. Only Draft traits come up
-  4. Energy dice (add a d4 or upgrade a die per level), for the levels the ruleset starts at
+  4. Energy dice (add a d4 or upgrade a die per level), for the levels the ruleset starts at: for a draft too, when you edit it
   5. Equipment: a weapon (only those you have the proficiency for) or your fists (+2 Unarmed), and a shield. Only those that can be picked at character creation
   6. Magic: the spells you know and have prepared. Only those that can be picked at character creation
   7. Extra points: 3 for stats and 3 for proficiencies
   8. Review, with a to-do list of what's missing
-- **Character sheet**: stats, magic values, proficiencies, traits, weapon cards and spells. Roll your energy dice, click dice to spend them, and the cards show which actions you can still pay for. The Play tab (a draft) tracks a fight: health and wounds, the Constitution check for a wound over 20 (easier when someone tends to you), and your weapon in hand, sheathed or dropped.
+- **Character sheet**: stats, magic values, proficiencies, traits, weapon cards and spells. Roll your energy dice, click dice to spend them, and the cards show which actions you can still pay for. The Play tab (a draft feature) tracks a fight: health and wounds, the Constitution check for a wound over 20 (easier when someone tends to you), and your weapon in hand, sheathed or dropped. A draft character has Edit, and no Play tab. A character in play has Rename instead of Edit: only its name can change.
 
 ## Where things are
 
@@ -103,7 +103,8 @@ A ruleset is what decides how a character is made: the starting levels, how trai
 - **Hash**: each ruleset has a SHA-256 hash of its contents, written the same way each time (keys sorted, entries sorted by name). The same rules always give the same hash, whatever the campaign is called or the order entries were made in, and the numbers of draft modes that aren't used don't count. The game's own data doesn't count either, so app updates don't change it.
 - **Characters** are tagged with the hash of the ruleset they were made with (`ruleset`), and once in play, with the campaign (`campaign`: its id and name). Saves from before rulesets get the Standard ruleset's hash.
 - **Standard**: built in. The game's own data, Random draft (draw 10, pick 3), 2 starting levels. Outside a campaign, a character is made with it, or with a ruleset the player loaded.
-- **Bringing a character to a campaign's lobby**: one in play there can always come in. One made with the campaign's ruleset, and not in play anywhere, can come in if the campaign lets players bring their own. With that setting on, any other can come in with the GM's yes: the player gets a fitted copy, in play there and following its rules.
+- **Bringing a character to a campaign's lobby**: one in play there can always come in. A draft made with the campaign's ruleset can't, but a copy of it can, if the campaign lets players bring their own. With that setting on, any other can come in with the GM's yes: the player gets a fitted copy, in play there and following its rules.
+- **Kept for drafts**: when a campaign's rules change, the player keeps its earlier ruleset while drafts made with it are there, to edit them with. A ruleset drafts use can't be forgotten.
 
 Three files, from a campaign's Overview:
 
@@ -114,6 +115,16 @@ Three files, from a campaign's Overview:
 | Campaign | All of it: the campaign with its characters, lore, encounters and downtime too. `"growth": "campaign"` | Keeping it, or moving it to another computer |
 
 Each file has the ruleset's `hash`: loading one as rules says if the file was changed by hand since. A campaign's settings load the rules from any of the three, and the campaigns list loads a campaign file, with its id, so the characters in play in it still count. Homebrew → Import reads the homebrew in any of them, too.
+
+## Drafts
+
+A player's characters are either in play in a campaign, or drafts. A draft is a template: it isn't in play anywhere.
+
+- **Made outside a campaign**: every character is a draft. In a lobby, a new character is in play in the campaign, and a draft of it is kept too, made with the campaign's ruleset and its data.
+- **Edit a draft** as you like: in the creator, with its ruleset, which also fixes its levels. A draft has no Play tab, and can't be brought to a lobby as it is.
+- **In a campaign's lobby**, a draft made with its ruleset (when players can bring their own) can be used two ways. "Bring a copy": a copy, in play in the campaign, is brought. "Start from it": the creator opens, filled in from the draft, its traits counting as the draw. Saving makes a character in play and a new draft, like any character made in a lobby. Either way the draft stays as it was. A draft made with other rules goes through the GM, as "Ask your GM".
+- **In play**: tagged with the campaign (`campaign`). Only the name can change, with Rename: playing (downtime, the Play tab) and what the GM gives change the rest. Its levels stay as they are, for now: how characters gain levels isn't decided yet.
+- **Older saves**: characters saved before drafts are drafts, with the Standard ruleset.
 
 ## GM mode and lobbies
 
@@ -131,7 +142,7 @@ A lobby runs in the GM's browser tab. Players connect to it directly, browser to
 
 | Key | What |
 | --- | --- |
-| `growth.characters` | Your characters, with the experience and spells they got in downtime (`experience`, `gained`, `known`, `learning`, and the weapons they studied, `studiedWeapons`) |
+| `growth.characters` | Your characters, in play and drafts, with the experience and spells they got in downtime (`experience`, `gained`, `known`, `learning`, and the weapons they studied, `studiedWeapons`) |
 | `growth.play`, `growth.play.magic`, `growth.play.weapon` | The Play tab: health and wounds, magic spent, and whether your weapon is in hand, sheathed or dropped |
 | `growth.campaigns` | The GM's campaigns: settings, copies, ready-to-go characters, lore, enemies and encounters, and downtime (places, plans, who studied what, and the one going on) |
 | `growth.downtime.done` | A player's results from others in downtime (a tutor's roll, healing) that were put on their character already, so a reload doesn't do it twice |

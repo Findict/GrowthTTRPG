@@ -19,7 +19,8 @@ import StartScreen from './components/StartScreen.vue'
 import { DATA_PROBLEMS } from './data/load'
 import { campaignRuleset, useCampaigns, type CreationRules } from './logic/campaigns'
 import { applyHomebrew, findHomebrew, type HomebrewKind } from './logic/homebrew'
-import { bringCharacter, canBring, hosted, joined, normalizeCode, resumeLobby } from './logic/lobby'
+import { isInPlay } from './logic/character'
+import { bringCharacter, bringCopy, canBring, hosted, joined, keepDraft, normalizeCode, resumeLobby } from './logic/lobby'
 import { findRuleset, rulesetDatasetId, STANDARD_RULESET } from './logic/rulesets'
 import { useCharacters } from './logic/storage'
 import { describeTime } from './logic/time'
@@ -39,9 +40,9 @@ type View =
   | { name: 'join' }
   /**
    * The creator: a player's character, or a GM's ready-to-go one for a campaign. `ruleset`: the one picked for a new
-   * character outside a campaign, by hash: the Standard one if none.
+   * character outside a campaign, by hash: the Standard one if none. `from`: a draft a new one starts from, in a lobby.
    */
-  | { name: 'create'; editing?: Character; readyFor?: string; ruleset?: string }
+  | { name: 'create'; editing?: Character; readyFor?: string; ruleset?: string; from?: Character }
   | { name: 'sheet'; id: string }
   /** A player in a lobby, while the GM has a downtime going on. */
   | { name: 'downtime' }
@@ -79,6 +80,7 @@ function firstView(): View {
 const view = ref<View>(firstView())
 
 const editing = computed(() => (view.value.name === 'create' ? view.value.editing : undefined))
+const startingFrom = computed(() => (view.value.name === 'create' ? view.value.from : undefined))
 const current = computed(() => (view.value.name === 'sheet' ? find(view.value.id) : undefined))
 
 const GM_VIEWS: View['name'][] = ['gm', 'campaigns', 'campaign', 'host', 'lobby', 'copy', 'ready', 'homebrew', 'homebrew-edit']
@@ -115,6 +117,28 @@ function bring(id: string) {
   bringCharacter(id)
   openSheet(id)
 }
+/** A draft made with the campaign's rules: a copy of it, in play there. */
+function bringCopyOf(draftId: string) {
+  const id = bringCopy(draftId)
+  if (id) openSheet(id)
+}
+/** A new character for the campaign, starting from one of the player's drafts. */
+function startFrom(draftId: string) {
+  const draft = find(draftId)
+  if (draft) view.value = { name: 'create', from: draft }
+}
+/** A character in play: only its name changes. */
+function rename(character: Character, name: string) {
+  save({ ...character, name })
+}
+
+/** Above a player's character: a draft, or where it's in play. */
+function sheetNote(character: Character): string {
+  if (!character.campaign) {
+    return "A draft: it isn't in play anywhere, so it has no Play tab. Change it as you like. In the lobby of a campaign with the same rules, bring a copy of it, or start a new character from it."
+  }
+  return `In play in ${character.campaign.name || 'a campaign'}. Only its name can change now: the rest changes by playing, and by what your GM gives.`
+}
 function onJoined() {
   const brought = joined.value?.characterId
   if (brought && find(brought)) openSheet(brought)
@@ -136,8 +160,8 @@ const creationRules = computed<CreationRules>(() => {
   }
   const editing = v.name === 'create' ? v.editing : undefined
   const campaign = joinedCampaign.value
-  const inPlayHere = (c: Character) => c.campaign?.id === campaign?.id || c.givenBy?.campaignId === campaign?.id
-  if (v.name === 'create' && campaign && (!editing || inPlayHere(editing))) {
+  // Only drafts are edited: with their own ruleset, in a lobby too.
+  if (v.name === 'create' && campaign && !editing) {
     return {
       ruleset: campaign.ruleset,
       maker: 'player',
@@ -161,7 +185,9 @@ function onSave(character: Character) {
     return
   }
   save(character)
-  // A new character made in a lobby, with nothing brought yet: bring it.
+  // A new character made in a lobby is in play there, and kept as a draft too.
+  if (view.value.name === 'create' && !view.value.editing && isInPlay(character)) keepDraft(character)
+  // With nothing brought yet: bring it.
   if (inLobby.value && !joined.value?.characterId && canBring(character)) bringCharacter(character.id)
   openSheet(character.id)
 }
@@ -327,14 +353,17 @@ function goToStart() {
         @open="openSheet"
         @remove="onRemove"
         @bring="bring"
+        @bring-copy="bringCopyOf"
+        @start-from="startFrom"
         @tab="showHome"
       />
       <JoinLobby v-else-if="view.name === 'join'" :code="linkCode" @joined="onJoined" @back="showHome()" />
       <DowntimeView v-else-if="view.name === 'downtime'" @back="showHome()" @pick="showHome('characters')" />
       <CharacterCreator
         v-else-if="view.name === 'create'"
-        :key="editing?.id ?? 'new'"
+        :key="editing?.id ?? startingFrom?.id ?? 'new'"
         :initial="editing"
+        :from="startingFrom"
         :rules="creationRules"
         @save="onSave"
         @cancel="onCancel"
@@ -343,7 +372,11 @@ function goToStart() {
       <CharacterSheet
         v-else-if="view.name === 'sheet' && current"
         :character="current"
+        :no-play="!isInPlay(current)"
+        :rename-only="isInPlay(current)"
+        :note="sheetNote(current)"
         @edit="startEdit(current)"
+        @rename="(name) => current && rename(current, name)"
         @back="showHome()"
       />
 

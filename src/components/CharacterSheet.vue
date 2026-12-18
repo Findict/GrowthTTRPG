@@ -18,14 +18,24 @@ const props = defineProps<{
   character: Character
   /** Someone else's character, e.g. the GM's copy: no editing, and no Play tab. */
   viewOnly?: boolean
-  /** No Play tab, e.g. for a GM's ready-to-go character. */
+  /** No Play tab, e.g. for a GM's ready-to-go character, or a player's draft. */
   noPlay?: boolean
+  /** In play: only its name can change. Rename takes the place of Edit. */
+  renameOnly?: boolean
   /** The back button's text. */
   backLabel?: string
   /** Shown above the sheet, e.g. whose copy it is. */
   note?: string
 }>()
-const emit = defineEmits<{ edit: []; back: [] }>()
+const emit = defineEmits<{ edit: []; rename: [name: string]; back: [] }>()
+
+/** The new name, while renaming. Null: not renaming. */
+const newName = ref<string | null>(null)
+function saveName() {
+  const name = newName.value?.trim()
+  if (name) emit('rename', name)
+  newName.value = null
+}
 
 const sheet = computed(() => computeSheet(props.character))
 
@@ -87,8 +97,19 @@ const heldSpells = computed(() =>
   <section class="stack">
     <div class="row between">
       <button @click="emit('back')">← {{ backLabel ?? 'All characters' }}</button>
-      <button v-if="!viewOnly" @click="emit('edit')">Edit</button>
+      <template v-if="!viewOnly">
+        <button v-if="!renameOnly" @click="emit('edit')">Edit</button>
+        <button v-else-if="newName === null" @click="newName = character.name">Rename</button>
+      </template>
     </div>
+    <form v-if="renameOnly && newName !== null" class="panel row wrap rename-form" @submit.prevent="saveName">
+      <label class="grow">
+        Name
+        <input v-model="newName" maxlength="60" placeholder="Name" />
+      </label>
+      <button type="submit" class="primary" :disabled="!newName.trim()">Save</button>
+      <button type="button" @click="newName = null">Cancel</button>
+    </form>
     <p v-if="note" class="muted small sheet-note">{{ note }}</p>
 
     <!-- Always visible: who they are, their levels, traits and stats -->
@@ -210,7 +231,9 @@ const heldSpells = computed(() =>
         <HelpButton title="Equipment" wide>
           <p>
             <strong>What goes here:</strong> one weapon card, plus a shield if the weapon takes 1 hand. Armor will go
-            here too, once it's written. Change them with Edit.
+            here too, once it's written.
+            <template v-if="renameOnly">They're fixed while it's in play, for now.</template>
+            <template v-else-if="!viewOnly">Change them with Edit.</template>
           </p>
           <p><strong>How weapons work:</strong></p>
           <ul>
@@ -271,7 +294,8 @@ const heldSpells = computed(() =>
         </HelpButton>
         <p v-if="sheet.spellSlots === 0" class="muted">You need 2 levels to prepare a spell.</p>
         <p v-if="sheet.spells.length > sheet.spellSlots" class="error">
-          That's more spells than you can prepare. Take some off with Edit.
+          That's more spells than you can prepare.
+          {{ renameOnly ? 'Change your prepared spells in downtime.' : viewOnly ? '' : 'Take some off with Edit.' }}
         </p>
         <ul class="spell-grid">
           <li v-for="{ spell, missing } in heldSpells" :key="spell.name">

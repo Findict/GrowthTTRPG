@@ -88,22 +88,25 @@
 			- [x] A character already in play in this campaign can always be entered.
 			- [x] GM approval: a player can enter any other character too, e.g. one made with another ruleset, or one in play in a campaign that ended. The GM sees it, and approves or rejects it.
 				- Traits, weapons, spells and backgrounds that aren't in the campaign are taken off the new in-play character, so it's always a copy. The GM can make up for it by giving replacements.
-- [ ] Character creation:
-	- [ ] Draft mode:
-		- [ ] Characters made outside of a campaign are automatically created in draft mode.
-		- [ ] This should be shown on the list
-		- [ ] You can't PLAY with a draft character, but if it is legal for the campaign you want to join online, you can use it as a basis for your character, or enter it outright into the campaign. That way drafts function as re-usable characters and templates
+- [x] Character creation:
+	- [x] Draft mode:
+		- [x] Characters made outside of a campaign are automatically created in draft mode.
+			- A draft keeps its ruleset's starting levels when it's edited: otherwise "made with this ruleset" wouldn't hold.
+		- [x] This should be shown on the list
+		- [x] You can't PLAY with a draft character, but if it is legal for the campaign you want to join online, you can use it as a basis for your character, or enter it outright into the campaign. That way drafts function as re-usable characters and templates
 			- A draft has no Play tab, and can't be brought to a lobby as it is.
 			- Entering it outright makes an in-play copy for the campaign. The draft stays as it was.
 			- Using it as a basis opens the character creator, filled in from the draft. Saving makes the in-play character, and a new draft, like any character made in a lobby.
-		- [ ] Characters created in the campaign lobby are created directly AND as a draft.
-		- [ ] Below created characters, the drafts should be shown in their own section.
-		- [ ] Characters that are "in play" (not in draft mode) are NO LONGER EDITABLE by the player.
+			- "Bring a copy" and "Start from it" in the lobby. The draft's traits count as the draw: a reroll goes through the GM, as usual. A draft made with other rules goes through GM approval (see Rulesets).
+		- [x] Characters created in the campaign lobby are created directly AND as a draft.
+		- [x] Below created characters, the drafts should be shown in their own section.
+		- [x] Characters that are "in play" (not in draft mode) are NO LONGER EDITABLE by the player.
 			- Only the name stays editable: that's up to the player. Everything else from character creation is fixed. Playing (downtime, the Play tab) and the GM giving things still change the character.
+			- Rename takes the place of Edit. Levels are fixed too, until it's decided how characters gain them: see For me.
 		- [x] Characters that are "in play" and used in a campaign are tagged with that campaign's unique GUID and can ONLY be used in that campaign. The campaign name is also saved for visual reference.
 			- Bringing it into another campaign, e.g. once this one has ended, goes through GM approval (see Rulesets).
-			- Done with Rulesets: a character brought to a campaign, or made in its lobby, gets its tag. The drafts, and locking what's in play, are still to do.
-		- [ ] All characters saved so far become drafts for the Standard ruleset. The app hasn't been used yet, so nothing else is needed.
+			- Done with Rulesets: a character brought to a campaign, or made in its lobby, gets its tag.
+		- [x] All characters saved so far become drafts for the Standard ruleset. The app hasn't been used yet, so nothing else is needed.
 - [ ] Move to TypeScript 7 once vue-tsc supports it (vue-tsc 3.4.3 doesn't: it needs TypeScript's old compiler, which 7 dropped).
 - [ ] Restructure and rearrange code files; it is currently in a couple of folders and otherwise mostly flat, make it a hierarchical structure.
 # For me
@@ -115,6 +118,7 @@
 - [ ] Decide how much experience a proficiency needs to go up: the app uses (level + 1) × 10 for now. See [[Proficiencies#Gaining experience]].
 - [ ] Decide the rarity of [[Traits#Uncommon traits|Gifted Talent]] (now Uncommon), and whether it has a downside.
 - [ ] Design costly spells that help close wounds.
+- [ ] Decide how characters gain levels in play (see [[Levels]]). Until then, a character in play keeps the levels it was made with: the app has no way to raise them.
 - [ ] Decide which weapons and spells can't be picked at character creation, only had in play. For now all of the game's own can. Holding one back is `"start": false` in weapons.json or spells.json.
 - [ ] Playtest the new weapon cards and spells: unlock levels, damage and charge costs are a first guess.
 - [ ] Playtest the backgrounds and extra points: the childhood list (11 places) and the young adult point spreads are a first guess.

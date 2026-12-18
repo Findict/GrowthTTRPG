@@ -1,7 +1,7 @@
 import { Peer, type DataConnection, type PeerError } from 'peerjs'
 import { reactive, ref, watch } from 'vue'
 import { checkedSettings, LORE_KINDS, sharedLore, useCampaigns, type Campaign, type SharedLore } from './campaigns'
-import { computeSheet, copyCharacter, newId } from './character'
+import { computeSheet, copyCharacter, freshCopy, isInPlay, newId } from './character'
 import {
   applyAct,
   downtimeInfo,
@@ -11,7 +11,7 @@ import {
   type PartyMember,
 } from './downtime'
 import { findHomebrew, forPlayers, keepReceived, toHomebrew, type Homebrew } from './homebrew'
-import { describeRemoved, fitFor, rulesetFor, useRulesets, type Ruleset } from './rulesets'
+import { describeRemoved, fitFor, rulesetDatasetId, rulesetFor, useRulesets, type Ruleset } from './rulesets'
 import { useCharacters } from './storage'
 import type { TraitRules } from './traitRules'
 import { findTrait, isCurse } from '../data/traits'
@@ -534,7 +534,6 @@ export function joinLobby(code: string, player: string, characterId: string | nu
         lobby.status = 'joined'
         remember({ role: 'player', code, player, characterId: lobby.characterId })
         applyCampaignInfo(lobby, message.campaign)
-        tagBrought()
         sendBrought()
       } else if (message?.type === 'campaign') {
         applyCampaignInfo(lobby, message.campaign)
@@ -576,8 +575,9 @@ function applyCampaignInfo(lobby: JoinedLobby, info: unknown) {
   const campaign = lobby.campaign
   // Kept, so the characters made for this campaign show right after the lobby closes too.
   if (campaign.homebrew) keepReceived(campaign.homebrew)
-  // And its ruleset, to make characters for it at home.
-  if (campaign.id) useRulesets().add(campaign.ruleset, campaign.name, campaign.id)
+  // And its ruleset, to make characters for it at home. One it had before stays while drafts were made with it.
+  const used = (hash: string) => characters.value.some((c) => !isInPlay(c) && c.ruleset === hash)
+  if (campaign.id) useRulesets().add(campaign.ruleset, campaign.name, campaign.id, used)
   // The characters in play in it carry its name: as it is now.
   for (const character of characters.value) {
     if (character.campaign?.id === campaign.id && character.campaign.name !== campaign.name)
@@ -588,25 +588,31 @@ function applyCampaignInfo(lobby: JoinedLobby, info: unknown) {
 }
 
 /**
- * Whether a character can be brought to the lobby joined, as it is: one in play in this campaign, or one the GM gave
- * for it. And, when players can bring their own, one made with the campaign's ruleset that isn't in play anywhere
- * else yet.
+ * Whether a character can be brought to the lobby joined, as it is: one in play in this campaign (made or brought
+ * there, or given by its GM). A draft never is: a copy of it is (see canCopy).
  */
 export function canBring(character: Character): boolean {
   const lobby = joined.value
   if (!lobby) return true
-  const campaign = lobby.campaign
-  if (character.campaign?.id === campaign.id || character.givenBy?.campaignId === campaign.id) return true
-  return campaign.ownCharacters && !character.campaign && character.ruleset === campaign.ruleset.hash
+  return character.campaign?.id === lobby.campaign.id
 }
 
 /**
- * A character that can't be brought as it is, but the GM can let in: made with other rules, or in play in another
- * campaign. Then the player gets a copy of it, in play in this campaign.
+ * A draft made with the campaign's ruleset, when players can bring their own: a copy of it can be brought, or a new
+ * character made starting from it.
+ */
+export function canCopy(character: Character): boolean {
+  const campaign = joined.value?.campaign
+  return !!campaign?.ownCharacters && !isInPlay(character) && character.ruleset === campaign.ruleset.hash
+}
+
+/**
+ * A character the GM can let in, when players can bring their own: a draft made with other rules, or one in play in
+ * another campaign. Then the player gets a copy of it, in play in this campaign.
  */
 export function mustAsk(character: Character): boolean {
   const lobby = joined.value
-  return !!lobby && lobby.campaign.ownCharacters && !canBring(character)
+  return !!lobby && lobby.campaign.ownCharacters && !canBring(character) && !canCopy(character)
 }
 
 /** Joins again with the same code, name and character, e.g. after the connection dropped. */
@@ -629,26 +635,61 @@ function disconnect() {
   peer?.destroy()
 }
 
-/** Brings a character to the lobby: the GM sees it, and every change to it. From now on, it's in play there. */
+/** Brings a character in play in the campaign to the lobby: the GM sees it, and every change to it. */
 export function bringCharacter(id: string | null) {
   const lobby = joined.value
   if (!lobby) return
   lobby.characterId = id
   remember({ role: 'player', code: lobby.code, player: lobby.player, characterId: id })
-  tagBrought()
   sendBrought()
 }
 
-/** The character brought is in play in the campaign: tagged with it, and made with its data from now on. */
-function tagBrought() {
+/**
+ * A copy of a character, in play in the campaign and following its rules from now on: made from a draft, or one the
+ * GM let in. With the campaign's data, and a new id.
+ */
+function inPlayCopy(character: Character, campaign: CampaignInfo): Character {
+  const now = new Date().toISOString()
+  const copy: Character = {
+    ...copyCharacter(character),
+    id: newId(),
+    ruleset: campaign.ruleset.hash,
+    campaign: { id: campaign.id, name: campaign.name },
+    createdAt: now,
+    updatedAt: now,
+  }
+  if (campaign.homebrew) copy.homebrew = campaign.homebrew.id
+  else delete copy.homebrew
+  return copy
+}
+
+/**
+ * Brings a copy of a draft made with the campaign's rules: in play there from now on. The draft stays as it was, to
+ * use again. Returns the copy's id, or null if it can't be.
+ */
+export function bringCopy(draftId: string): string | null {
   const lobby = joined.value
-  const campaign = lobby?.campaign
-  const character = lobby?.characterId ? findCharacter(lobby.characterId) : undefined
-  if (!campaign?.id || !character || character.campaign?.id === campaign.id || !canBring(character)) return
-  const tagged: Character = { ...character, campaign: { id: campaign.id, name: campaign.name } }
-  if (campaign.homebrew) tagged.homebrew = campaign.homebrew.id
-  else delete tagged.homebrew
-  saveCharacter(tagged)
+  const draft = findCharacter(draftId)
+  if (!lobby || !draft || !canCopy(draft)) return null
+  const copy = inPlayCopy(freshCopy(draft), lobby.campaign)
+  saveCharacter(copy)
+  bringCharacter(copy.id)
+  return copy.id
+}
+
+/**
+ * A character made in the lobby is kept as a draft too: to make more like it, or to bring a copy of to a campaign
+ * with the same rules. With the ruleset's data, not the campaign's.
+ */
+export function keepDraft(character: Character) {
+  const campaign = joined.value?.campaign
+  if (!campaign) return
+  const draft = freshCopy(character)
+  draft.ruleset = campaign.ruleset.hash
+  const homebrew = rulesetDatasetId(campaign.ruleset)
+  if (homebrew) draft.homebrew = homebrew
+  else delete draft.homebrew
+  saveCharacter(draft)
 }
 
 /**
@@ -679,18 +720,8 @@ function takeEnterAnswer(lobby: JoinedLobby, characterId: string, allowed: boole
   }
   const campaign = lobby.campaign
   const { character, removed } = fitFor(original, campaign.homebrew)
-  const now = new Date().toISOString()
   // Fitted to the campaign, the copy follows its rules from now on: as one the GM made for it does.
-  const copy: Character = {
-    ...character,
-    id: newId(),
-    ruleset: campaign.ruleset.hash,
-    campaign: { id: campaign.id, name: campaign.name },
-    createdAt: now,
-    updatedAt: now,
-  }
-  if (campaign.homebrew) copy.homebrew = campaign.homebrew.id
-  else delete copy.homebrew
+  const copy = inPlayCopy(character, campaign)
   saveCharacter(copy)
   bringCharacter(copy.id)
   const taken = describeRemoved(removed)

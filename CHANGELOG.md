@@ -15,8 +15,10 @@ Versions are `major.minor.build`. For a new version, add a section at the top wi
 - **Rulesets**: what decides how a character is made: the starting levels, the draft mode and its numbers, and the homebrew you can get at character creation. Each has a hash of its contents, the same for the same rules. Characters are tagged with the ruleset they were made with.
 - **The Standard ruleset**, built in: the game's own data, draw 10 and pick 3, 2 starting levels.
 - **Three files** from a campaign's Overview: the ruleset (for players), the homebrew (all of it, GM-only parts too, no lore) and the campaign (everything). Players load a ruleset under Rulesets, and make characters for the campaign at home. A GM loads the rules into a campaign from any of the three, or goes back to the Standard rules, and loads a campaign file in the campaigns list, keeping its id.
-- **In play**: a character brought to a campaign, or made in its lobby, is tagged with that campaign, and the player's list says so.
+- **In play**: a character made in a campaign's lobby, or a copy brought there, is tagged with that campaign, and the player's list says so.
 - **GM approval**: a player can ask to bring a character made with other rules, or in play in another campaign. The GM sees it and what it would lose, and allows it or says no. Allowed, the player gets a copy in play in the campaign, without the traits, weapons, spells and backgrounds it doesn't have. The one they had stays as it was.
+- **Drafts**: a character made outside a campaign is a draft, a template that isn't in play. Drafts have their own section below the characters in play, can be edited freely (keeping their ruleset's starting levels), and have no Play tab. In the lobby of a campaign with the same rules, bring a copy of a draft, or start a new character from it. A character made in a lobby is kept as a draft too. Characters saved before are drafts, with the Standard ruleset.
+- **Rename** for a character in play.
 - **Held back at the start**: `"start": false` on a weapon or spell ("Can be picked at character creation" in the homebrew form) means it's only had in play. All of the game's own can still be picked.
 
 ### Changed
@@ -25,6 +27,8 @@ Versions are `major.minor.build`. For a new version, add a section at the top wi
 - The draft mode replaces the campaign's draft-mode checkbox. Older campaigns become a random draft with their numbers.
 - Outside a campaign, a character is made with a ruleset: the Standard one, or one you loaded. That replaces picking your own levels and picking traits from all of them. You can still draw again as often as you like.
 - Characters saved before rulesets are tagged with the Standard ruleset.
+- A character in play can no longer be edited, only renamed: playing and the GM change the rest. Its levels stay as they are, until it's decided how characters gain them.
+- A player keeps a campaign's earlier ruleset while drafts made with it are there, and can't forget a ruleset drafts use.
 - The lobby's messages changed: players and the GM need this version of the app to play together.
 
 ### Fixed

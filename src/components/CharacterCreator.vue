@@ -26,7 +26,7 @@ import { findSpell, missingNeeds } from '../data/spells'
 import { STATS } from '../data/stats'
 import { creationTraits } from '../data/traits'
 import { findCard, FISTS, isUnarmed, SHIELD_CARDS, WEAPON_CARDS } from '../data/weapons'
-import { canHoldShield, computeSheet, copyCharacter, newCharacter } from '../logic/character'
+import { canHoldShield, computeSheet, copyCharacter, freshCopy, newCharacter } from '../logic/character'
 import { diceCost } from '../logic/dice'
 import { FREE_CREATION, type CreationRules } from '../logic/campaigns'
 import { pointBudget, pointsSpent, takesPoints } from '../logic/points'
@@ -36,23 +36,36 @@ import type { Character, Weapon } from '../types'
 
 /**
  * `rules`: the ruleset it's made with (a campaign's, or one the player picked), like starting levels and how traits
- * are handed out. A new character outside a campaign can pick another ruleset: `ruleset` asks for it.
+ * are handed out. A new character outside a campaign can pick another ruleset: `ruleset` asks for it. `initial`: the
+ * character edited, a player's draft or a GM's ready-to-go one. `from`: a draft a new character starts from, filled
+ * in from it, in a lobby.
  */
-const props = withDefaults(defineProps<{ initial?: Character; rules?: CreationRules }>(), { rules: () => FREE_CREATION })
+const props = withDefaults(defineProps<{ initial?: Character; from?: Character; rules?: CreationRules }>(), {
+  rules: () => FREE_CREATION,
+})
 const emit = defineEmits<{ save: [character: Character]; cancel: []; ruleset: [hash: string] }>()
 
-const draft = ref<Character>(props.initial ? copyCharacter(props.initial) : newCharacter())
+const draft = ref<Character>(
+  props.initial ? copyCharacter(props.initial) : props.from ? freshCopy(props.from) : newCharacter(),
+)
 
-// The ruleset's homebrew, and for a new character, the levels it starts with.
-if (!draft.value.homebrew && props.rules.homebrew) draft.value.homebrew = props.rules.homebrew
-const fixedLevels = computed(() => (props.initial ? null : props.rules.ruleset.startingLevels))
+// The ruleset's homebrew: a new one's is the campaign's or ruleset's, whatever the draft it starts from had.
+if (!props.initial) {
+  if (props.rules.homebrew) draft.value.homebrew = props.rules.homebrew
+  else delete draft.value.homebrew
+} else if (!draft.value.homebrew && props.rules.homebrew) draft.value.homebrew = props.rules.homebrew
+
+// The levels it starts with are the ruleset's: for a draft too. Only a GM changes a ready-to-go one's.
+const fixedLevels = computed(() =>
+  props.initial && props.rules.maker === 'gm' ? null : props.rules.ruleset.startingLevels,
+)
 if (fixedLevels.value !== null) draft.value.levels = fixedLevels.value
 
 // ---------- The ruleset: picked for a new character outside a campaign ----------
 
 const { saved: savedRulesets } = useRulesets()
 const rulesetChoices = computed(() => [STANDARD_RULESET, ...savedRulesets.value.map((s) => s.ruleset)])
-const canPickRuleset = computed(() => !props.initial && props.rules.maker === 'free')
+const canPickRuleset = computed(() => !props.initial && !props.from && props.rules.maker === 'free')
 
 /** Another ruleset: its data, so a fresh start for what depends on it. The name and species stay. */
 watch(
@@ -67,10 +80,11 @@ watch(
 )
 
 /**
- * The traits drawn, kept here so they stay while moving between steps. Null: not drawn yet. Editing a character,
- * its traits from character creation count as its draw.
+ * The traits drawn, kept here so they stay while moving between steps. Null: not drawn yet. Editing a character, or
+ * starting from a draft, its traits from character creation count as its draw.
  */
-const initialTraits = props.initial ? creationTraits(props.initial) : []
+const startedWith = props.initial ?? props.from
+const initialTraits = startedWith ? creationTraits(startedWith) : []
 const drawnTraits = ref<string[] | null>(initialTraits.length ? initialTraits : null)
 
 // Extra points come last: a point can unlock a weapon or a spell.
@@ -248,6 +262,10 @@ function submit() {
 <template>
   <section>
     <h1>{{ initial ? 'Edit character' : 'New character' }}</h1>
+    <p v-if="from" class="muted">
+      Starting from your draft {{ from.name || 'Unnamed' }}: its traits count as your draw. Change what you like. The
+      draft stays as it was, and this one is kept as a draft too.
+    </p>
 
     <ol class="steps">
       <li v-for="(label, i) in steps" :key="label">
@@ -321,8 +339,8 @@ function submit() {
         <input v-model.number="levels" type="number" :min="MIN_LEVELS" :max="MAX_LEVELS" />
       </label>
       <p v-else>
-        <strong>{{ fixedLevels }} levels</strong>: every new character starts with this many, with the
-        {{ rules.ruleset.name }} rules.
+        <strong>{{ fixedLevels }} levels</strong>: the {{ rules.ruleset.name }} rules start every character with this
+        many.
       </p>
       <DiceBuilder v-model="draft.dice" :levels="draft.levels" />
     </div>

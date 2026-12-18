@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import HelpButton from './HelpButton.vue'
+import { isInPlay } from '../logic/character'
 import { readExport } from '../logic/exports'
+import { useCharacters } from '../logic/storage'
 import { describeRuleset, isStandard, shortHash, STANDARD_RULESET, useRulesets, type SavedRuleset } from '../logic/rulesets'
 
 // A player's rulesets: the Standard one, built in, the ones they loaded from a file, and those of campaigns they
 // joined. A new character outside a campaign is made with one of them (logic/rulesets).
 
 const { saved, add, remove } = useRulesets()
+const { characters } = useCharacters()
+
+/** Drafts made with a ruleset: it stays while there are any, to edit them with. */
+const draftsWith = (hash: string) => characters.value.filter((c) => !isInPlay(c) && c.ruleset === hash).length
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const message = ref('')
@@ -37,7 +43,7 @@ const fromText = (s: SavedRuleset) => (s.campaignId ? `from the campaign ${s.fro
 
 function confirmRemove(s: SavedRuleset) {
   const again = s.campaignId ? 'It comes back when you join the campaign again.' : 'You can load the file again.'
-  if (confirm(`Forget the ${s.ruleset.name} ruleset? Characters made with it stay as they are. ${again}`)) {
+  if (confirm(`Forget the ${s.ruleset.name} ruleset? Characters in play made with it stay as they are. ${again}`)) {
     remove(s.ruleset.hash)
   }
 }
@@ -74,7 +80,10 @@ function confirmRemove(s: SavedRuleset) {
           <div>
             <strong>{{ s.ruleset.name }}</strong> <span class="muted small">{{ fromText(s) }} · {{ shortHash(s.ruleset.hash) }}</span>
           </div>
-          <button type="button" class="small danger" @click="confirmRemove(s)">Forget</button>
+          <span v-if="draftsWith(s.ruleset.hash)" class="muted small">
+            {{ draftsWith(s.ruleset.hash) }} {{ draftsWith(s.ruleset.hash) === 1 ? 'draft' : 'drafts' }} made with it
+          </span>
+          <button v-else type="button" class="small danger" @click="confirmRemove(s)">Forget</button>
         </div>
         <p class="muted small">{{ describeRuleset(s.ruleset) }}</p>
       </li>
