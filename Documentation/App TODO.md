@@ -61,28 +61,32 @@
 		- Lifting a curse is up to the GM: they decide when it's lifted, and they lift it.
 	- [x] Rules notes: the new rarities, flags and draft modes in [[Traits]] and [[_Character Creation#Traits|Character Creation]].
 	- [x] In [[Traits]], write the `|` in links inside tables as `\|`: the Good Student, Gifted Talent and Quick Draw rows show broken, in Obsidian and in the app.
-- [ ] Rulesets: only what decides how a character is made. They're there purely to check that a character was made with the right rules.
-	- [ ] Campaign settings should be exportable
-		- [ ] includes all player settings: Draw settings, starting level etc.
+- [x] Rulesets: only what decides how a character is made. They're there purely to check that a character was made with the right rules.
+	- [x] Campaign settings should be exportable
+		- [x] includes all player settings: Draw settings, starting level etc.
 			- The draft mode and its numbers, starting levels, custom stat values, and so on.
-		- [ ] includes all homebrew data (and whether vanilla content is available)
+		- [x] includes all homebrew data (and whether vanilla content is available)
 			- Only what you can get when making a character: Draft traits, backgrounds, and the weapons and spells you can pick at the start. And for each kind, whether the homebrew replaces the game's or adds to it.
-			- [ ] Weapons and spells need a way to say whether they can be picked at the start. Today any of them can, if the character has what it needs.
-		- [ ] generates a **unique** hash
+			- [x] Weapons and spells need a way to say whether they can be picked at the start. Today any of them can, if the character has what it needs.
+				- `"start": false` in weapons.json and spells.json, and "Can be picked at character creation" in the homebrew form. All of the game's own can, for now: see For me.
+		- [x] generates a **unique** hash
 			- Made from the contents: the exact same ruleset always gives the same hash, and different rulesets never match. Only the settings and the homebrew (and whether it replaces or adds) count, not the game's own data, so app updates don't change it.
-		- [ ] Three exports:
-			- [ ] Ruleset: the above, for players.
-			- [ ] Homebrew: all the homebrew data, GM-only parts included (creatures, personalities, what studying gives). No lore.
-			- [ ] Campaign: the whole campaign, lore included.
-	- [ ] A built-in Standard ruleset: the game's data, Random draft (draw 10, pick 3), 2 starting levels. It replaces today's free choice outside a campaign (pick your levels, pick from all traits).
-	- [ ] A campaign is built from a ruleset: the GM can load one into a campaign, to reuse it.
-	- [ ] Can be loaded by players before characters are created
-		- [ ] Characters created with a ruleset are quietly tagged with that ruleset's hash, to quickly verify it was made with this ruleset
-		- [ ] When joining an online game:
-			- [ ] A player can create a character that automatically follows the selected campaign's ruleset
-			- [ ] A player can load characters if they match the ruleset
-			- [ ] A character already in play in this campaign can always be entered.
-			- [ ] GM approval: a player can enter any other character too, e.g. one made with another ruleset, or one in play in a campaign that ended. The GM sees it, and approves or rejects it.
+		- [x] Three exports:
+			- [x] Ruleset: the above, for players.
+			- [x] Homebrew: all the homebrew data, GM-only parts included (creatures, personalities, what studying gives). No lore.
+			- [x] Campaign: the whole campaign, lore included.
+			- A campaign file can be loaded back in, keeping its id, so the characters in play in it still count. If that campaign is there already, the GM is asked before it's replaced.
+	- [x] A built-in Standard ruleset: the game's data, Random draft (draw 10, pick 3), 2 starting levels. It replaces today's free choice outside a campaign (pick your levels, pick from all traits).
+		- Outside a campaign, you can draw again as often as you like.
+	- [x] A campaign is built from a ruleset: the GM can load one into a campaign, to reuse it.
+		- Any of the three files works. There's also "Use the Standard rules".
+	- [x] Can be loaded by players before characters are created
+		- [x] Characters created with a ruleset are quietly tagged with that ruleset's hash, to quickly verify it was made with this ruleset
+		- [x] When joining an online game:
+			- [x] A player can create a character that automatically follows the selected campaign's ruleset
+			- [x] A player can load characters if they match the ruleset
+			- [x] A character already in play in this campaign can always be entered.
+			- [x] GM approval: a player can enter any other character too, e.g. one made with another ruleset, or one in play in a campaign that ended. The GM sees it, and approves or rejects it.
 				- Traits, weapons, spells and backgrounds that aren't in the campaign are taken off the new in-play character, so it's always a copy. The GM can make up for it by giving replacements.
 - [ ] Character creation:
 	- [ ] Draft mode:
@@ -96,8 +100,9 @@
 		- [ ] Below created characters, the drafts should be shown in their own section.
 		- [ ] Characters that are "in play" (not in draft mode) are NO LONGER EDITABLE by the player.
 			- Only the name stays editable: that's up to the player. Everything else from character creation is fixed. Playing (downtime, the Play tab) and the GM giving things still change the character.
-		- [ ] Characters that are "in play" and used in a campaign are tagged with that campaign's unique GUID and can ONLY be used in that campaign. The campaign name is also saved for visual reference.
+		- [x] Characters that are "in play" and used in a campaign are tagged with that campaign's unique GUID and can ONLY be used in that campaign. The campaign name is also saved for visual reference.
 			- Bringing it into another campaign, e.g. once this one has ended, goes through GM approval (see Rulesets).
+			- Done with Rulesets: a character brought to a campaign, or made in its lobby, gets its tag. The drafts, and locking what's in play, are still to do.
 		- [ ] All characters saved so far become drafts for the Standard ruleset. The app hasn't been used yet, so nothing else is needed.
 - [ ] Move to TypeScript 7 once vue-tsc supports it (vue-tsc 3.4.3 doesn't: it needs TypeScript's old compiler, which 7 dropped).
 - [ ] Restructure and rearrange code files; it is currently in a couple of folders and otherwise mostly flat, make it a hierarchical structure.
@@ -110,6 +115,7 @@
 - [ ] Decide how much experience a proficiency needs to go up: the app uses (level + 1) × 10 for now. See [[Proficiencies#Gaining experience]].
 - [ ] Decide the rarity of [[Traits#Uncommon traits|Gifted Talent]] (now Uncommon), and whether it has a downside.
 - [ ] Design costly spells that help close wounds.
+- [ ] Decide which weapons and spells can't be picked at character creation, only had in play. For now all of the game's own can. Holding one back is `"start": false` in weapons.json or spells.json.
 - [ ] Playtest the new weapon cards and spells: unlock levels, damage and charge costs are a first guess.
 - [ ] Playtest the backgrounds and extra points: the childhood list (11 places) and the young adult point spreads are a first guess.
 - [x] Decide whether dropping your weapon, or picking it up again, costs a die. See [[Weapons#Fighting with your fists]].

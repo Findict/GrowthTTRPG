@@ -143,6 +143,28 @@ export function checkedTraitRules(value: unknown, old: { traitDraw?: unknown; tr
   }
 }
 
+/**
+ * Only what the mode uses, e.g. a random draft's draw, pick and chances: for a ruleset's hash (logic/rulesets), so two
+ * rules that work the same are the same, whatever numbers the other modes were left at.
+ */
+export function usedTraitRules(rules: TraitRules): Partial<TraitRules> {
+  const { mode } = rules
+  switch (mode) {
+    case 'random-draft':
+      return { mode, draw: rules.draw, pick: rules.pick, chances: rules.chances }
+    case 'pick':
+      return { mode, pickFromAll: rules.pickFromAll }
+    case 'rarity-draft':
+      return { mode, rarityDraft: rules.rarityDraft, rarityPick: rules.rarityPick }
+    case 'random-draw':
+      return { mode, randomCount: rules.randomCount, chances: rules.chances }
+    case 'rarity-draw':
+      return { mode, rarityDraw: rules.rarityDraw }
+    case 'total-random':
+      return { mode, chances: rules.chances }
+  }
+}
+
 /** "8 Common, 5 Uncommon and 1 Legendary": the rarities with any. */
 export function describeCounts(counts: PerRarity): string {
   const parts = RARITIES.filter(({ rarity }) => counts[rarity] > 0).map(({ rarity, label }) => `${counts[rarity]} ${label}`)

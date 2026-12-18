@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import HelpButton from './HelpButton.vue'
 import TraitChips from './TraitChips.vue'
 import { RARITIES } from '../data/rules'
@@ -17,22 +17,18 @@ import {
 import type { Trait } from '../types'
 
 /**
- * Traits at character creation, the way `rules` says (logic/traitRules). `maker`: who makes the character, which
- * says whether they can draw again (see CreationRules). `given`: traits the GM gave in play: left alone here.
+ * Traits at character creation, the way `rules` says (logic/traitRules): the ruleset's, called `rulesName`. `maker`:
+ * who makes the character, which says whether they can draw again (see CreationRules). `given`: traits the GM gave
+ * in play: left alone here.
  */
-const props = defineProps<{ rules: TraitRules; maker: CreationRules['maker']; given: string[] }>()
+const props = defineProps<{ rules: TraitRules; rulesName: string; maker: CreationRules['maker']; given: string[] }>()
 
 /** All the character's traits: the ones from character creation, and any the GM gave. */
 const traits = defineModel<string[]>({ required: true })
 /** The traits drawn, by name. Null: not drawn yet. Kept by the creator, so it stays while moving between steps. */
 const drawn = defineModel<string[] | null>('drawn', { required: true })
 
-/** Outside a campaign: the usual random draft, or picking from all traits. */
-const freeChoice = ref<'draw' | 'all'>('draw')
-
-const rules = computed<TraitRules>(() =>
-  props.maker === 'free' && freeChoice.value === 'all' ? { ...props.rules, mode: 'pick' } : props.rules,
-)
+const rules = computed<TraitRules>(() => props.rules)
 const mode = computed(() => rules.value.mode)
 const choice = computed(() => hasChoice(mode.value))
 const random = computed(() => isDrawn(mode.value))
@@ -101,6 +97,10 @@ const countText = computed(() => {
 const ruleText = computed(() => {
   const what = describeTraitRules(rules.value)
   if (props.maker === 'gm') return `In this campaign, players ${what}. You can draw as often as you like.`
+  if (props.maker === 'free') {
+    const again = random.value ? ' You can draw again as often as you like.' : ''
+    return `With the ${props.rulesName} rules, you ${what}.${again}`
+  }
   if (!random.value) return `Your GM has you ${what}.`
   return `Your GM has you ${what}. You draw once: if you want a new draw, ask your GM for a reroll.`
 })
@@ -117,11 +117,8 @@ function ask() {
       <span class="muted small">{{ countText }}</span>
     </div>
     <HelpButton title="Traits">
-      <p v-if="maker === 'free'">
-        Usually you draw {{ rules.draw }} random traits and pick {{ rules.pick }}. Only draw again, or pick from all
-        traits, if your GM allows it. In a campaign, your GM says how you get your traits.
-      </p>
-      <p v-else>{{ ruleText }}</p>
+      <p>{{ ruleText }}</p>
+      <p v-if="maker === 'free'">In a campaign, your GM says how you get your traits.</p>
       <p>
         From most to least common: Common, Uncommon, Rare, Epic and Legendary. Rarer traits come up less often when
         drawing; traits of the same rarity are all as likely.
@@ -129,17 +126,7 @@ function ask() {
       <p>Some traits only come in play, when your GM gives them, like a <strong>curse</strong>.</p>
     </HelpButton>
 
-    <div v-if="maker === 'free'" class="row wrap">
-      <label class="inline">
-        <input v-model="freeChoice" type="radio" value="draw" />
-        Draw {{ props.rules.draw }}, pick {{ props.rules.pick }}
-      </label>
-      <label class="inline">
-        <input v-model="freeChoice" type="radio" value="all" />
-        Pick {{ props.rules.pickFromAll }} from all traits
-      </label>
-    </div>
-    <p v-else class="muted small">{{ ruleText }}</p>
+    <p class="muted small">{{ ruleText }}</p>
 
     <div v-if="random" class="row wrap">
       <button v-if="canDraw" type="button" class="primary" @click="draw">{{ drawLabel }}</button>

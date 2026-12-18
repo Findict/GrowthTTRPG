@@ -15,6 +15,8 @@ import type { RollRequirement, Weapon, WeaponAction } from '../types'
 //
 // A card can be studied in downtime when it has a "study" (as items have it: data/items). Actions with "hidden": true
 // are unlocked by studying it: only a character who studied the card sees them.
+//
+// "start": false holds a card back at character creation: it can only be had in play. Left out, it can be picked.
 
 function readRoll(roll: Entry): RollRequirement {
   const dice = roll.oneOf('dice', ['single', 'combined'] as const)
@@ -43,6 +45,7 @@ export function readCard(card: Entry): Weapon {
     hands: card.oneOf('hands', [1, 2] as const),
     range: card.oneOf('range', ['close', 'reach', 'short', 'long'] as const),
     actions: card.list('actions').map(readAction),
+    start: card.has('start') ? card.bool('start') : true,
   }
   if (card.has('notes')) weapon.notes = card.texts('notes')
   if (card.has('study')) weapon.study = readStudy(card.object('study'))

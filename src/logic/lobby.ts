@@ -11,6 +11,7 @@ import {
   type PartyMember,
 } from './downtime'
 import { findHomebrew, forPlayers, keepReceived, toHomebrew, type Homebrew } from './homebrew'
+import { describeRemoved, fitFor, rulesetFor, useRulesets, type Ruleset } from './rulesets'
 import { useCharacters } from './storage'
 import type { TraitRules } from './traitRules'
 import { findTrait, isCurse } from '../data/traits'
@@ -22,7 +23,7 @@ import type { Character } from '../types'
 // between them. To use another PeerJS server, change PEER_OPTIONS.
 
 /** Raise when the messages change: a player and a GM on different versions can't play together. */
-const PROTOCOL = 5
+const PROTOCOL = 6
 
 /** The public PeerJS server by default. Another one: { host: 'peer.example.com', port: 443, secure: true }. */
 const PEER_OPTIONS = { debug: 1 }
@@ -67,9 +68,11 @@ type ToGm =
   | { type: 'downtime'; act: DowntimeAct }
   /** Asking the GM for a new draw of traits, for a character they're making: the traits they drew. */
   | { type: 'reroll'; traits: string[] }
+  /** Asking the GM to bring a character made with other rules, or in play in another campaign: an in-play copy. */
+  | { type: 'enter'; character: Character }
 
 /** What players see of the campaign. Sent when they join, and again whenever it changes. */
-export interface CampaignInfo {
+interface SentInfo {
   id: string
   name: string
   description: string
@@ -84,13 +87,18 @@ export interface CampaignInfo {
   lore: SharedLore[]
 }
 
+/** The campaign, as players see it, with its ruleset: worked out from the settings and the homebrew sent. */
+export interface CampaignInfo extends SentInfo {
+  ruleset: Ruleset
+}
+
 /** A character the GM sends: their copy of one, to help the player recover it, or a ready-to-go one. */
 export type OfferKind = 'copy' | 'ready'
 
 /** From the GM to a player. */
 type ToPlayer =
-  | { type: 'welcome'; protocol: number; campaign: CampaignInfo }
-  | { type: 'campaign'; campaign: CampaignInfo }
+  | { type: 'welcome'; protocol: number; campaign: SentInfo }
+  | { type: 'campaign'; campaign: SentInfo }
   | { type: 'refused'; reason: string }
   | { type: 'offer'; kind: OfferKind; character: Character; savedAt: string }
   /** The downtime going on, as they see it; null when there's none. Sent again on every change. */
@@ -99,11 +107,13 @@ type ToPlayer =
   | { type: 'reroll'; allowed: boolean }
   /** The GM gives a character a trait, takes one they gave away again, or lifts a curse. */
   | { type: 'trait'; change: TraitChange; characterId: string; trait: string }
+  /** The GM's answer to bringing a character made with other rules: allowed, the player gets an in-play copy. */
+  | { type: 'enter'; characterId: string; allowed: boolean }
 
 /** Giving a trait, taking one the GM gave back, or lifting a curse. */
 export type TraitChange = 'give' | 'take' | 'lift'
 
-function campaignInfo(campaign: Campaign): CampaignInfo {
+function campaignInfo(campaign: Campaign): SentInfo {
   return {
     id: campaign.id,
     name: campaign.name,
@@ -123,14 +133,17 @@ function readCampaignInfo(value: unknown): CampaignInfo {
   const lore = Array.isArray(info.lore) ? info.lore : []
   const { ownCharacters, startingLevels, traits } = info
   const settings = checkedSettings({ ownCharacters, startingLevels, traits })
+  const name = String(info.name ?? '')
+  const homebrew = toHomebrew(info.homebrew)
   return {
     id: String(info.id ?? ''),
-    name: String(info.name ?? ''),
+    name,
     description: String(info.description ?? ''),
     ownCharacters: settings.ownCharacters,
     startingLevels: settings.startingLevels,
     traits: settings.traits,
-    homebrew: toHomebrew(info.homebrew),
+    homebrew,
+    ruleset: rulesetFor(name, settings, homebrew),
     lore: lore
       .filter((entry) => typeof entry === 'object' && entry !== null)
       .map((entry) => ({
@@ -190,6 +203,8 @@ export interface LobbyPlayer {
   characterId: string | null
   /** Asking for a new draw of traits: the traits they drew. Null: not asking. */
   reroll: string[] | null
+  /** Asking to bring a character made with other rules, or in play in another campaign. Null: not asking. */
+  entering: Character | null
 }
 
 export interface HostedLobby {
@@ -273,7 +288,7 @@ function welcomePlayer(lobby: HostedLobby, connection: DataConnection) {
       const name = String(message.player ?? '').trim().slice(0, 40) || 'Player'
       // Someone rejoining: their old, disconnected row goes.
       lobby.players = lobby.players.filter((p) => p.connected || p.name !== name)
-      lobby.players.push({ id, name, connected: true, characterId: null, reroll: null })
+      lobby.players.push({ id, name, connected: true, characterId: null, reroll: null, entering: null })
       player = lobby.players[lobby.players.length - 1]
       playerConnections.set(id, connection)
       const campaign = useCampaigns().find(lobby.campaignId)
@@ -290,6 +305,8 @@ function welcomePlayer(lobby: HostedLobby, connection: DataConnection) {
     } else if (message?.type === 'reroll' && player) {
       const traits = Array.isArray(message.traits) ? message.traits : []
       player.reroll = traits.slice(0, 60).map((name) => String(name).slice(0, 80))
+    } else if (message?.type === 'enter' && player && isCharacter(message.character)) {
+      player.entering = message.character
     }
   })
 
@@ -327,6 +344,7 @@ export function sendCharacter(playerId: string, kind: OfferKind, characterId: st
       ...copyCharacter(ready),
       id: newId(),
       givenBy: { campaignId: campaign.id, readyId: ready.id },
+      campaign: { id: campaign.id, name: campaign.name },
       createdAt: now,
       updatedAt: now,
     }
@@ -341,6 +359,18 @@ export function answerReroll(playerId: string, allowed: boolean) {
   if (player) player.reroll = null
   const connection = playerConnections.get(playerId)
   if (connection) send(connection, { type: 'reroll', allowed })
+}
+
+/**
+ * The GM's answer to a player asking to bring a character made with other rules, or in play in another campaign.
+ * Allowed: they get a copy of it, in play in this campaign, without what the campaign doesn't have.
+ */
+export function answerEnter(playerId: string, allowed: boolean) {
+  const player = hosted.value?.players.find((p) => p.id === playerId)
+  const character = player?.entering
+  if (player) player.entering = null
+  const connection = playerConnections.get(playerId)
+  if (connection && character) send(connection, { type: 'enter', characterId: character.id, allowed })
 }
 
 /**
@@ -447,6 +477,8 @@ export interface JoinedLobby {
   reroll: 'asked' | 'allowed' | 'refused' | null
   /** What the GM changed on their characters, e.g. a trait given: shown until they close it. */
   news: string[]
+  /** The character they asked the GM to bring: made with other rules, or in play in another campaign. */
+  asking: string | null
 }
 
 /** The lobby this browser joined, as a player. One at a time. */
@@ -455,7 +487,7 @@ export const joined = ref<JoinedLobby | null>(null)
 let joinPeer: Peer | null = null
 let gmConnection: DataConnection | null = null
 
-const { find: findCharacter, save: saveCharacter } = useCharacters()
+const { find: findCharacter, save: saveCharacter, characters } = useCharacters()
 
 export function joinLobby(code: string, player: string, characterId: string | null = null) {
   disconnect()
@@ -470,6 +502,7 @@ export function joinLobby(code: string, player: string, characterId: string | nu
     downtime: null,
     reroll: null,
     news: [],
+    asking: null,
   })
   joined.value = lobby
   const peer = new Peer(PEER_OPTIONS)
@@ -501,6 +534,7 @@ export function joinLobby(code: string, player: string, characterId: string | nu
         lobby.status = 'joined'
         remember({ role: 'player', code, player, characterId: lobby.characterId })
         applyCampaignInfo(lobby, message.campaign)
+        tagBrought()
         sendBrought()
       } else if (message?.type === 'campaign') {
         applyCampaignInfo(lobby, message.campaign)
@@ -518,6 +552,8 @@ export function joinLobby(code: string, player: string, characterId: string | nu
         if (lobby.reroll === 'asked') lobby.reroll = message.allowed === true ? 'allowed' : 'refused'
       } else if (message?.type === 'trait') {
         takeTraitChange(lobby, message.change, String(message.characterId ?? ''), String(message.trait ?? ''))
+      } else if (message?.type === 'enter') {
+        takeEnterAnswer(lobby, String(message.characterId ?? ''), message.allowed === true)
       }
     })
     connection.on('close', () => {
@@ -537,19 +573,40 @@ export function joinLobby(code: string, player: string, characterId: string | nu
 /** The campaign's info from the GM. A character the campaign doesn't allow any more isn't brought. */
 function applyCampaignInfo(lobby: JoinedLobby, info: unknown) {
   lobby.campaign = readCampaignInfo(info)
+  const campaign = lobby.campaign
   // Kept, so the characters made for this campaign show right after the lobby closes too.
-  if (lobby.campaign.homebrew) keepReceived(lobby.campaign.homebrew)
+  if (campaign.homebrew) keepReceived(campaign.homebrew)
+  // And its ruleset, to make characters for it at home.
+  if (campaign.id) useRulesets().add(campaign.ruleset, campaign.name, campaign.id)
+  // The characters in play in it carry its name: as it is now.
+  for (const character of characters.value) {
+    if (character.campaign?.id === campaign.id && character.campaign.name !== campaign.name)
+      saveCharacter({ ...character, campaign: { id: campaign.id, name: campaign.name } })
+  }
   const brought = lobby.characterId ? findCharacter(lobby.characterId) : undefined
   if (brought && !canBring(brought)) bringCharacter(null)
 }
 
 /**
- * Whether a character can be brought to the lobby joined: any, unless the GM hands out the characters in this
- * campaign. Then only the ones they gave.
+ * Whether a character can be brought to the lobby joined, as it is: one in play in this campaign, or one the GM gave
+ * for it. And, when players can bring their own, one made with the campaign's ruleset that isn't in play anywhere
+ * else yet.
  */
 export function canBring(character: Character): boolean {
   const lobby = joined.value
-  return !lobby || lobby.campaign.ownCharacters || character.givenBy?.campaignId === lobby.campaign.id
+  if (!lobby) return true
+  const campaign = lobby.campaign
+  if (character.campaign?.id === campaign.id || character.givenBy?.campaignId === campaign.id) return true
+  return campaign.ownCharacters && !character.campaign && character.ruleset === campaign.ruleset.hash
+}
+
+/**
+ * A character that can't be brought as it is, but the GM can let in: made with other rules, or in play in another
+ * campaign. Then the player gets a copy of it, in play in this campaign.
+ */
+export function mustAsk(character: Character): boolean {
+  const lobby = joined.value
+  return !!lobby && lobby.campaign.ownCharacters && !canBring(character)
 }
 
 /** Joins again with the same code, name and character, e.g. after the connection dropped. */
@@ -572,13 +629,75 @@ function disconnect() {
   peer?.destroy()
 }
 
-/** Brings a character to the lobby: the GM sees it, and every change to it. */
+/** Brings a character to the lobby: the GM sees it, and every change to it. From now on, it's in play there. */
 export function bringCharacter(id: string | null) {
   const lobby = joined.value
   if (!lobby) return
   lobby.characterId = id
   remember({ role: 'player', code: lobby.code, player: lobby.player, characterId: id })
+  tagBrought()
   sendBrought()
+}
+
+/** The character brought is in play in the campaign: tagged with it, and made with its data from now on. */
+function tagBrought() {
+  const lobby = joined.value
+  const campaign = lobby?.campaign
+  const character = lobby?.characterId ? findCharacter(lobby.characterId) : undefined
+  if (!campaign?.id || !character || character.campaign?.id === campaign.id || !canBring(character)) return
+  const tagged: Character = { ...character, campaign: { id: campaign.id, name: campaign.name } }
+  if (campaign.homebrew) tagged.homebrew = campaign.homebrew.id
+  else delete tagged.homebrew
+  saveCharacter(tagged)
+}
+
+/**
+ * Asks the GM to bring a character made with other rules, or in play in another campaign. False: not connected.
+ */
+export function askToBring(characterId: string): boolean {
+  const lobby = joined.value
+  const character = findCharacter(characterId)
+  if (!lobby || lobby.status !== 'joined' || !gmConnection?.open || !character) return false
+  send(gmConnection, { type: 'enter', character })
+  lobby.asking = characterId
+  return true
+}
+
+/**
+ * The GM's answer to bringing a character. Allowed: a copy of it is made, in play in this campaign, without what the
+ * campaign doesn't have, and brought. The character itself stays as it was.
+ */
+function takeEnterAnswer(lobby: JoinedLobby, characterId: string, allowed: boolean) {
+  if (lobby.asking !== characterId) return
+  lobby.asking = null
+  const original = findCharacter(characterId)
+  if (!original) return
+  const name = original.name || 'your character'
+  if (!allowed) {
+    lobby.news.push(`Your GM said no to bringing ${name}.`)
+    return
+  }
+  const campaign = lobby.campaign
+  const { character, removed } = fitFor(original, campaign.homebrew)
+  const now = new Date().toISOString()
+  // Fitted to the campaign, the copy follows its rules from now on: as one the GM made for it does.
+  const copy: Character = {
+    ...character,
+    id: newId(),
+    ruleset: campaign.ruleset.hash,
+    campaign: { id: campaign.id, name: campaign.name },
+    createdAt: now,
+    updatedAt: now,
+  }
+  if (campaign.homebrew) copy.homebrew = campaign.homebrew.id
+  else delete copy.homebrew
+  saveCharacter(copy)
+  bringCharacter(copy.id)
+  const taken = describeRemoved(removed)
+  lobby.news.push(
+    `Your GM let ${name} in: a copy is now in play in ${campaign.name || 'this campaign'}, and the ${name} you had stays as it was.` +
+      (taken ? ` Taken off the copy, as the campaign doesn't have them: ${taken}.` : ''),
+  )
 }
 
 function sendBrought() {

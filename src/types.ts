@@ -119,6 +119,8 @@ export interface Weapon {
   hands: 1 | 2
   range: WeaponRange
   actions: WeaponAction[]
+  /** Can be picked at character creation. In the files, left out means yes: `"start": false` holds it back. */
+  start: boolean
   /** Rules under the table, e.g. "Starts every fight loaded." */
   notes?: string[]
   /** Some weapons can be studied in downtime: it unlocks their hidden actions, and may give more. */
@@ -170,6 +172,8 @@ export interface Spell {
   concentration: boolean
   /** How many downtime time units it takes to learn. */
   learnTime: number
+  /** Can be picked at character creation. In the files, left out means yes: `"start": false` holds it back. */
+  start: boolean
   description: string
 }
 
@@ -265,6 +269,16 @@ export interface Character {
   studiedWeapons?: string[]
   /** The homebrew dataset it was made with, a campaign's (logic/homebrew): its traits, weapons and so on. */
   homebrew?: string
+  /**
+   * The ruleset it was made with, by its hash (logic/rulesets): to check quickly that it can join a campaign. Older
+   * saves get the Standard ruleset's.
+   */
+  ruleset?: string
+  /**
+   * The campaign it's in play in: made in its lobby, or brought there. It can always join that campaign again. Its
+   * name is kept to show.
+   */
+  campaign?: { id: string; name: string }
   createdAt: string
   updatedAt: string
 }

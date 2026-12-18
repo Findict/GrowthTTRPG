@@ -65,6 +65,8 @@ interface Form {
   /** Empty: none. */
   damage: string
   concentration: boolean
+  /** Weapons, shields and spells: can be picked at character creation. */
+  start: boolean
   // Weapons and shields
   cardKind: string
   proficiency: string
@@ -160,6 +162,7 @@ function formFrom(raw: RawEntry): Form {
     learnTime: orEmpty(raw.learnTime),
     damage: orEmpty(raw.damage),
     concentration: raw.concentration === true,
+    start: raw.start !== false,
     cardKind: raw.kind === 'shield' ? 'shield' : 'weapon',
     proficiency: text(raw.proficiency),
     hands: raw.hands === 2 ? 2 : 1,
@@ -223,6 +226,8 @@ function entryFrom(form: Form): RawEntry {
       entry.damage = numberOrNull(form.damage)
       entry.concentration = form.concentration
       if (!isEmpty(form.learnTime)) entry.learnTime = Number(form.learnTime)
+      // Left out: it can be picked at character creation, the usual.
+      if (!form.start) entry.start = false
       return { ...entry, description: form.description }
     }
     case 'weapons': {
@@ -245,6 +250,7 @@ function entryFrom(form: Form): RawEntry {
       }
       const notes = form.notes.split('\n').map((line) => line.trim()).filter(Boolean)
       if (notes.length) entry.notes = notes
+      if (!form.start) entry.start = false
       if (form.studyOn) entry.study = studyFrom(form)
       return entry
     }
@@ -508,6 +514,11 @@ function moveAction(index: number, by: number) {
             Concentration
           </label>
         </div>
+        <label class="inline">
+          <input v-model="form.start" type="checkbox" />
+          Can be picked at character creation
+        </label>
+        <p v-if="!form.start" class="muted small">Only learned in play: in downtime, or by studying something.</p>
         <label>
           Description
           <textarea v-model="form.description" rows="3" />
@@ -544,6 +555,11 @@ function moveAction(index: number, by: number) {
             </select>
           </label>
         </div>
+        <label class="inline">
+          <input v-model="form.start" type="checkbox" />
+          Can be picked at character creation
+        </label>
+        <p v-if="!form.start" class="muted small">Only had in play: found, or given by you.</p>
         <label>
           Notes, one per line
           <textarea v-model="form.notes" rows="2" />

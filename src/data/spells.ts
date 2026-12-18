@@ -9,7 +9,8 @@ import type { CharacterSheet, Spell } from '../types'
 // Spells: data/json/spells.json, from Rules/World Lore/Magic/Spells. How casting works: Rules/Combat/Casting Spells.
 // "needs": the proficiencies or magic values you must have to hold the spell. "damage": a number, or null when it
 // doesn't deal damage. "cost" can be left out: then it's what the spell needs in magic, added up. "learnTime": the
-// downtime time units it takes to learn; left out, it's worked out from the cost (data/rules).
+// downtime time units it takes to learn; left out, it's worked out from the cost (data/rules). "start": false holds a
+// spell back at character creation: it can only be learned in play. Left out, it can be picked.
 
 /** What a spell needs in magic, added up: its cost unless the file says otherwise. Fireball needs Fire magic 4: 4 blue. */
 function magicNeeded(needs: Record<string, number>): number {
@@ -33,6 +34,7 @@ export function readSpell(spell: Entry): Spell {
     damage: spell.has('damage') ? spell.numberOrNull('damage', { min: 0 }) : null,
     concentration: spell.has('concentration') ? spell.bool('concentration') : false,
     learnTime: spell.has('learnTime') ? spell.number('learnTime', { min: 1 }) : defaultLearnTime(cost),
+    start: spell.has('start') ? spell.bool('start') : true,
     description: spell.text('description'),
   }
 }

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import CampaignEncyclopedia from './CampaignEncyclopedia.vue'
+import RulesetList from './RulesetList.vue'
 import { describeDice } from '../logic/dice'
-import { canBring, joined } from '../logic/lobby'
+import { askToBring, canBring, joined, mustAsk } from '../logic/lobby'
 import type { Character } from '../types'
 
-// A player's home: make a character, join a game, and their characters. In a campaign's lobby, also the campaign's
-// encyclopedia, and a Bring button on each character.
+// A player's home: make a character, join a game, their characters and their rulesets. In a campaign's lobby, also the
+// campaign's encyclopedia, and a Bring button on each character it allows. A character made with other rules, or in
+// play in another campaign, can be brought when the GM lets it in: as a copy, in play in this campaign.
 
 export type PlayerTab = 'characters' | 'encyclopedia'
 
@@ -34,7 +36,14 @@ const sorted = computed(() => {
   )
 })
 
-const anyBringable = computed(() => props.characters.some(canBring))
+const anyBringable = computed(() => props.characters.some((character) => canBring(character) || mustAsk(character)))
+
+/** Why a character can't be brought as it is. */
+function whyAsk(character: Character): string {
+  return character.campaign
+    ? `In play in ${character.campaign.name || 'another campaign'}: your GM can let a copy in.`
+    : 'Made with other rules: your GM can let a copy in.'
+}
 
 function confirmRemove(character: Character) {
   if (confirm(`Delete ${character.name || 'this character'}? This can't be undone.`)) {
@@ -112,6 +121,8 @@ function confirmRemove(character: Character) {
               {{ character.species || 'No species' }} · {{ describeDice(character.dice) }}
             </span>
             <span v-if="character.givenBy" class="muted small">Ready-to-go, from a GM</span>
+            <span v-if="character.campaign" class="muted small">In play: {{ character.campaign.name || 'a campaign' }}</span>
+            <span v-if="inLobby && mustAsk(character)" class="muted small">{{ whyAsk(character) }}</span>
           </button>
           <div class="row">
             <template v-if="inLobby">
@@ -119,12 +130,18 @@ function confirmRemove(character: Character) {
               <button v-else-if="canBring(character)" class="small primary" @click="emit('bring', character.id)">
                 Bring
               </button>
+              <template v-else-if="mustAsk(character)">
+                <span v-if="joined?.asking === character.id" class="muted small" role="status">Asked your GM…</span>
+                <button v-else class="small" @click="askToBring(character.id)">Ask your GM</button>
+              </template>
               <span v-else class="muted small">Not for this campaign</span>
             </template>
             <button class="danger small" @click="confirmRemove(character)">Delete</button>
           </div>
         </li>
       </ul>
+
+      <RulesetList v-if="!campaign" />
     </div>
   </section>
 </template>

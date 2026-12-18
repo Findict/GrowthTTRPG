@@ -651,6 +651,33 @@ ul.give-held li {
   align-items: center;
 }
 
+/* Rulesets, and a campaign's files */
+
+ul.ruleset-list,
+ul.export-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+ul.ruleset-list li + li {
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+}
+
+ul.ruleset-list p {
+  margin: 0.2rem 0 0;
+}
+
+ul.export-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
 /* Stats */
 
 .stat-grid {

@@ -17,9 +17,10 @@ import PlayerHome, { type PlayerTab } from './components/PlayerHome.vue'
 import PlayerLobbyBar from './components/PlayerLobbyBar.vue'
 import StartScreen from './components/StartScreen.vue'
 import { DATA_PROBLEMS } from './data/load'
-import { FREE_CREATION, useCampaigns, type CreationRules } from './logic/campaigns'
+import { campaignRuleset, useCampaigns, type CreationRules } from './logic/campaigns'
 import { applyHomebrew, findHomebrew, type HomebrewKind } from './logic/homebrew'
 import { bringCharacter, canBring, hosted, joined, normalizeCode, resumeLobby } from './logic/lobby'
+import { findRuleset, rulesetDatasetId, STANDARD_RULESET } from './logic/rulesets'
 import { useCharacters } from './logic/storage'
 import { describeTime } from './logic/time'
 import type { Character } from './types'
@@ -36,8 +37,11 @@ type View =
   | { name: 'start' }
   | { name: 'home'; tab: PlayerTab }
   | { name: 'join' }
-  /** The creator: a player's character, or a GM's ready-to-go one for a campaign. */
-  | { name: 'create'; editing?: Character; readyFor?: string }
+  /**
+   * The creator: a player's character, or a GM's ready-to-go one for a campaign. `ruleset`: the one picked for a new
+   * character outside a campaign, by hash: the Standard one if none.
+   */
+  | { name: 'create'; editing?: Character; readyFor?: string; ruleset?: string }
   | { name: 'sheet'; id: string }
   /** A player in a lobby, while the GM has a downtime going on. */
   | { name: 'downtime' }
@@ -119,20 +123,35 @@ function onJoined() {
 
 // ---------- The creator, for both ----------
 
-/** What a character is made with: the campaign's settings, for a GM's ready-to-go character or in a lobby. */
+/**
+ * What a character is made with. A GM's ready-to-go character, or a player's in a lobby: the campaign's ruleset.
+ * Editing one in a lobby too, if it's in play in that campaign. Otherwise: the ruleset picked, or the one the
+ * character was made with (if the player still has it), or the Standard one.
+ */
 const creationRules = computed<CreationRules>(() => {
   const v = view.value
   if (v.name === 'create' && v.readyFor) {
-    const settings = campaigns.find(v.readyFor)?.settings
-    if (settings) return { ...settings, maker: 'gm' }
+    const campaign = campaigns.find(v.readyFor)
+    if (campaign) return { ruleset: campaignRuleset(campaign), maker: 'gm', homebrew: campaign.settings.homebrew, campaign: null }
   }
+  const editing = v.name === 'create' ? v.editing : undefined
   const campaign = joinedCampaign.value
-  if (v.name === 'create' && !v.readyFor && campaign) {
-    const { startingLevels, traits, homebrew } = campaign
-    return { startingLevels, traits, maker: 'player', homebrew: homebrew?.id ?? null }
+  const inPlayHere = (c: Character) => c.campaign?.id === campaign?.id || c.givenBy?.campaignId === campaign?.id
+  if (v.name === 'create' && campaign && (!editing || inPlayHere(editing))) {
+    return {
+      ruleset: campaign.ruleset,
+      maker: 'player',
+      homebrew: campaign.homebrew?.id ?? null,
+      campaign: { id: campaign.id, name: campaign.name },
+    }
   }
-  return FREE_CREATION
+  const ruleset = findRuleset(editing ? editing.ruleset : v.name === 'create' ? v.ruleset : undefined) ?? STANDARD_RULESET
+  return { ruleset, maker: 'free', homebrew: rulesetDatasetId(ruleset), campaign: null }
 })
+
+function pickRuleset(hash: string) {
+  if (view.value.name === 'create') view.value = { ...view.value, ruleset: hash }
+}
 
 function onSave(character: Character) {
   if (view.value.name === 'create' && view.value.readyFor) {
@@ -319,6 +338,7 @@ function goToStart() {
         :rules="creationRules"
         @save="onSave"
         @cancel="onCancel"
+        @ruleset="pickRuleset"
       />
       <CharacterSheet
         v-else-if="view.name === 'sheet' && current"

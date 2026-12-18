@@ -36,3 +36,4 @@ The GM can also hand traits out any other way they like, e.g. a few they picked 
 > [!question] Not decided yet
 > - What a species gives you besides health, stats and proficiencies.
 > - Health and stats per species: for now every species starts with the same.
+> - Which weapons and spells can't be picked when making a character, and are only found or learned in play. For now, all of them can.

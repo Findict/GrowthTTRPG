@@ -12,11 +12,19 @@ Versions are `major.minor.build`. For a new version, add a section at the top wi
 - **Six draft modes**, a campaign setting: Random draft (draw 10 and pick 3, the usual), Pick from all, Rarity separated draft, Random draw, Random rarity draw and Total random. Each has its own numbers, and the random ones use a chance per rarity: 5%, 2%, 0.8%, 0.3% and 0.1% to start. The settings show about how many traits of each rarity a player gets, and warn when there aren't enough Draft traits of a rarity.
 - **Rerolls**: a player making a character in a campaign's lobby draws once, but can ask the GM for a reroll. The GM sees what they drew, and allows it or says no.
 - **The GM gives traits in play**: in the lobby, give the character a player brought an Obtainable trait or a curse, take back a trait you gave, or lift a curse. The player's app makes the change and tells them. Traits the GM gave don't count towards the ones picked at character creation.
+- **Rulesets**: what decides how a character is made: the starting levels, the draft mode and its numbers, and the homebrew you can get at character creation. Each has a hash of its contents, the same for the same rules. Characters are tagged with the ruleset they were made with.
+- **The Standard ruleset**, built in: the game's own data, draw 10 and pick 3, 2 starting levels.
+- **Three files** from a campaign's Overview: the ruleset (for players), the homebrew (all of it, GM-only parts too, no lore) and the campaign (everything). Players load a ruleset under Rulesets, and make characters for the campaign at home. A GM loads the rules into a campaign from any of the three, or goes back to the Standard rules, and loads a campaign file in the campaigns list, keeping its id.
+- **In play**: a character brought to a campaign, or made in its lobby, is tagged with that campaign, and the player's list says so.
+- **GM approval**: a player can ask to bring a character made with other rules, or in play in another campaign. The GM sees it and what it would lose, and allows it or says no. Allowed, the player gets a copy in play in the campaign, without the traits, weapons, spells and backgrounds it doesn't have. The one they had stays as it was.
+- **Held back at the start**: `"start": false` on a weapon or spell ("Can be picked at character creation" in the homebrew form) means it's only had in play. All of the game's own can still be picked.
 
 ### Changed
 - A curse is no longer a rarity of its own: it's a trait with the Curse flag, and a rarity like any other. Slowed is a Common curse. Older homebrew files still read: their curses become Common curses, and `gained` becomes flags.
 - Rarer traits come up less often by the campaign's chances (5% for Common down to 0.1% for Legendary), instead of the old weights (3, 2, 1 and ½), so Common traits come up more than before. Every trait of the same rarity is as likely as the others.
 - The draft mode replaces the campaign's draft-mode checkbox. Older campaigns become a random draft with their numbers.
+- Outside a campaign, a character is made with a ruleset: the Standard one, or one you loaded. That replaces picking your own levels and picking traits from all of them. You can still draw again as often as you like.
+- Characters saved before rulesets are tagged with the Standard ruleset.
 - The lobby's messages changed: players and the GM need this version of the app to play together.
 
 ### Fixed
