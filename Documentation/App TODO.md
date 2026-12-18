@@ -18,10 +18,89 @@
 		- [x] Several of one creature each get their own personality, and one button draws for all of them
 	- [x] A rules note on enemy personalities, with about 12 first drafts; the Goblin's note lists the ones it can draw
 	- [x] Players in a lobby don't get the GM's creatures and personalities
+- [ ] Traits rework
+	- [x] Regular rarities: Common, Uncommon, Rare, Epic, Legendary
+		- Epic: a big positive change, with a major drawback that affects gameplay.
+		- Legendary: a total character change that is mostly positive. It can have drawbacks, but it has to come out better than neutral.
+		- Curses have the same rarities:
+			- Common: ordinary disadvantages that stick around, like being slowed (Slowed becomes a Common curse), or tiredness (25% fewer time units in downtime).
+			- Uncommon: rarer, more magical effects, with greater disadvantages.
+			- Rare: magical curses with serious drawbacks, often disabling whole actions.
+			- Epic: major changes and limits to how you play, but there may be some unique advantages.
+			- Legendary: curses only heard of in stories and tales, poorly documented, often of mysterious source. About 75% negative, with other, positive benefits, and they make you rethink how to approach your character. Example: "Curse of the Gorgon Sun: Light petrifies you or parts of you. You become a statue in sunlight and are slowed in the moonlight. You no longer need light to see however: Excellent perception (+8). Will be cured once you're entirely starved of light for more than a week."
+	- [x] Flags. They replace "picked", "earned" and "given", and a trait can have several. Old data reads as: picked → Draft, earned or given → Obtainable, the "curse" rarity → the Curse flag, as a Common curse.
+		- [x] Draft (can be drawn in the random draft)
+			- Only Draft traits can come up at character creation, in every draft mode. If that changes, it'll be another draft mode or a toggle.
+		- [x] Obtainable (can be obtained during play)
+		- [x] Curse (wholly negative effect, can be removed)
+			- A curse can be Draft too, but the game's own traits have no drawable curses.
+	- [x] Draft modes. The GM picks one per campaign, and all their numbers are campaign settings.
+		- [x] Random draft (draw n, choose m, current default version, n and m are campaign settings)
+		- [x] Pick n (pick n from all traits with the draft flag, n is a campaign setting)
+		- [x] Rarity separated draft (like random draft, but you draw a set number of common, uncommon, rare, epic and legendary traits from the deck instead of an entirely random distribution. pick amount and traits per rarity are campaign settings)
+			- The pick amount is for the whole draw, not per rarity.
+		- [x] Random draw (give each player a fixed amount of entirely random traits, number of traits is a campaign setting)
+		- [x] Random rarity draw (give each player a fixed amount of random traits per rarity, number of traits per rarity is a campaign setting)
+		- [x] Total random (give each player a random number of traits. Every trait has a probability of being chosen. The probability is set per rarity in the campaign settings)
+			- A madman's option, on purpose: some people like the unpredictability. No minimum or maximum for now.
+		- How likely a trait is, in the modes that don't set a number per rarity (Random draft, Random draw, Total random):
+			- A chance per rarity, set in the campaign settings. Defaults: Common 5%, Uncommon 2%, Rare 0.8%, Epic 0.3%, Legendary 0.1%.
+			- Every Draft trait of the same rarity is just as likely as the others.
+			- In Total random it's each trait's own chance of being given. In Random draft and Random draw it sets how likely each trait is to be drawn, compared to the others.
+			- The campaign settings show about how many traits of each rarity a player can expect.
+		- Per-rarity numbers, by default. Epic and Legendary traits are cool, but can upset a character concept, so they likely won't be that popular.
+			- Rarity separated draft: about 8 Common, 5 Uncommon, 3 Rare, 2 Epic and 1 Legendary.
+			- Random rarity draw: 4 Common, 2 Uncommon and 1 Rare, no Epic or Legendary.
+		- When there aren't enough Draft traits of a rarity (there are no Epic or Legendary ones yet), draw what there is.
+		- A player who wants a new draw can still start a whole new character: the app doesn't stop that. No need to be harsh on a bad draw while this is experimental. May change after playtesting.
+	- [x] Trait reroll (GM feature): a player asks for a reroll. The GM sees the traits they drew, and accepts or rejects it.
+	- [ ] The GM gives things: pick a character and give them traits, weapons, items and so on, all in one menu or pop-up.
+		- [x] Traits: in the lobby, give the character a player brought an Obtainable trait or a curse, take back a trait you gave, or lift a curse.
+		- [ ] Weapons and items: they need the inventory.
+		- [ ] Inventory (not there yet): items, weapons, and whatever else a character has but hasn't equipped. Given items and weapons go there.
+		- Lifting a curse is up to the GM: they decide when it's lifted, and they lift it.
+	- [x] Rules notes: the new rarities, flags and draft modes in [[Traits]] and [[_Character Creation#Traits|Character Creation]].
+	- [x] In [[Traits]], write the `|` in links inside tables as `\|`: the Good Student, Gifted Talent and Quick Draw rows show broken, in Obsidian and in the app.
+- [ ] Rulesets: only what decides how a character is made. They're there purely to check that a character was made with the right rules.
+	- [ ] Campaign settings should be exportable
+		- [ ] includes all player settings: Draw settings, starting level etc.
+			- The draft mode and its numbers, starting levels, custom stat values, and so on.
+		- [ ] includes all homebrew data (and whether vanilla content is available)
+			- Only what you can get when making a character: Draft traits, backgrounds, and the weapons and spells you can pick at the start. And for each kind, whether the homebrew replaces the game's or adds to it.
+			- [ ] Weapons and spells need a way to say whether they can be picked at the start. Today any of them can, if the character has what it needs.
+		- [ ] generates a **unique** hash
+			- Made from the contents: the exact same ruleset always gives the same hash, and different rulesets never match. Only the settings and the homebrew (and whether it replaces or adds) count, not the game's own data, so app updates don't change it.
+		- [ ] Three exports:
+			- [ ] Ruleset: the above, for players.
+			- [ ] Homebrew: all the homebrew data, GM-only parts included (creatures, personalities, what studying gives). No lore.
+			- [ ] Campaign: the whole campaign, lore included.
+	- [ ] A built-in Standard ruleset: the game's data, Random draft (draw 10, pick 3), 2 starting levels. It replaces today's free choice outside a campaign (pick your levels, pick from all traits).
+	- [ ] A campaign is built from a ruleset: the GM can load one into a campaign, to reuse it.
+	- [ ] Can be loaded by players before characters are created
+		- [ ] Characters created with a ruleset are quietly tagged with that ruleset's hash, to quickly verify it was made with this ruleset
+		- [ ] When joining an online game:
+			- [ ] A player can create a character that automatically follows the selected campaign's ruleset
+			- [ ] A player can load characters if they match the ruleset
+			- [ ] A character already in play in this campaign can always be entered.
+			- [ ] GM approval: a player can enter any other character too, e.g. one made with another ruleset, or one in play in a campaign that ended. The GM sees it, and approves or rejects it.
+				- Traits, weapons, spells and backgrounds that aren't in the campaign are taken off the new in-play character, so it's always a copy. The GM can make up for it by giving replacements.
+- [ ] Character creation:
+	- [ ] Draft mode:
+		- [ ] Characters made outside of a campaign are automatically created in draft mode.
+		- [ ] This should be shown on the list
+		- [ ] You can't PLAY with a draft character, but if it is legal for the campaign you want to join online, you can use it as a basis for your character, or enter it outright into the campaign. That way drafts function as re-usable characters and templates
+			- A draft has no Play tab, and can't be brought to a lobby as it is.
+			- Entering it outright makes an in-play copy for the campaign. The draft stays as it was.
+			- Using it as a basis opens the character creator, filled in from the draft. Saving makes the in-play character, and a new draft, like any character made in a lobby.
+		- [ ] Characters created in the campaign lobby are created directly AND as a draft.
+		- [ ] Below created characters, the drafts should be shown in their own section.
+		- [ ] Characters that are "in play" (not in draft mode) are NO LONGER EDITABLE by the player.
+			- Only the name stays editable: that's up to the player. Everything else from character creation is fixed. Playing (downtime, the Play tab) and the GM giving things still change the character.
+		- [ ] Characters that are "in play" and used in a campaign are tagged with that campaign's unique GUID and can ONLY be used in that campaign. The campaign name is also saved for visual reference.
+			- Bringing it into another campaign, e.g. once this one has ended, goes through GM approval (see Rulesets).
+		- [ ] All characters saved so far become drafts for the Standard ruleset. The app hasn't been used yet, so nothing else is needed.
 - [ ] Move to TypeScript 7 once vue-tsc supports it (vue-tsc 3.4.3 doesn't: it needs TypeScript's old compiler, which 7 dropped).
-
-# Character Creation
-* [x] Nothing in TODO
+- [ ] Restructure and rearrange code files; it is currently in a couple of folders and otherwise mostly flat, make it a hierarchical structure.
 # For me
 - [ ] Give example scenarios for stopping a killing blow: attacking or distracting the enemy, shielding, taking the hit instead, magic. See [[Health and Wounds#Incapacitated]].
 - [ ] Work out bleeding and poisoning, and how much easier being tended to makes the Constitution check.
@@ -38,3 +117,4 @@
 - [ ] Write more creatures: only the Goblin has numbers so far.
 - [ ] Go over the first-draft [[Items]] and what studying them gives (in `items.json`), and decide what weight does.
 - [ ] Make weapons with hidden actions to study, like the blue fire sword in [[Down Time#GM information]]: none of the game's weapons has one yet.
+- [ ] Write Epic and Legendary traits, and more curses (like tiredness, or the Curse of the Gorgon Sun in [[Traits#Curses]]): the game has none of the first two, and one curse. The Rarity separated draft draws 2 Epic and 1 Legendary by default, so until then it draws fewer.

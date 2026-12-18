@@ -24,15 +24,16 @@ import {
 import { SPECIES } from '../data/species'
 import { findSpell, missingNeeds } from '../data/spells'
 import { STATS } from '../data/stats'
-import { countPicked } from '../data/traits'
+import { creationTraits } from '../data/traits'
 import { findCard, FISTS, isUnarmed, SHIELD_CARDS, WEAPON_CARDS } from '../data/weapons'
 import { canHoldShield, computeSheet, copyCharacter, newCharacter } from '../logic/character'
 import { diceCost } from '../logic/dice'
 import { FREE_CREATION, type CreationRules } from '../logic/campaigns'
 import { pointBudget, pointsSpent, takesPoints } from '../logic/points'
+import { pickCount } from '../logic/traitRules'
 import type { Character, Weapon } from '../types'
 
-/** `rules`: what the campaign it's made for sets, like starting levels and draft mode. */
+/** `rules`: what the campaign it's made for sets, like starting levels and how traits are handed out. */
 const props = withDefaults(defineProps<{ initial?: Character; rules?: CreationRules }>(), { rules: () => FREE_CREATION })
 const emit = defineEmits<{ save: [character: Character]; cancel: [] }>()
 
@@ -42,6 +43,13 @@ const draft = ref<Character>(props.initial ? copyCharacter(props.initial) : newC
 if (!draft.value.homebrew && props.rules.homebrew) draft.value.homebrew = props.rules.homebrew
 const fixedLevels = props.initial ? null : props.rules.startingLevels
 if (fixedLevels !== null) draft.value.levels = fixedLevels
+
+/**
+ * The traits drawn, kept here so they stay while moving between steps. Null: not drawn yet. Editing a character,
+ * its traits from character creation count as its draw.
+ */
+const initialTraits = props.initial ? creationTraits(props.initial) : []
+const drawnTraits = ref<string[] | null>(initialTraits.length ? initialTraits : null)
 
 // Extra points come last: a point can unlock a weapon or a spell.
 const steps = ['Who you are', 'Background', 'Traits', 'Energy dice', 'Equipment', 'Magic', 'Extra points', 'Review'] as const
@@ -161,8 +169,10 @@ const todos = computed<Todo[]>(() => {
   if (!draft.value.species) must('Pick a species.', 'Who you are')
   if (!draft.value.childhood) look('Pick a childhood background.', 'Background')
   if (!draft.value.youngAdult) look('Pick a young adult background.', 'Background')
-  const picked = countPicked(draft.value.traits)
-  if (picked !== props.rules.traitPick) look(`You have picked ${picked} of ${props.rules.traitPick} traits.`, 'Traits')
+  const picked = creationTraits(draft.value).length
+  const pick = pickCount(props.rules.traits)
+  if (pick === null && drawnTraits.value === null) look('Draw your traits.', 'Traits')
+  else if (pick !== null && picked !== pick) look(`You have picked ${picked} of ${pick} traits.`, 'Traits')
 
   if (statsLeft.value > 0) look(`${statsLeft.value} stat point(s) not spent yet.`, 'Extra points')
   if (statsLeft.value < 0)
@@ -245,9 +255,10 @@ function submit() {
     <TraitPicker
       v-else-if="current === 'Traits'"
       v-model="draft.traits"
-      :draw="rules.traitDraw"
-      :pick="rules.traitPick"
-      :draft-only="rules.traitDraft"
+      v-model:drawn="drawnTraits"
+      :rules="rules.traits"
+      :maker="rules.maker"
+      :given="draft.givenTraits ?? []"
     />
 
     <div v-else-if="current === 'Energy dice'" class="panel stack">

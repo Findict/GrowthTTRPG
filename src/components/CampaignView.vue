@@ -5,10 +5,12 @@ import CampaignDowntime from './CampaignDowntime.vue'
 import CampaignEncounters from './CampaignEncounters.vue'
 import CampaignLore from './CampaignLore.vue'
 import { MAX_LEVELS, MIN_LEVELS } from '../data/rules'
-import { MAX_TRAIT_DRAW, useCampaigns, type CampaignSettings } from '../logic/campaigns'
+import { useCampaigns, type CampaignSettings } from '../logic/campaigns'
 import ImportChoice from './ImportChoice.vue'
+import TraitRulesEditor from './TraitRulesEditor.vue'
 import { findHomebrew, readImport, useHomebrew, type HomebrewKind, type ImportedData } from '../logic/homebrew'
 import { closeLobby, hosted, hostLobby } from '../logic/lobby'
+import type { TraitRules } from '../logic/traitRules'
 
 // One campaign, for the GM, in tabs: its lobby and settings, its characters, its lore, encounters (draft) and
 // downtime.
@@ -63,12 +65,12 @@ function setOwnCharacters(event: Event) {
   setSettings(props.id, { ownCharacters: (event.target as HTMLInputElement).checked })
 }
 
-function setTraitDraft(event: Event) {
-  setSettings(props.id, { traitDraft: (event.target as HTMLInputElement).checked })
+function setTraitRules(change: Partial<TraitRules>) {
+  if (campaign.value) setSettings(props.id, { traits: { ...campaign.value.settings.traits, ...change } })
 }
 
 /** A number setting. Out of range, it's set to the nearest that works, and the field shows that. */
-function setNumber(key: 'startingLevels' | 'traitDraw' | 'traitPick', event: Event) {
+function setNumber(key: 'startingLevels', event: Event) {
   const input = event.target as HTMLInputElement
   setSettings(props.id, { [key]: Number(input.value) } as Partial<CampaignSettings>)
   if (campaign.value) input.value = String(campaign.value.settings[key])
@@ -200,42 +202,9 @@ function deleteCampaign() {
           <p class="muted small">
             A normal campaign starts at 2 (2d4 or 1d6), some at 3. Players can't change it when they make a character.
           </p>
-          <label class="inline">
-            <input type="checkbox" :checked="campaign.settings.traitDraft" @change="setTraitDraft" />
-            Draft mode: players draw random traits, once, and pick from those
-          </label>
-          <div class="row wrap">
-            <label class="inline">
-              Draw
-              <input
-                class="narrow"
-                type="number"
-                min="1"
-                :max="MAX_TRAIT_DRAW"
-                :value="campaign.settings.traitDraw"
-                @change="setNumber('traitDraw', $event)"
-              />
-            </label>
-            <label class="inline">
-              pick
-              <input
-                class="narrow"
-                type="number"
-                min="0"
-                :max="campaign.settings.traitDraw"
-                :value="campaign.settings.traitPick"
-                @change="setNumber('traitPick', $event)"
-              />
-              traits
-            </label>
-          </div>
-          <p class="muted small">
-            {{
-              campaign.settings.traitDraft
-                ? `Players draw ${campaign.settings.traitDraw} traits once, and pick ${campaign.settings.traitPick} of them.`
-                : `Players pick ${campaign.settings.traitPick} traits. Drawing ${campaign.settings.traitDraw} is recommended to them, but they can also pick from all traits.`
-            }}
-          </p>
+
+          <h3>Traits</h3>
+          <TraitRulesEditor :rules="campaign.settings.traits" @change="setTraitRules" />
 
           <h3>Homebrew</h3>
           <label>

@@ -124,10 +124,13 @@ const creationRules = computed<CreationRules>(() => {
   const v = view.value
   if (v.name === 'create' && v.readyFor) {
     const settings = campaigns.find(v.readyFor)?.settings
-    if (settings) return { ...settings }
+    if (settings) return { ...settings, maker: 'gm' }
   }
   const campaign = joinedCampaign.value
-  if (v.name === 'create' && !v.readyFor && campaign) return { ...campaign, homebrew: campaign.homebrew?.id ?? null }
+  if (v.name === 'create' && !v.readyFor && campaign) {
+    const { startingLevels, traits, homebrew } = campaign
+    return { startingLevels, traits, maker: 'player', homebrew: homebrew?.id ?? null }
+  }
   return FREE_CREATION
 })
 

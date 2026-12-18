@@ -250,5 +250,5 @@
     "effects": "+4 Lightning magic, +2 Fire magic, +6 Blue magic, −1 Constitution. The magic crackles off them as a faint glow: Sneaking checks are 3 harder",
     "mods": { "Lightning magic": 4, "Fire magic": 2, "Blue magic": 6, "Constitution": -1 }
   },
-  { "name": "Slowed", "rarity": "curse", "gained": "given", "description": "Every step is a struggle.", "effects": "You always move at half your normal speed: getting anywhere takes twice as long" }
+  { "name": "Slowed", "rarity": "common", "flags": ["obtainable", "curse"], "description": "Every step is a struggle.", "effects": "You always move at half your normal speed: getting anywhere takes twice as long" }
 ]

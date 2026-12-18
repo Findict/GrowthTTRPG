@@ -1,6 +1,7 @@
 import { ref, watch } from 'vue'
-import { DEFAULT_LEVELS, MAX_LEVELS, MIN_LEVELS, TRAIT_DRAW, TRAIT_PICK } from '../data/rules'
+import { DEFAULT_LEVELS, MAX_LEVELS, MIN_LEVELS } from '../data/rules'
 import { copyCharacter, newId } from './character'
+import { checkedTraitRules, DEFAULT_TRAIT_RULES, type TraitRules } from './traitRules'
 import {
   toCampaignDowntime,
   type CampaignDowntime,
@@ -30,58 +31,51 @@ export interface CampaignSettings {
   homebrew: string | null
   /** The levels new characters start with. */
   startingLevels: number
-  /** Draft mode: players draw `traitDraw` random traits and pick `traitPick`. Off: they may pick from all traits too. */
-  traitDraft: boolean
-  traitDraw: number
-  traitPick: number
+  /** How players get their traits: the draft mode, and its numbers. */
+  traits: TraitRules
 }
 
 export const DEFAULT_SETTINGS: CampaignSettings = {
   ownCharacters: true,
   homebrew: null,
   startingLevels: DEFAULT_LEVELS,
-  traitDraft: false,
-  traitDraw: TRAIT_DRAW,
-  traitPick: TRAIT_PICK,
+  traits: DEFAULT_TRAIT_RULES,
 }
 
-/** How many traits can be drawn or picked: a sensible number, whatever a setting or another browser says. */
-export const MAX_TRAIT_DRAW = 30
+/** Older saves had "traitDraw" and "traitPick" instead of trait rules: draw n random traits, pick m. */
+type OldSettings = { traitDraw?: unknown; traitPick?: unknown }
 
 /** Settings from an older save or another browser, made sensible. */
-export function checkedSettings(settings: Partial<CampaignSettings> | undefined): CampaignSettings {
+export function checkedSettings(settings: (Partial<CampaignSettings> & OldSettings) | undefined): CampaignSettings {
   const all = { ...DEFAULT_SETTINGS, ...settings }
-  const whole = (value: unknown, min: number, max: number, fallback: number) => {
-    const n = Math.round(Number(value))
-    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback
-  }
-  const traitDraw = whole(all.traitDraw, 1, MAX_TRAIT_DRAW, TRAIT_DRAW)
+  const n = Math.round(Number(all.startingLevels))
   return {
     ownCharacters: all.ownCharacters !== false,
     homebrew: typeof all.homebrew === 'string' && all.homebrew ? all.homebrew : null,
-    startingLevels: whole(all.startingLevels, MIN_LEVELS, MAX_LEVELS, DEFAULT_LEVELS),
-    traitDraft: all.traitDraft === true,
-    traitDraw,
-    traitPick: whole(all.traitPick, 0, traitDraw, Math.min(TRAIT_PICK, traitDraw)),
+    startingLevels: Number.isFinite(n) ? Math.min(MAX_LEVELS, Math.max(MIN_LEVELS, n)) : DEFAULT_LEVELS,
+    traits: checkedTraitRules(settings?.traits, settings ?? {}),
   }
 }
 
 /** What a campaign sets for making a character. Null levels: the player picks, starting from the usual 2. */
 export interface CreationRules {
   startingLevels: number | null
-  traitDraft: boolean
-  traitDraw: number
-  traitPick: number
+  traits: TraitRules
+  /**
+   * Who makes the character. free: anyone, outside a campaign: draw again as often as you like, or pick from all
+   * traits instead. gm: the GM, making a ready-to-go one: draw again as often as they like. player: a player in a
+   * campaign's lobby: a new draw only when the GM allows a reroll.
+   */
+  maker: 'free' | 'gm' | 'player'
   /** The homebrew dataset's id. */
   homebrew: string | null
 }
 
-/** Outside a campaign. */
+/** Outside a campaign: the usual random draft, draw 10 and pick 3. */
 export const FREE_CREATION: CreationRules = {
   startingLevels: null,
-  traitDraft: false,
-  traitDraw: TRAIT_DRAW,
-  traitPick: TRAIT_PICK,
+  traits: DEFAULT_TRAIT_RULES,
+  maker: 'free',
   homebrew: null,
 }
 

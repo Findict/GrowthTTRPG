@@ -1,13 +1,18 @@
-A starting list of traits: change, add and remove freely. How to hand them out: see [[_Character Creation#Traits|Character Creation]].
+A starting list of traits: change, add and remove freely. How players get them: see [[_Character Creation#Traits|Character Creation]].
+
 Traits are listed from most to least common:
 - **Common** traits are net positive.
 - **Uncommon** traits give a big benefit with a real downside, and come out slightly positive.
-- **Rare** traits can be net negative, but are fun to play and never cripple a character. They should come up less often when drawing.
-- **Legendary** traits are the rarest of all. There are none yet.
+- **Rare** traits can be net negative, but are fun to play and never cripple a character.
+- **Epic** traits are a big positive change, with a major drawback that affects how you play. There are none yet.
+- **Legendary** traits change a character completely, and are mostly positive. They can have drawbacks, but have to come out better than neutral. There are none yet.
 
-Most traits are picked (or drawn) at [[_Character Creation#Traits|character creation]]. Some can't be picked:
-- **Earned** traits are gained in play.
-- **Given** traits are handed to a character by the GM or the world. **[[#Curses]]** are given traits that are purely negative.
+Rarer traits come up less often when drawing, and every trait of the same rarity is as likely as the others. Epic and Legendary traits are exciting, but can upset a character concept: expect few players to want them.
+
+Every trait has one or more **flags**, which say how you can get it:
+- **Draft**: it can come up at [[_Character Creation#Traits|character creation]], drawn or picked. All the traits below are Draft traits, except the [[#Curses|curses]].
+- **Obtainable**: you can get it in play, when the GM gives it.
+- **Curse**: it's wholly negative, and can be lifted: the GM decides when. See [[#Curses]].
 
 Reading the effects:
 - **+2 Strength**: raise that [[Stats|stat]], [[Stats#Magic values|magic value]] or [[Proficiencies|proficiency]] by 2 at the start. Nothing goes below 0.
@@ -33,7 +38,7 @@ Reading the effects:
 | Lucky | Things just tend to work out. | Once a day, reroll one check or one energy die |
 | Gourmand | Lives to eat. | +4 Cooking. Skip a proper meal and all checks are 1 harder until you eat one |
 | Striking | Impossible to forget. | +3 Charisma, −3 Disguise. People remember you, for better or worse |
-| Good Student | Listens closely, and asks the right questions. | A [[Down Time#Tutoring|tutor]] only needs to be 2 levels better than you, instead of 3 |
+| Good Student | Listens closely, and asks the right questions. | A [[Down Time#Tutoring\|tutor]] only needs to be 2 levels better than you, instead of 3 |
 # Uncommon traits
 | Trait | Description | Effects |
 | --- | --- | --- |
@@ -43,7 +48,7 @@ Reading the effects:
 | Frail Genius | Brilliant mind, fragile body. | +4 Intelligence, +3 Wands and staves. −3 Constitution, −2 Strength |
 | Giant | Ducks through every doorway. | +3 Strength, +2 Constitution. −3 Sneaking, −2 Dexterity |
 | Demon-Touched | Met a demon and walked away, but something stuck. | You feel it when [[Demons]] are near: the DM tells you. Demons find you interesting, and people who know your past are uneasy around you |
-| Gifted Talent | Sees something done once, and can do it. | A [[Down Time#Tutoring|tutor]] only needs to be 1 level better than you, instead of 3 |
+| Gifted Talent | Sees something done once, and can do it. | A [[Down Time#Tutoring\|tutor]] only needs to be 1 level better than you, instead of 3 |
 # Rare traits
 | Trait | Description | Effects |
 | --- | --- | --- |
@@ -66,7 +71,7 @@ Traits about fighting with a particular kind of weapon. Draw them together with 
 | Shield-Bearer | Common | Always first in the line. | +3 Shields, +1 Constitution |
 | Wall Guard | Common | Spent years on a city wall with a crossbow. | +3 Crossbows, +1 Perception |
 | Circus-Raised | Common | Juggled knives before they could read. | +3 Thrown weapons, +1 Jumping, +1 Performance |
-| Quick Draw | Common | The weapon is out before anyone saw them reach for it. | Drawing a sheathed weapon costs no die. See [[Weapons#Fighting with your fists|Fighting with your fists]] |
+| Quick Draw | Common | The weapon is out before anyone saw them reach for it. | Drawing a sheathed weapon costs no die. See [[Weapons#Fighting with your fists\|Fighting with your fists]] |
 | Duelist | Uncommon | Fights face to face. Anything else is cowardice. | +3 Swords, +2 Daggers, +1 Dexterity. Won't use ranged weapons: Bows, Crossbows and Thrown weapons stay at 0 |
 | All Offense | Uncommon | Defense is for people who miss. | +3 Axes, +2 Blunt weapons, +1 Strength. Never got the hang of shields: Shields stays at 0 |
 | Dead Eye | Uncommon | Never misses from afar, hates it up close. | +4 Bows, +2 Perception. −2 Strength, −1 Constitution |
@@ -83,14 +88,19 @@ Traits about magic. Draw them together with the rest. For the spells, see [[Spel
 | Crystal Miner | Common | Grew up in the yellow crystal mines. | +2 Yellow magic, +2 Climbing, +1 Constitution |
 | Overflowing | Uncommon | More magic than they can hold in. | +4 Lightning magic, +2 Fire magic, +6 Blue magic, −1 Constitution. The magic crackles off them as a faint glow: Sneaking checks are 3 harder |
 # Curses
-Purely negative traits. They're never drawn or picked: the GM gives them, e.g. for a broken promise or a witch's grudge.
+Wholly negative traits, with the Curse flag. The GM gives them in play, e.g. for a broken promise or a witch's grudge, and decides when one is lifted. A curse can be a Draft trait too, so it could be drawn at character creation, but none of these are.
 
-| Trait | Description | Effects |
-| --- | --- | --- |
-| Slowed | Every step is a struggle. | You always move at half your normal speed: getting anywhere takes twice as long |
+Curses have rarities too:
+- **Common**: ordinary disadvantages that stick around, like being slowed, or tiredness (25% fewer [[Down Time|time units]] in downtime).
+- **Uncommon**: rarer, more magical effects, with greater disadvantages.
+- **Rare**: magical curses with serious drawbacks, often disabling whole actions.
+- **Epic**: major changes and limits to how you play, but there may be some unique advantages.
+- **Legendary**: curses only heard of in stories and tales, poorly documented, and often of mysterious source. They're about 75% negative, with other, positive benefits, and make you rethink how to approach your character. For example, the *Curse of the Gorgon Sun*: light petrifies you, or parts of you. You become a statue in sunlight, and are slowed in the moonlight. But you no longer need light to see: excellent Perception (+8). It's cured once you're entirely starved of light for more than a week.
+
+| Curse | Rarity | Description | Effects |
+| --- | --- | --- | --- |
+| Slowed | Common | Every step is a struggle. | You always move at half your normal speed: getting anywhere takes twice as long |
 
 > [!question] Not decided yet
-> - How traits are earned.
-> - How a curse is lifted.
-> - Whether legendary traits can be drawn, or only earned.
+> - What earns an Obtainable trait in play.
 > - What half speed means in a fight.

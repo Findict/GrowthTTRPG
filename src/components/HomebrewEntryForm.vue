@@ -7,6 +7,7 @@ import { MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, STAT_NAMES } from '../data/load'
 import { GAME_PERSONALITIES } from '../data/personalities'
 import { DIE_SIZES, MAX_DICE, RARITIES } from '../data/rules'
 import { GAME_SPELLS, SPELL_GROUPS } from '../data/spells'
+import { oldFlags, sortedFlags, TRAIT_FLAGS } from '../data/traits'
 import { FISTS, GAME_WEAPONS } from '../data/weapons'
 import { formatJson } from '../logic/files'
 import { entryProblems, namedData, type Homebrew, type HomebrewKind, type RawEntry } from '../logic/homebrew'
@@ -46,7 +47,8 @@ interface Form {
   description: string
   // Traits
   rarity: string
-  gained: string
+  /** Draft, obtainable, curse. */
+  flags: string[]
   effects: string
   mods: Record<string, number>
   fixed: Record<string, number>
@@ -142,8 +144,11 @@ function formFrom(raw: RawEntry): Form {
   return {
     name: text(raw.name),
     description: text(raw.description),
-    rarity: text(raw.rarity) || 'common',
-    gained: text(raw.gained) || 'picked',
+    // An older file's curse was a rarity: now it's a Common trait with the Curse flag.
+    rarity: raw.rarity === 'curse' ? 'common' : text(raw.rarity) || 'common',
+    flags: Array.isArray(raw.flags)
+      ? sortedFlags(raw.flags.filter((flag): flag is string => typeof flag === 'string'))
+      : oldFlags(text(raw.gained) || null, raw.rarity === 'curse'),
     effects: text(raw.effects),
     mods: amounts(raw.mods),
     fixed: amounts(raw.fixed),
@@ -205,7 +210,9 @@ function entryFrom(form: Form): RawEntry {
       if (Object.keys(form.mods).length) entry.mods = form.mods
       if (Object.keys(form.fixed).length) entry.fixed = form.fixed
       if (form.bonusDice.length) entry.bonusDice = form.bonusDice
-      if (form.gained !== 'picked') entry.gained = form.gained
+      // Left out: only Draft, the usual.
+      const flags = sortedFlags(form.flags)
+      if (flags.length !== 1 || flags[0] !== 'draft') entry.flags = flags
       return entry
     }
     case 'backgrounds':
@@ -414,15 +421,17 @@ function moveAction(index: number, by: number) {
               <option v-for="r in RARITIES" :key="r.rarity" :value="r.rarity">{{ r.label }}</option>
             </select>
           </label>
-          <label>
-            How you get it
-            <select v-model="form.gained">
-              <option value="picked">Picked or drawn at character creation</option>
-              <option value="earned">Earned in play</option>
-              <option value="given">Given by the GM or the world</option>
-            </select>
-          </label>
         </div>
+        <fieldset class="trait-flags">
+          <legend>Flags</legend>
+          <label v-for="f in TRAIT_FLAGS" :key="f.flag" class="inline">
+            <input v-model="form.flags" type="checkbox" :value="f.flag" />
+            <strong>{{ f.label }}</strong> <span class="muted small">{{ f.help }}</span>
+          </label>
+          <p v-if="form.flags.length === 0" class="small warning">
+            With no flags, nobody can get this trait: not at character creation, and not in play.
+          </p>
+        </fieldset>
         <label>
           Description
           <input v-model="form.description" />

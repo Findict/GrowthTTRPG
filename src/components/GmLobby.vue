@@ -2,14 +2,19 @@
 import { computed, reactive, ref } from 'vue'
 import type { CampaignTab } from './CampaignView.vue'
 import DowntimeHost from './DowntimeHost.vue'
+import GiveMenu from './GiveMenu.vue'
 import HelpButton from './HelpButton.vue'
+import TraitChips from './TraitChips.vue'
+import { findTrait } from '../data/traits'
 import { useCampaigns } from '../logic/campaigns'
 import { describeDice } from '../logic/dice'
-import { closeLobby, hosted, joinLink, sendCharacter, type OfferKind } from '../logic/lobby'
+import { answerReroll, closeLobby, hosted, joinLink, sendCharacter, type OfferKind } from '../logic/lobby'
 import { describeTime } from '../logic/time'
+import type { Trait } from '../types'
 
 // The GM's open lobby: its code, who's in, the characters they brought, and giving them characters: a ready-to-go
-// one, or the GM's copy of one, to help them recover it.
+// one, or the GM's copy of one, to help them recover it. Also giving the characters they brought traits in play,
+// and answering a player who asks for a reroll of their traits.
 
 const emit = defineEmits<{
   back: []
@@ -72,6 +77,12 @@ function send(playerId: string) {
     ? `Sent ${name}: they choose whether to save it.`
     : "Couldn't send it: they're not connected."
 }
+
+/** The give menu, open for these players. */
+const giving = reactive<Record<string, boolean>>({})
+
+/** The traits a player asking for a reroll drew. */
+const drawnTraits = (names: string[]) => names.map(findTrait).filter((trait): trait is Trait => trait !== undefined)
 
 function setOwnCharacters(event: Event) {
   if (hosted.value) setSettings(hosted.value.campaignId, { ownCharacters: (event.target as HTMLInputElement).checked })
@@ -151,6 +162,28 @@ function close() {
               </button>
               <span v-else class="muted small">No character yet</span>
             </div>
+            <div v-if="player.connected && player.reroll" class="reroll-request stack">
+              <p class="small">
+                <strong>{{ player.name }}</strong> asks for a reroll of the traits they drew:
+              </p>
+              <TraitChips :traits="drawnTraits(player.reroll)" />
+              <div class="row wrap">
+                <button type="button" class="small primary" @click="answerReroll(player.id, true)">Allow a reroll</button>
+                <button type="button" class="small" @click="answerReroll(player.id, false)">Say no</button>
+              </div>
+            </div>
+            <template v-if="player.connected && copyOf(player.characterId)">
+              <div class="row wrap">
+                <button type="button" class="small" :aria-expanded="!!giving[player.id]" @click="giving[player.id] = !giving[player.id]">
+                  {{ giving[player.id] ? 'Done giving' : 'Give traits…' }}
+                </button>
+              </div>
+              <GiveMenu
+                v-if="giving[player.id]"
+                :player-id="player.id"
+                :character="copyOf(player.characterId)!.character"
+              />
+            </template>
             <div
               v-if="player.connected && campaign && (campaign.ready.length || campaign.characters.length)"
               class="row wrap send-copy"

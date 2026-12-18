@@ -97,8 +97,12 @@ function summary(entry: RawEntry): string {
     }
     case 'spells':
       return [entry.group, amounts(entry.needs) && `needs ${amounts(entry.needs)}`].filter(Boolean).join(' · ')
-    case 'traits':
-      return [entry.rarity, entry.effects].filter(Boolean).join(' · ')
+    case 'traits': {
+      // An older file's curse was a rarity of its own: it reads as a Common curse.
+      const curse = entry.rarity === 'curse' || (Array.isArray(entry.flags) && entry.flags.includes('curse'))
+      const rarity = entry.rarity === 'curse' ? 'common' : entry.rarity
+      return [curse ? `${rarity} curse` : rarity, entry.effects].filter(Boolean).join(' · ')
+    }
     case 'backgrounds':
       return [entry.kind, amounts(entry.mods)].filter(Boolean).join(' · ')
     case 'creatures': {

@@ -68,26 +68,34 @@ export const MEDICAL_KITS: { name: string; easier: number }[] = [
   { name: 'Professional kit', easier: 10 },
 ]
 
-/** Recommended: draw 10 random traits, pick 3. */
+// How players get their traits at character creation: the draft modes (logic/traitRules), and their defaults.
+// Each is a campaign setting (Rules/Characters/Character Creation/_Character Creation#Traits).
+
+/** Random draft, the usual way: draw 10 random traits, pick 3. */
 export const TRAIT_DRAW = 10
 export const TRAIT_PICK = 3
-
-/** How likely a trait is to be drawn. Rarer traits come up less often; curses never. */
-export const RARITY_WEIGHT: Record<TraitRarity, number> = {
-  common: 3,
-  uncommon: 2,
-  rare: 1,
-  legendary: 0.5,
-  curse: 0,
-}
+/** Pick from all: pick 3 from every Draft trait. */
+export const TRAIT_PICK_FROM_ALL = 3
+/** Rarity separated draft: draw this many of each rarity, and pick 3 of them all. */
+export const TRAIT_RARITY_DRAFT: Record<TraitRarity, number> = { common: 8, uncommon: 5, rare: 3, epic: 2, legendary: 1 }
+export const TRAIT_RARITY_PICK = 3
+/** Random draw: 3 random traits, no choice. */
+export const TRAIT_RANDOM_COUNT = 3
+/** Random rarity draw: this many random traits of each rarity, no choice. */
+export const TRAIT_RARITY_DRAW: Record<TraitRarity, number> = { common: 4, uncommon: 2, rare: 1, epic: 0, legendary: 0 }
+/**
+ * The chance of each trait, by rarity, in percent. In Total random, each trait's own chance of being given; in the
+ * random draft and draw, how likely each trait is to be drawn, compared to the others.
+ */
+export const TRAIT_CHANCES: Record<TraitRarity, number> = { common: 5, uncommon: 2, rare: 0.8, epic: 0.3, legendary: 0.1 }
 
 /** The order traits are listed in, with the name shown for each rarity. */
 export const RARITIES: { rarity: TraitRarity; label: string }[] = [
   { rarity: 'common', label: 'Common' },
   { rarity: 'uncommon', label: 'Uncommon' },
   { rarity: 'rare', label: 'Rare' },
+  { rarity: 'epic', label: 'Epic' },
   { rarity: 'legendary', label: 'Legendary' },
-  { rarity: 'curse', label: 'Curse' },
 ]
 
 /** Extra points at character creation (Rules/Characters/Character Creation/_Character Creation#Extra points). */

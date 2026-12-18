@@ -12,6 +12,8 @@ import {
 } from './downtime'
 import { findHomebrew, forPlayers, keepReceived, toHomebrew, type Homebrew } from './homebrew'
 import { useCharacters } from './storage'
+import type { TraitRules } from './traitRules'
+import { findTrait, isCurse } from '../data/traits'
 import type { Character } from '../types'
 
 // GM mode: lobbies, browser to browser (WebRTC, through PeerJS).
@@ -20,7 +22,7 @@ import type { Character } from '../types'
 // between them. To use another PeerJS server, change PEER_OPTIONS.
 
 /** Raise when the messages change: a player and a GM on different versions can't play together. */
-const PROTOCOL = 4
+const PROTOCOL = 5
 
 /** The public PeerJS server by default. Another one: { host: 'peer.example.com', port: 443, secure: true }. */
 const PEER_OPTIONS = { debug: 1 }
@@ -63,6 +65,8 @@ type ToGm =
   | { type: 'character'; character: Character | null }
   /** Something they did in the downtime going on, with the character they brought. */
   | { type: 'downtime'; act: DowntimeAct }
+  /** Asking the GM for a new draw of traits, for a character they're making: the traits they drew. */
+  | { type: 'reroll'; traits: string[] }
 
 /** What players see of the campaign. Sent when they join, and again whenever it changes. */
 export interface CampaignInfo {
@@ -73,9 +77,7 @@ export interface CampaignInfo {
   ownCharacters: boolean
   /** For making characters: see CampaignSettings. */
   startingLevels: number
-  traitDraft: boolean
-  traitDraw: number
-  traitPick: number
+  traits: TraitRules
   /** The campaign's homebrew dataset, but for its creatures and personalities: players' characters are made with it. */
   homebrew: Homebrew | null
   /** The lore entries the GM shows players: their encyclopedia. */
@@ -93,6 +95,13 @@ type ToPlayer =
   | { type: 'offer'; kind: OfferKind; character: Character; savedAt: string }
   /** The downtime going on, as they see it; null when there's none. Sent again on every change. */
   | { type: 'downtime'; downtime: DowntimeInfo | null }
+  /** The GM's answer to a reroll: they may draw their traits again, or not. */
+  | { type: 'reroll'; allowed: boolean }
+  /** The GM gives a character a trait, takes one they gave away again, or lifts a curse. */
+  | { type: 'trait'; change: TraitChange; characterId: string; trait: string }
+
+/** Giving a trait, taking one the GM gave back, or lifting a curse. */
+export type TraitChange = 'give' | 'take' | 'lift'
 
 function campaignInfo(campaign: Campaign): CampaignInfo {
   return {
@@ -101,9 +110,7 @@ function campaignInfo(campaign: Campaign): CampaignInfo {
     description: campaign.description,
     ownCharacters: campaign.settings.ownCharacters,
     startingLevels: campaign.settings.startingLevels,
-    traitDraft: campaign.settings.traitDraft,
-    traitDraw: campaign.settings.traitDraw,
-    traitPick: campaign.settings.traitPick,
+    traits: campaign.settings.traits,
     homebrew: forPlayers(findHomebrew(campaign.settings.homebrew)),
     lore: sharedLore(campaign),
   }
@@ -114,17 +121,15 @@ function readCampaignInfo(value: unknown): CampaignInfo {
   const info = (value ?? {}) as Partial<CampaignInfo>
   const kinds = LORE_KINDS.map((k) => k.kind as string)
   const lore = Array.isArray(info.lore) ? info.lore : []
-  const { ownCharacters, startingLevels, traitDraft, traitDraw, traitPick } = info
-  const settings = checkedSettings({ ownCharacters, startingLevels, traitDraft, traitDraw, traitPick })
+  const { ownCharacters, startingLevels, traits } = info
+  const settings = checkedSettings({ ownCharacters, startingLevels, traits })
   return {
     id: String(info.id ?? ''),
     name: String(info.name ?? ''),
     description: String(info.description ?? ''),
     ownCharacters: settings.ownCharacters,
     startingLevels: settings.startingLevels,
-    traitDraft: settings.traitDraft,
-    traitDraw: settings.traitDraw,
-    traitPick: settings.traitPick,
+    traits: settings.traits,
     homebrew: toHomebrew(info.homebrew),
     lore: lore
       .filter((entry) => typeof entry === 'object' && entry !== null)
@@ -183,6 +188,8 @@ export interface LobbyPlayer {
   connected: boolean
   /** The character they brought. The GM's copy is kept in the campaign. */
   characterId: string | null
+  /** Asking for a new draw of traits: the traits they drew. Null: not asking. */
+  reroll: string[] | null
 }
 
 export interface HostedLobby {
@@ -266,7 +273,7 @@ function welcomePlayer(lobby: HostedLobby, connection: DataConnection) {
       const name = String(message.player ?? '').trim().slice(0, 40) || 'Player'
       // Someone rejoining: their old, disconnected row goes.
       lobby.players = lobby.players.filter((p) => p.connected || p.name !== name)
-      lobby.players.push({ id, name, connected: true, characterId: null })
+      lobby.players.push({ id, name, connected: true, characterId: null, reroll: null })
       player = lobby.players[lobby.players.length - 1]
       playerConnections.set(id, connection)
       const campaign = useCampaigns().find(lobby.campaignId)
@@ -280,6 +287,9 @@ function welcomePlayer(lobby: HostedLobby, connection: DataConnection) {
       }
     } else if (message?.type === 'downtime' && player) {
       takeDowntimeAct(lobby, player, message.act)
+    } else if (message?.type === 'reroll' && player) {
+      const traits = Array.isArray(message.traits) ? message.traits : []
+      player.reroll = traits.slice(0, 60).map((name) => String(name).slice(0, 80))
     }
   })
 
@@ -322,6 +332,26 @@ export function sendCharacter(playerId: string, kind: OfferKind, characterId: st
     }
     send(connection, { type: 'offer', kind, character, savedAt: now })
   }
+  return true
+}
+
+/** The GM's answer to a player asking for a new draw of traits. */
+export function answerReroll(playerId: string, allowed: boolean) {
+  const player = hosted.value?.players.find((p) => p.id === playerId)
+  if (player) player.reroll = null
+  const connection = playerConnections.get(playerId)
+  if (connection) send(connection, { type: 'reroll', allowed })
+}
+
+/**
+ * Gives the character a player brought a trait, takes one the GM gave back, or lifts a curse. The player's app makes
+ * the change, and sends the character back: the GM's copy changes then. False: they're not connected.
+ */
+export function changeTrait(playerId: string, change: TraitChange, trait: string): boolean {
+  const player = hosted.value?.players.find((p) => p.id === playerId)
+  const connection = playerConnections.get(playerId)
+  if (!player?.characterId || !connection?.open) return false
+  send(connection, { type: 'trait', change, characterId: player.characterId, trait })
   return true
 }
 
@@ -413,6 +443,10 @@ export interface JoinedLobby {
   offers: { kind: OfferKind; character: Character; savedAt: string }[]
   /** The downtime going on, for the character brought. */
   downtime: DowntimeInfo | null
+  /** Asking the GM for a new draw of traits, and their answer. Null: not asking. */
+  reroll: 'asked' | 'allowed' | 'refused' | null
+  /** What the GM changed on their characters, e.g. a trait given: shown until they close it. */
+  news: string[]
 }
 
 /** The lobby this browser joined, as a player. One at a time. */
@@ -434,6 +468,8 @@ export function joinLobby(code: string, player: string, characterId: string | nu
     characterId,
     offers: [],
     downtime: null,
+    reroll: null,
+    news: [],
   })
   joined.value = lobby
   const peer = new Peer(PEER_OPTIONS)
@@ -478,6 +514,10 @@ export function joinLobby(code: string, player: string, characterId: string | nu
         })
       } else if (message?.type === 'downtime') {
         lobby.downtime = readDowntimeInfo(message.downtime)
+      } else if (message?.type === 'reroll') {
+        if (lobby.reroll === 'asked') lobby.reroll = message.allowed === true ? 'allowed' : 'refused'
+      } else if (message?.type === 'trait') {
+        takeTraitChange(lobby, message.change, String(message.characterId ?? ''), String(message.trait ?? ''))
       }
     })
     connection.on('close', () => {
@@ -570,6 +610,43 @@ export function acceptOffer(index: number) {
 
 export function declineOffer(index: number) {
   joined.value?.offers.splice(index, 1)
+}
+
+/** A trait the GM gave, took back or lifted (a curse): changed on the character, and they're told. */
+function takeTraitChange(lobby: JoinedLobby, change: unknown, characterId: string, trait: string) {
+  const character = findCharacter(characterId)
+  if (!character || !trait || (change !== 'give' && change !== 'take' && change !== 'lift')) return
+  const has = character.traits.includes(trait)
+  if (change === 'give' ? has : !has) return
+  const given = character.givenTraits ?? []
+  const name = character.name || 'your character'
+  if (change === 'give') {
+    saveCharacter({ ...character, traits: [...character.traits, trait], givenTraits: [...given, trait] })
+    const curse = findTrait(trait)
+    lobby.news.push(curse && isCurse(curse) ? `Your GM put the curse ${trait} on ${name}.` : `Your GM gave ${name} the trait ${trait}.`)
+  } else {
+    const without = (names: string[]) => names.filter((n) => n !== trait)
+    saveCharacter({ ...character, traits: without(character.traits), givenTraits: without(given) })
+    lobby.news.push(change === 'lift' ? `Your GM lifted the curse ${trait} from ${name}.` : `Your GM took the trait ${trait} from ${name}.`)
+  }
+}
+
+export function dismissNews(index: number) {
+  joined.value?.news.splice(index, 1)
+}
+
+/** Asks the GM for a new draw of traits, showing them the traits drawn. False: not connected. */
+export function askReroll(traits: string[]): boolean {
+  const lobby = joined.value
+  if (!lobby || lobby.status !== 'joined' || !gmConnection?.open) return false
+  send(gmConnection, { type: 'reroll', traits })
+  lobby.reroll = 'asked'
+  return true
+}
+
+/** The reroll the GM allowed is used, or the answer is read: back to not asking. */
+export function clearReroll() {
+  if (joined.value) joined.value.reroll = null
 }
 
 /** The downtime from the GM: the parts players need, checked, since it comes from another browser. */
