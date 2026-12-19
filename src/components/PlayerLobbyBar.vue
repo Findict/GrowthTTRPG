@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { acceptOffer, declineOffer, joined, leaveLobby, rejoinLobby } from '../logic/lobby'
+import { acceptOffer, declineOffer, dismissNews, joined, leaveLobby, rejoinLobby } from '../logic/lobby'
 import { useCharacters } from '../logic/storage'
 import { describeTime } from '../logic/time'
 
-// A player in a lobby: where they are, the character they bring, and characters the GM sent.
+// A player in a lobby: where they are, the character they bring, characters the GM sent, and what the GM changed on
+// their characters, like a trait given.
 
 const emit = defineEmits<{ pick: []; encyclopedia: []; downtime: []; left: [] }>()
 
@@ -64,6 +65,14 @@ function leave() {
     <p v-if="joined.status === 'lost'" class="small lobby-bar-error">
       The GM's lobby closed, or the connection dropped. Rejoin when the GM is back.
     </p>
+
+    <!-- What the GM changed: a trait given or taken, a curse lifted -->
+    <div v-for="(text, index) in joined.news" :key="`${index}-${text}`" class="lobby-offer" role="status">
+      <span>{{ text }}</span>
+      <span class="lobby-bar-actions">
+        <button type="button" class="small" @click="dismissNews(index)">OK</button>
+      </span>
+    </div>
 
     <!-- Characters the GM sent: a ready-to-go one, or their copy of one, to recover it -->
     <div v-for="(offer, index) in joined.offers" :key="`${offer.character.id}-${offer.savedAt}`" class="lobby-offer">

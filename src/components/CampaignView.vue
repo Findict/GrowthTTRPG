@@ -4,11 +4,17 @@ import CampaignCharacters from './CampaignCharacters.vue'
 import CampaignDowntime from './CampaignDowntime.vue'
 import CampaignEncounters from './CampaignEncounters.vue'
 import CampaignLore from './CampaignLore.vue'
-import { MAX_LEVELS, MIN_LEVELS } from '../data/rules'
-import { MAX_TRAIT_DRAW, useCampaigns, type CampaignSettings } from '../logic/campaigns'
+import { DEFAULT_LEVELS, MAX_LEVELS, MIN_LEVELS } from '../data/rules'
+import { campaignRuleset, useCampaigns, type CampaignSettings } from '../logic/campaigns'
+import { campaignFile, campaignFileName, EXPORTS, readExport, type ExportKind } from '../logic/exports'
+import { download } from '../logic/files'
+import { isStandard, shortHash } from '../logic/rulesets'
+import { DEFAULT_TRAIT_RULES } from '../logic/traitRules'
 import ImportChoice from './ImportChoice.vue'
+import TraitRulesEditor from './TraitRulesEditor.vue'
 import { findHomebrew, readImport, useHomebrew, type HomebrewKind, type ImportedData } from '../logic/homebrew'
 import { closeLobby, hosted, hostLobby } from '../logic/lobby'
+import type { TraitRules } from '../logic/traitRules'
 
 // One campaign, for the GM, in tabs: its lobby and settings, its characters, its lore, encounters (draft) and
 // downtime.
@@ -63,12 +69,12 @@ function setOwnCharacters(event: Event) {
   setSettings(props.id, { ownCharacters: (event.target as HTMLInputElement).checked })
 }
 
-function setTraitDraft(event: Event) {
-  setSettings(props.id, { traitDraft: (event.target as HTMLInputElement).checked })
+function setTraitRules(change: Partial<TraitRules>) {
+  if (campaign.value) setSettings(props.id, { traits: { ...campaign.value.settings.traits, ...change } })
 }
 
 /** A number setting. Out of range, it's set to the nearest that works, and the field shows that. */
-function setNumber(key: 'startingLevels' | 'traitDraw' | 'traitPick', event: Event) {
+function setNumber(key: 'startingLevels', event: Event) {
   const input = event.target as HTMLInputElement
   setSettings(props.id, { [key]: Number(input.value) } as Partial<CampaignSettings>)
   if (campaign.value) input.value = String(campaign.value.settings[key])
@@ -107,6 +113,51 @@ function finishImport(replace: boolean) {
   const dataset = importAsDataset(pendingImport.value.imported, pendingImport.value.fileName, replace)
   pendingImport.value = null
   setSettings(props.id, { homebrew: dataset.id })
+}
+
+// ---------- The ruleset, files, and loading rules ----------
+
+const ruleset = computed(() => (campaign.value ? campaignRuleset(campaign.value) : null))
+
+function exportFile(kind: ExportKind) {
+  if (campaign.value) download(campaignFileName(campaign.value, kind), campaignFile(campaign.value, kind))
+}
+
+const { adopt } = useHomebrew()
+const rulesInput = ref<HTMLInputElement | null>(null)
+const rulesMessage = ref('')
+const rulesError = ref('')
+
+const REPLACE_RULES =
+  "It sets this campaign's starting levels, how traits are handed out, and its homebrew. Characters made for the old rules need your approval to join, unless they're in play here already."
+
+function useStandard() {
+  if (!confirm(`Use the Standard rules? ${REPLACE_RULES}`)) return
+  setSettings(props.id, { startingLevels: DEFAULT_LEVELS, traits: DEFAULT_TRAIT_RULES, homebrew: null })
+  rulesMessage.value = 'This campaign has the Standard rules now: no homebrew.'
+  rulesError.value = ''
+}
+
+/** Rules from a ruleset, homebrew or campaign file: its settings for new characters, and its homebrew. */
+async function onLoadRules(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const read = readExport(await file.text())
+  if ('error' in read) {
+    rulesError.value = read.error
+    rulesMessage.value = ''
+    return
+  }
+  if (!confirm(`Use the rules from ${read.name}? ${REPLACE_RULES}`)) return
+  const dataset = read.dataset ? adopt(read.dataset) : null
+  const { startingLevels, traits } = read.settings
+  setSettings(props.id, { startingLevels, traits, homebrew: dataset?.id ?? null })
+  rulesError.value = ''
+  const brew = dataset ? ` Its homebrew is in Homebrew as ${dataset.name}: add your creatures and the like there.` : ''
+  const changed = read.changed ? ' The file was changed by hand: these are the rules it has now.' : ''
+  rulesMessage.value = `This campaign has the rules from ${read.name} now.${brew}${changed}`
 }
 
 function openLobby() {
@@ -200,42 +251,9 @@ function deleteCampaign() {
           <p class="muted small">
             A normal campaign starts at 2 (2d4 or 1d6), some at 3. Players can't change it when they make a character.
           </p>
-          <label class="inline">
-            <input type="checkbox" :checked="campaign.settings.traitDraft" @change="setTraitDraft" />
-            Draft mode: players draw random traits, once, and pick from those
-          </label>
-          <div class="row wrap">
-            <label class="inline">
-              Draw
-              <input
-                class="narrow"
-                type="number"
-                min="1"
-                :max="MAX_TRAIT_DRAW"
-                :value="campaign.settings.traitDraw"
-                @change="setNumber('traitDraw', $event)"
-              />
-            </label>
-            <label class="inline">
-              pick
-              <input
-                class="narrow"
-                type="number"
-                min="0"
-                :max="campaign.settings.traitDraw"
-                :value="campaign.settings.traitPick"
-                @change="setNumber('traitPick', $event)"
-              />
-              traits
-            </label>
-          </div>
-          <p class="muted small">
-            {{
-              campaign.settings.traitDraft
-                ? `Players draw ${campaign.settings.traitDraw} traits once, and pick ${campaign.settings.traitPick} of them.`
-                : `Players pick ${campaign.settings.traitPick} traits. Drawing ${campaign.settings.traitDraw} is recommended to them, but they can also pick from all traits.`
-            }}
-          </p>
+
+          <h3>Traits</h3>
+          <TraitRulesEditor :rules="campaign.settings.traits" @change="setTraitRules" />
 
           <h3>Homebrew</h3>
           <label>
@@ -269,6 +287,38 @@ function deleteCampaign() {
             Players get it with the campaign (but for the creatures and personalities), and the characters they make for
             it use it. Make and change datasets in Homebrew, from the GM menu.
           </p>
+
+          <h3>Ruleset</h3>
+          <p v-if="ruleset">
+            <strong>{{ isStandard(ruleset.hash) ? 'The Standard rules' : 'Its own rules' }}</strong>
+            <span class="muted small"> · {{ shortHash(ruleset.hash) }}</span>
+          </p>
+          <p class="muted small">
+            The ruleset is how characters are made here: the starting levels, how traits are handed out, and what the
+            homebrew gives at character creation (Draft traits, backgrounds, and the weapons and spells that can be
+            picked at the start). Players can bring characters made with it, and any already in play here. Others need
+            your yes: they get a copy, without what this campaign doesn't have. Changing any of that makes a new ruleset.
+          </p>
+          <div class="row wrap">
+            <button type="button" class="small" @click="useStandard">Use the Standard rules</button>
+            <button type="button" class="small" @click="rulesInput?.click()">Load rules from a file</button>
+            <input ref="rulesInput" type="file" accept=".json,application/json" hidden @change="onLoadRules" />
+          </div>
+          <p class="muted small">A ruleset, homebrew or campaign file: its settings for new characters, and its homebrew.</p>
+          <p v-if="rulesMessage" class="small" role="status">{{ rulesMessage }}</p>
+          <p v-if="rulesError" class="small error" role="alert">{{ rulesError }}</p>
+        </div>
+
+        <div class="panel stack">
+          <div class="panel-head">
+            <h2>Files</h2>
+          </div>
+          <ul class="export-list">
+            <li v-for="e in EXPORTS" :key="e.kind">
+              <button type="button" class="small" @click="exportFile(e.kind)">Download the {{ e.label.toLowerCase() }}</button>
+              <span class="muted small">{{ e.help }}</span>
+            </li>
+          </ul>
         </div>
 
         <div class="panel stack">

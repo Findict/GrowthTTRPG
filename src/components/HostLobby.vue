@@ -4,6 +4,7 @@ import HelpButton from './HelpButton.vue'
 import { useCampaigns } from '../logic/campaigns'
 import { findHomebrew } from '../logic/homebrew'
 import { hostLobby } from '../logic/lobby'
+import { describeTraitRules, modeLabel } from '../logic/traitRules'
 
 // Hosting a lobby: pick the campaign to run, and open it. (One that's open already goes straight to the lobby.)
 
@@ -26,14 +27,14 @@ watch(
 
 const picked = computed(() => campaigns.value.find((campaign) => campaign.id === toHost.value))
 
-/** What players get, in short: "Own characters · 2 levels · draft mode: draw 10, pick 3 · homebrew: Sea Raiders". */
+/** What players get, in short: "Own characters · 2 levels · traits: random draft, draw 10 … · homebrew: Sea Raiders". */
 const summary = computed(() => {
   const s = picked.value?.settings
   if (!s) return ''
   const parts = [
     s.ownCharacters ? 'own characters allowed' : 'only the characters you give them',
     `new characters start at ${s.startingLevels} levels`,
-    s.traitDraft ? `draft mode: draw ${s.traitDraw} traits, pick ${s.traitPick}` : `pick ${s.traitPick} traits`,
+    `traits: ${modeLabel(s.traits.mode).toLowerCase()}, ${describeTraitRules(s.traits)}`,
   ]
   if (s.homebrew) parts.push(`homebrew: ${findHomebrew(s.homebrew)?.name ?? 'missing'}`)
   return parts.join(' · ')

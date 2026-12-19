@@ -29,8 +29,8 @@
   --common: #56677c;
   --uncommon: #77478b;
   --rare: #a35718;
+  --epic: #a3224f;
   --legendary: #d39b12;
-  --curse: #1c1714;
   --blue-magic: #3f6fae;
   --green-magic: #4d7c38;
   --yellow-magic: #b38a1f;
@@ -546,13 +546,16 @@ ul.trait-grid {
   border-left-color: var(--rare);
 }
 
+.trait.epic {
+  border-left-color: var(--epic);
+}
+
 .trait.legendary {
   border-left-color: var(--legendary);
 }
 
-/* Curses: a dark edge and a greyed, smudged card */
+/* Curses: a greyed, smudged card, with their rarity's edge */
 .trait.curse {
-  border-left-color: var(--curse);
   background-image:
     var(--grain),
     radial-gradient(ellipse at 50% 40%, #e2dccd 0%, #cfc6b0 60%, #a99f88 100%);
@@ -598,13 +601,92 @@ ul.trait-chips {
   border-left-color: var(--rare);
 }
 
+.chip.epic {
+  border-left-color: var(--epic);
+}
+
 .chip.legendary {
   border-left-color: var(--legendary);
 }
 
 .chip.curse {
-  border-left-color: var(--curse);
   background: rgba(60, 50, 40, 0.18);
+}
+
+/* Campaign settings: a number for each rarity. Homebrew: a trait's flags. */
+
+fieldset.rarity-numbers,
+fieldset.trait-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.5rem 0.8rem 0.7rem;
+}
+
+fieldset.trait-flags {
+  flex-direction: column;
+}
+
+fieldset.rarity-numbers legend,
+fieldset.trait-flags legend {
+  font-size: 0.9rem;
+  padding: 0 0.3rem;
+}
+
+/* The GM's lobby: a player asking for a reroll of their traits, and giving traits in play */
+
+.reroll-request {
+  border-left: 3px solid var(--gold);
+  padding: 0.4rem 0 0.4rem 0.8rem;
+}
+
+.give-menu {
+  border-left: 3px solid var(--line);
+  padding: 0.2rem 0 0.2rem 0.8rem;
+}
+
+ul.give-held li {
+  align-items: center;
+}
+
+/* A player's drafts, and renaming a character in play */
+
+.character-list li.draft {
+  outline: 1.5px dashed rgba(95, 75, 45, 0.45);
+  outline-offset: -7px;
+}
+
+.rename-form {
+  align-items: end;
+}
+
+/* Rulesets, and a campaign's files */
+
+ul.ruleset-list,
+ul.export-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+ul.ruleset-list li + li {
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+}
+
+ul.ruleset-list p {
+  margin: 0.2rem 0 0;
+}
+
+ul.export-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
 }
 
 /* Stats */

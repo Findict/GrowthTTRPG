@@ -53,6 +53,29 @@ export function copyCharacter(character: Character): Character {
   return JSON.parse(JSON.stringify(character)) as Character
 }
 
+/**
+ * In play in a campaign: tagged with it (logic/lobby). Only its name can change, then: playing and the GM change the
+ * rest. A character that isn't is a draft: a template, edited freely, that can't be played. A copy of it can be.
+ */
+export function isInPlay(character: Character): boolean {
+  return character.campaign !== undefined
+}
+
+/**
+ * A new character from another, as it was at character creation: a new id, and nothing from play (the traits the GM
+ * gave, downtime, being given or in play).
+ */
+export function freshCopy(character: Character): Character {
+  const copy = copyCharacter(character)
+  const given = new Set(copy.givenTraits ?? [])
+  copy.traits = copy.traits.filter((name) => !given.has(name))
+  for (const key of ['givenTraits', 'known', 'learning', 'experience', 'gained', 'givenBy', 'studiedWeapons', 'campaign'] as const) {
+    delete copy[key]
+  }
+  const now = new Date().toISOString()
+  return { ...copy, id: newId(), createdAt: now, updatedAt: now }
+}
+
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 /**

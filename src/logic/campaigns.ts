@@ -1,6 +1,9 @@
 import { ref, watch } from 'vue'
-import { DEFAULT_LEVELS, MAX_LEVELS, MIN_LEVELS, TRAIT_DRAW, TRAIT_PICK } from '../data/rules'
+import { DEFAULT_LEVELS, MAX_LEVELS, MIN_LEVELS } from '../data/rules'
 import { copyCharacter, newId } from './character'
+import { findHomebrew } from './homebrew'
+import { rulesetFor, STANDARD_RULESET, type Ruleset } from './rulesets'
+import { checkedTraitRules, DEFAULT_TRAIT_RULES, type TraitRules } from './traitRules'
 import {
   toCampaignDowntime,
   type CampaignDowntime,
@@ -30,59 +33,53 @@ export interface CampaignSettings {
   homebrew: string | null
   /** The levels new characters start with. */
   startingLevels: number
-  /** Draft mode: players draw `traitDraw` random traits and pick `traitPick`. Off: they may pick from all traits too. */
-  traitDraft: boolean
-  traitDraw: number
-  traitPick: number
+  /** How players get their traits: the draft mode, and its numbers. */
+  traits: TraitRules
 }
 
 export const DEFAULT_SETTINGS: CampaignSettings = {
   ownCharacters: true,
   homebrew: null,
   startingLevels: DEFAULT_LEVELS,
-  traitDraft: false,
-  traitDraw: TRAIT_DRAW,
-  traitPick: TRAIT_PICK,
+  traits: DEFAULT_TRAIT_RULES,
 }
 
-/** How many traits can be drawn or picked: a sensible number, whatever a setting or another browser says. */
-export const MAX_TRAIT_DRAW = 30
+/** Older saves had "traitDraw" and "traitPick" instead of trait rules: draw n random traits, pick m. */
+type OldSettings = { traitDraw?: unknown; traitPick?: unknown }
 
 /** Settings from an older save or another browser, made sensible. */
-export function checkedSettings(settings: Partial<CampaignSettings> | undefined): CampaignSettings {
+export function checkedSettings(settings: (Partial<CampaignSettings> & OldSettings) | undefined): CampaignSettings {
   const all = { ...DEFAULT_SETTINGS, ...settings }
-  const whole = (value: unknown, min: number, max: number, fallback: number) => {
-    const n = Math.round(Number(value))
-    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback
-  }
-  const traitDraw = whole(all.traitDraw, 1, MAX_TRAIT_DRAW, TRAIT_DRAW)
+  const n = Math.round(Number(all.startingLevels))
   return {
     ownCharacters: all.ownCharacters !== false,
     homebrew: typeof all.homebrew === 'string' && all.homebrew ? all.homebrew : null,
-    startingLevels: whole(all.startingLevels, MIN_LEVELS, MAX_LEVELS, DEFAULT_LEVELS),
-    traitDraft: all.traitDraft === true,
-    traitDraw,
-    traitPick: whole(all.traitPick, 0, traitDraw, Math.min(TRAIT_PICK, traitDraw)),
+    startingLevels: Number.isFinite(n) ? Math.min(MAX_LEVELS, Math.max(MIN_LEVELS, n)) : DEFAULT_LEVELS,
+    traits: checkedTraitRules(settings?.traits, settings ?? {}),
   }
 }
 
-/** What a campaign sets for making a character. Null levels: the player picks, starting from the usual 2. */
+/** How a character is made: the ruleset (its starting levels and how traits are handed out), and who makes it. */
 export interface CreationRules {
-  startingLevels: number | null
-  traitDraft: boolean
-  traitDraw: number
-  traitPick: number
-  /** The homebrew dataset's id. */
+  ruleset: Ruleset
+  /**
+   * Who makes the character. free: anyone, outside a campaign, with a ruleset they have: draw again as often as you
+   * like. gm: the GM, making a ready-to-go one: draw again as often as they like. player: a player in a campaign's
+   * lobby: a new draw only when the GM allows a reroll.
+   */
+  maker: 'free' | 'gm' | 'player'
+  /** The homebrew dataset's id: the data it's made with. */
   homebrew: string | null
+  /** Made in a campaign's lobby: it's in play in that campaign. */
+  campaign: { id: string; name: string } | null
 }
 
-/** Outside a campaign. */
-export const FREE_CREATION: CreationRules = {
-  startingLevels: null,
-  traitDraft: false,
-  traitDraw: TRAIT_DRAW,
-  traitPick: TRAIT_PICK,
-  homebrew: null,
+/** Outside a campaign: the Standard ruleset. */
+export const FREE_CREATION: CreationRules = { ruleset: STANDARD_RULESET, maker: 'free', homebrew: null, campaign: null }
+
+/** A campaign's ruleset: its settings for new characters, and what its homebrew gives at character creation. */
+export function campaignRuleset(campaign: Campaign): Ruleset {
+  return rulesetFor(campaign.name, campaign.settings, findHomebrew(campaign.settings.homebrew))
 }
 
 export type LoreKind = 'location' | 'person' | 'group' | 'creature' | 'history' | 'other'
@@ -216,6 +213,21 @@ export function useCampaigns() {
     campaigns.value = campaigns.value.filter((campaign) => campaign.id !== id)
   }
 
+  /** A campaign from a file (logic/exports): in place of the one with the same id, or added. */
+  function put(campaign: Partial<Campaign>): Campaign {
+    const now = new Date().toISOString()
+    const whole = complete({
+      ...campaign,
+      id: typeof campaign.id === 'string' && campaign.id ? campaign.id : newId(),
+      name: String(campaign.name ?? '').trim() || 'Campaign',
+      description: String(campaign.description ?? ''),
+      createdAt: typeof campaign.createdAt === 'string' ? campaign.createdAt : now,
+      updatedAt: now,
+    })
+    upsert(campaigns.value, whole)
+    return find(whole.id) ?? whole
+  }
+
   // ---------- Players' characters ----------
 
   /** Saves the GM's copy of a character: the version just received from its player. */
@@ -325,6 +337,7 @@ export function useCampaigns() {
     update,
     setSettings,
     remove,
+    put,
     keepCopy,
     removeCopy,
     saveReady,

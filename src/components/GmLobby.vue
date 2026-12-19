@@ -2,14 +2,22 @@
 import { computed, reactive, ref } from 'vue'
 import type { CampaignTab } from './CampaignView.vue'
 import DowntimeHost from './DowntimeHost.vue'
+import GiveMenu from './GiveMenu.vue'
 import HelpButton from './HelpButton.vue'
+import TraitChips from './TraitChips.vue'
+import { findTrait } from '../data/traits'
 import { useCampaigns } from '../logic/campaigns'
 import { describeDice } from '../logic/dice'
-import { closeLobby, hosted, joinLink, sendCharacter, type OfferKind } from '../logic/lobby'
+import { findHomebrew } from '../logic/homebrew'
+import { answerEnter, answerReroll, closeLobby, hosted, joinLink, sendCharacter, type OfferKind } from '../logic/lobby'
+import { describeRemoved, fitFor } from '../logic/rulesets'
 import { describeTime } from '../logic/time'
+import type { Character, Trait } from '../types'
 
 // The GM's open lobby: its code, who's in, the characters they brought, and giving them characters: a ready-to-go
-// one, or the GM's copy of one, to help them recover it.
+// one, or the GM's copy of one, to help them recover it. Also giving the characters they brought traits in play,
+// answering a player who asks for a reroll of their traits, and one who asks to bring a character made with other
+// rules, or in play in another campaign.
 
 const emit = defineEmits<{
   back: []
@@ -71,6 +79,21 @@ function send(playerId: string) {
   sent[playerId] = sendCharacter(playerId, kind, characterId)
     ? `Sent ${name}: they choose whether to save it.`
     : "Couldn't send it: they're not connected."
+}
+
+/** The give menu, open for these players. */
+const giving = reactive<Record<string, boolean>>({})
+
+/** The traits a player asking for a reroll drew. */
+const drawnTraits = (names: string[]) => names.map(findTrait).filter((trait): trait is Trait => trait !== undefined)
+
+/** A character a player asks to bring: why it needs a yes, and what its copy would lose. */
+function entering(character: Character) {
+  const { removed } = fitFor(character, findHomebrew(campaign.value?.settings.homebrew))
+  return {
+    why: character.campaign ? `in play in ${character.campaign.name || 'another campaign'}` : 'made with other rules',
+    taken: describeRemoved(removed),
+  }
 }
 
 function setOwnCharacters(event: Event) {
@@ -151,6 +174,49 @@ function close() {
               </button>
               <span v-else class="muted small">No character yet</span>
             </div>
+            <div v-if="player.connected && player.reroll" class="reroll-request stack">
+              <p class="small">
+                <strong>{{ player.name }}</strong> asks for a reroll of the traits they drew:
+              </p>
+              <TraitChips :traits="drawnTraits(player.reroll)" />
+              <div class="row wrap">
+                <button type="button" class="small primary" @click="answerReroll(player.id, true)">Allow a reroll</button>
+                <button type="button" class="small" @click="answerReroll(player.id, false)">Say no</button>
+              </div>
+            </div>
+            <div v-if="player.connected && player.entering" class="reroll-request stack">
+              <p class="small">
+                <strong>{{ player.name }}</strong> asks to bring
+                <strong>{{ player.entering.name || 'a character' }}</strong>
+                ({{ player.entering.species || 'no species' }} · {{ describeDice(player.entering.dice) }}),
+                {{ entering(player.entering).why }}.
+              </p>
+              <TraitChips :traits="drawnTraits(player.entering.traits)" />
+              <p class="small">
+                If you allow it, they get a copy of it, in play in this campaign.
+                <template v-if="entering(player.entering).taken">
+                  This campaign doesn't have {{ entering(player.entering).taken }}: they're taken off the copy. You can
+                  give them something else instead.
+                </template>
+                <template v-else>It has nothing this campaign doesn't.</template>
+              </p>
+              <div class="row wrap">
+                <button type="button" class="small primary" @click="answerEnter(player.id, true)">Allow it</button>
+                <button type="button" class="small" @click="answerEnter(player.id, false)">Say no</button>
+              </div>
+            </div>
+            <template v-if="player.connected && copyOf(player.characterId)">
+              <div class="row wrap">
+                <button type="button" class="small" :aria-expanded="!!giving[player.id]" @click="giving[player.id] = !giving[player.id]">
+                  {{ giving[player.id] ? 'Done giving' : 'Give traits…' }}
+                </button>
+              </div>
+              <GiveMenu
+                v-if="giving[player.id]"
+                :player-id="player.id"
+                :character="copyOf(player.characterId)!.character"
+              />
+            </template>
             <div
               v-if="player.connected && campaign && (campaign.ready.length || campaign.characters.length)"
               class="row wrap send-copy"

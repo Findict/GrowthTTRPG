@@ -110,7 +110,7 @@ export function toHomebrew(value: unknown): Homebrew | null {
 }
 
 /** An entry without its study's GM-only part. */
-function withoutSecret(entry: RawEntry): RawEntry {
+export function withoutSecret(entry: RawEntry): RawEntry {
   if (!isFields(entry.study) || !('secret' in entry.study)) return entry
   const { secret: _secret, ...study } = entry.study
   return { ...entry, study }
@@ -244,10 +244,20 @@ export function readImport(text: string): Imported {
       ? { kind, entries }
       : { error: `That's a list, but not of ${ANY_KIND}.` }
   }
+  // A ruleset, homebrew or campaign file (logic/exports): its homebrew.
+  if (isFields(value) && typeof value.growth === 'string') {
+    const dataset = isFields(value.homebrew) ? toHomebrew({ name: value.name, ...value.homebrew }) : null
+    return dataset ? { dataset } : { error: `That ${value.growth} file has no homebrew in it.` }
+  }
   const dataset = toHomebrew(value)
   return dataset
     ? { dataset }
     : { error: `That file has none of the game's data in it: ${ANY_KIND}.` }
+}
+
+/** The same dataset: everything in its file is the same. */
+export function sameHomebrew(a: Homebrew, b: Homebrew): boolean {
+  return homebrewFile(a) === homebrewFile(b)
 }
 
 export function useHomebrew() {
@@ -286,6 +296,19 @@ export function useHomebrew() {
   /** Adds an imported dataset as a new one of the GM's own, even if they already have it: a copy, with its own id. */
   function add(dataset: Homebrew): Homebrew {
     own.value.push({ ...dataset, id: newId(), updatedAt: new Date().toISOString() })
+    return own.value[own.value.length - 1]
+  }
+
+  /**
+   * A dataset from a ruleset, homebrew or campaign file, as one of the GM's own: the one they have if it's just the
+   * same, or else added, keeping its id when that's free (characters and campaigns name their dataset by id). But a
+   * ruleset's dataset, named after the ruleset's hash (logic/rulesets), gets an id of its own: the GM can change it.
+   */
+  function adopt(dataset: Homebrew): Homebrew {
+    const existing = find(dataset.id)
+    if (existing && sameHomebrew(existing, dataset)) return existing
+    const keepId = !existing && !dataset.id.startsWith('ruleset-')
+    own.value.push({ ...dataset, id: keepId ? dataset.id : newId(), updatedAt: new Date().toISOString() })
     return own.value[own.value.length - 1]
   }
 
@@ -356,6 +379,7 @@ export function useHomebrew() {
     change,
     create,
     add,
+    adopt,
     saveEntry,
     removeEntry,
     addEntries,
@@ -481,36 +505,55 @@ function withFists(weapons: Weapon[]): Weapon[] {
   return weapons
 }
 
-/** Puts the data in use: the game's, with this dataset on top (or the game's alone, for none). */
-export function applyHomebrew(dataset: Homebrew | null | undefined) {
+/** The data with a dataset: the game's, with the dataset on top (or the game's alone, for none). */
+export function mergedData(dataset: Homebrew | null | undefined): Omit<ReadHomebrew, 'problems'> {
   if (!dataset) {
-    setWeapons(GAME_WEAPONS)
-    setSpells(GAME_SPELLS)
-    setTraits(GAME_TRAITS)
-    setBackgrounds(GAME_BACKGROUNDS)
-    setItems(GAME_ITEMS)
-    setCreatures(GAME_CREATURES)
-    setPersonalities(GAME_PERSONALITIES)
-    return
+    return {
+      weapons: GAME_WEAPONS,
+      spells: GAME_SPELLS,
+      traits: GAME_TRAITS,
+      backgrounds: GAME_BACKGROUNDS,
+      items: GAME_ITEMS,
+      creatures: GAME_CREATURES,
+      personalities: GAME_PERSONALITIES,
+    }
   }
   const brew = readHomebrew(dataset)
   const replaces = (kind: HomebrewKind) => dataset.replaces.includes(kind)
-  setWeapons(withFists(merge(GAME_WEAPONS, brew.weapons, sameName, replaces('weapons'))))
-  setSpells(merge(GAME_SPELLS, brew.spells, sameName, replaces('spells')))
-  setTraits(merge(GAME_TRAITS, brew.traits, sameName, replaces('traits')))
-  setBackgrounds(merge(GAME_BACKGROUNDS, brew.backgrounds, sameBackground, replaces('backgrounds')))
-  setItems(merge(GAME_ITEMS, brew.items, sameName, replaces('items')))
-  setCreatures(merge(GAME_CREATURES, brew.creatures, sameName, replaces('creatures')))
-  setPersonalities(merge(GAME_PERSONALITIES, brew.personalities, sameName, replaces('personalities')))
+  return {
+    weapons: withFists(merge(GAME_WEAPONS, brew.weapons, sameName, replaces('weapons'))),
+    spells: merge(GAME_SPELLS, brew.spells, sameName, replaces('spells')),
+    traits: merge(GAME_TRAITS, brew.traits, sameName, replaces('traits')),
+    backgrounds: merge(GAME_BACKGROUNDS, brew.backgrounds, sameBackground, replaces('backgrounds')),
+    items: merge(GAME_ITEMS, brew.items, sameName, replaces('items')),
+    creatures: merge(GAME_CREATURES, brew.creatures, sameName, replaces('creatures')),
+    personalities: merge(GAME_PERSONALITIES, brew.personalities, sameName, replaces('personalities')),
+  }
+}
+
+/** Puts the data in use: the game's, with this dataset on top (or the game's alone, for none). */
+export function applyHomebrew(dataset: Homebrew | null | undefined) {
+  const data = mergedData(dataset)
+  setWeapons(data.weapons)
+  setSpells(data.spells)
+  setTraits(data.traits)
+  setBackgrounds(data.backgrounds)
+  setItems(data.items)
+  setCreatures(data.creatures)
+  setPersonalities(data.personalities)
 }
 
 // ---------- Exporting ----------
 
 /** The whole dataset as one file, to keep, share or import elsewhere. */
 export function homebrewFile(dataset: Homebrew): string {
+  return `${formatJson(homebrewFields(dataset))}\n`
+}
+
+/** What goes in a dataset's file, also inside a homebrew or campaign file (logic/exports). */
+export function homebrewFields(dataset: Homebrew) {
   const { id, name, description, replaces, weapons, spells, traits, backgrounds, items, creatures, personalities } = dataset
-  const file = { id, name, description, replaces, weapons, spells, traits, backgrounds, items, creatures, personalities }
-  return `${formatJson(file)}\n`
+  return { id, name, description, replaces, weapons, spells, traits, backgrounds, items, creatures, personalities }
 }
 
 /** The game's files as they're written, to keep the entries nobody changed exactly as they are. Loaded when needed. */

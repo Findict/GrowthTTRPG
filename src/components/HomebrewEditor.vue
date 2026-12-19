@@ -93,12 +93,19 @@ function summary(entry: RawEntry): string {
         `${entry.hands} ${entry.hands === 1 ? 'hand' : 'hands'}`,
         `${actions.length} ${actions.length === 1 ? 'action' : 'actions'}`,
         hidden.length ? `${hidden.length} hidden until studied` : entry.study ? 'can be studied' : '',
+        entry.start === false ? 'only in play' : '',
       ].filter(Boolean).join(' · ')
     }
     case 'spells':
-      return [entry.group, amounts(entry.needs) && `needs ${amounts(entry.needs)}`].filter(Boolean).join(' · ')
-    case 'traits':
-      return [entry.rarity, entry.effects].filter(Boolean).join(' · ')
+      return [entry.group, amounts(entry.needs) && `needs ${amounts(entry.needs)}`, entry.start === false ? 'only in play' : '']
+        .filter(Boolean)
+        .join(' · ')
+    case 'traits': {
+      // An older file's curse was a rarity of its own: it reads as a Common curse.
+      const curse = entry.rarity === 'curse' || (Array.isArray(entry.flags) && entry.flags.includes('curse'))
+      const rarity = entry.rarity === 'curse' ? 'common' : entry.rarity
+      return [curse ? `${rarity} curse` : rarity, entry.effects].filter(Boolean).join(' · ')
+    }
     case 'backgrounds':
       return [entry.kind, amounts(entry.mods)].filter(Boolean).join(' · ')
     case 'creatures': {

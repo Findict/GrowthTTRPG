@@ -18,15 +18,22 @@ The last thing you do, on top of everything else. Spend:
 
 > **Example**: Tamsin takes no weapon, so she starts with +2 Unarmed. She puts her 3 stat points in Dexterity, and her 3 proficiency points in Unarmed too.
 # Traits
-Pick from the [[Traits|list of traits]]. How traits are handed out is entirely up to the GM.
+Pick from the [[Traits|list of traits]]. Only Draft traits come up at character creation. Obtainable traits and curses come in play, when the GM gives them: see [[Traits]].
 
-**Recommended**: draw **10 random traits and pick 3**. There's some randomness, so characters aren't always the same, but you still get a choice.
+The GM picks how players get their traits, the **draft mode**:
+- **Random draft**, the usual: draw 10 random traits and pick 3.
+- **Pick from all**: pick 3 from all the Draft traits.
+- **Rarity separated draft**: draw a set number of each rarity, and pick 3 of them all. Usually 8 Common, 5 Uncommon, 3 Rare, 2 Epic and 1 Legendary.
+- **Random draw**: get 3 random traits. No choice.
+- **Random rarity draw**: get a set number of random traits of each rarity. No choice. Usually 4 Common, 2 Uncommon and 1 Rare.
+- **Total random**: every Draft trait has its own chance of being given, so you get any number of traits, maybe none. No choice: a madman's option, for those who like it unpredictable.
 
-Other options, e.g.:
-- the GM pre-selects a few traits to pick from
-- players pick whatever they want
+All the numbers are the GM's to change. So is the chance of each rarity, used by the random draft, the random draw and total random. Usually it's 5% for Common, 2% for Uncommon, 0.8% for Rare, 0.3% for Epic and 0.1% for Legendary. In total random, that's each trait's chance of being given. In the random draft and the random draw, it's how likely each trait is to be drawn, compared to the others. Every trait of the same rarity is as likely as the others.
 
-Curses and earned traits can't be picked: see [[Traits]].
+The GM can also hand traits out any other way they like, e.g. a few they picked themselves.
+
+**A bad draw?** Ask the GM for a reroll. They see what you drew, and say yes or no.
 > [!question] Not decided yet
 > - What a species gives you besides health, stats and proficiencies.
 > - Health and stats per species: for now every species starts with the same.
+> - Which weapons and spells can't be picked when making a character, and are only found or learned in play. For now, all of them can.

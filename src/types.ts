@@ -7,11 +7,14 @@ export type MagicColor = 'green' | 'blue' | 'yellow' | 'black'
 
 export type DieSize = 4 | 6 | 8 | 10 | 12
 
-/** From most to least common. Curses are purely negative: never drawn or picked, only given. */
-export type TraitRarity = 'common' | 'uncommon' | 'rare' | 'legendary' | 'curse'
+/** From most to least common. Curses have a rarity too: how rare, and how heavy, the curse is. */
+export type TraitRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 
-/** How a character gets a trait: picked (or drawn) at character creation, earned in play, or given, e.g. a curse. */
-export type TraitGained = 'picked' | 'earned' | 'given'
+/**
+ * draft: can come up at character creation, drawn or picked. obtainable: can be had in play, when the GM gives it.
+ * curse: wholly negative, and can be lifted (the GM decides when). A trait can have any of them.
+ */
+export type TraitFlag = 'draft' | 'obtainable' | 'curse'
 
 export interface Trait {
   name: string
@@ -19,8 +22,8 @@ export interface Trait {
   /** The effects as written in the rules. */
   effects: string
   rarity: TraitRarity
-  /** Leave out for 'picked'. Earned and given traits never show up in the draw or the pick list. */
-  gained?: TraitGained
+  /** In the files, left out means ["draft"]. */
+  flags: TraitFlag[]
   /** Changes to stats, magic values or proficiencies, by name, e.g. { Strength: 2 }. */
   mods?: Record<string, number>
   /** Stats or proficiencies held at a value, e.g. Open Book keeps Deception at 0. */
@@ -116,6 +119,8 @@ export interface Weapon {
   hands: 1 | 2
   range: WeaponRange
   actions: WeaponAction[]
+  /** Can be picked at character creation. In the files, left out means yes: `"start": false` holds it back. */
+  start: boolean
   /** Rules under the table, e.g. "Starts every fight loaded." */
   notes?: string[]
   /** Some weapons can be studied in downtime: it unlocks their hidden actions, and may give more. */
@@ -167,6 +172,8 @@ export interface Spell {
   concentration: boolean
   /** How many downtime time units it takes to learn. */
   learnTime: number
+  /** Can be picked at character creation. In the files, left out means yes: `"start": false` holds it back. */
+  start: boolean
   description: string
 }
 
@@ -230,6 +237,11 @@ export interface Character {
   childhood: string
   youngAdult: string
   traits: string[]
+  /**
+   * Traits the GM gave in play, by name: they're in `traits` too, but don't count towards the ones picked at
+   * character creation. Older saves may not have it.
+   */
+  givenTraits?: string[]
   levels: number
   dice: DieSize[]
   /** A weapon card's name. Null: no weapon, you fight with your fists. */
@@ -257,6 +269,16 @@ export interface Character {
   studiedWeapons?: string[]
   /** The homebrew dataset it was made with, a campaign's (logic/homebrew): its traits, weapons and so on. */
   homebrew?: string
+  /**
+   * The ruleset it was made with, by its hash (logic/rulesets): to check quickly that it can join a campaign. Older
+   * saves get the Standard ruleset's.
+   */
+  ruleset?: string
+  /**
+   * The campaign it's in play in: made in its lobby, or brought there. It can always join that campaign again. Its
+   * name is kept to show.
+   */
+  campaign?: { id: string; name: string }
   createdAt: string
   updatedAt: string
 }

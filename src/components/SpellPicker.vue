@@ -26,9 +26,15 @@ function missing(name: string) {
   return spell ? missingNeeds(spell, props.holdings) : []
 }
 
-/** You can take any spell off. You can add one when there's room and you have what it needs. */
+/** Spells held back at character creation: they can only be learned in play. */
+const heldBack = (name: string) => SPELL_GROUPS.some((g) => g.spells.some((s) => s.name === name && !s.start))
+
+/**
+ * You can take any spell off. You can add one when there's room, you have what it needs, and it can be picked at
+ * character creation.
+ */
 function canAdd(name: string): boolean {
-  return held.value.length < props.slots && missing(name).length === 0
+  return held.value.length < props.slots && missing(name).length === 0 && !heldBack(name)
 }
 
 // Like proficiencies: only what you can use, unless you ask for all.
@@ -38,7 +44,8 @@ const groups = computed(() =>
   SPELL_GROUPS.map((group) => ({
     name: group.name,
     spells: group.spells.filter(
-      (spell) => showAll.value || held.value.includes(spell.name) || missing(spell.name).length === 0,
+      (spell) =>
+        held.value.includes(spell.name) || (spell.start && (showAll.value || missing(spell.name).length === 0)),
     ),
   })).filter((group) => group.spells.length > 0),
 )

@@ -3,6 +3,7 @@ import { DEFAULT_LEVELS } from '../data/rules'
 import { findBackground, RENAMED_CHILDHOODS } from '../data/backgrounds'
 import { RENAMED_SPECIES } from '../data/species'
 import { isUnarmed } from '../data/weapons'
+import { STANDARD_RULESET } from './rulesets'
 import type { Character } from '../types'
 
 // Characters are saved in the browser for now.
@@ -42,7 +43,9 @@ function migrate(character: Character): Character {
   }
   // Fists used to be a weapon you picked. Now no weapon means your fists.
   const weapon = isUnarmed(character.weapon) ? null : character.weapon
-  const updated: typeof old = { ...character, species, experience, levels, childhood, youngAdult, weapon }
+  // Made before there were rulesets: the Standard one (the app wasn't in use yet then).
+  const ruleset = character.ruleset ?? STANDARD_RULESET.hash
+  const updated: typeof old = { ...character, species, experience, levels, childhood, youngAdult, weapon, ruleset }
   delete updated.levelPoints
   delete updated.culture
   delete updated.background

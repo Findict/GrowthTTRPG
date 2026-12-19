@@ -1,14 +1,50 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useCampaigns } from '../logic/campaigns'
-import { findHomebrew } from '../logic/homebrew'
+import { readExport } from '../logic/exports'
+import { findHomebrew, useHomebrew } from '../logic/homebrew'
 import { hosted } from '../logic/lobby'
 
-// The GM's campaigns: open one to change it, or make a new one.
+// The GM's campaigns: open one to change it, make a new one, or load one from a campaign file (logic/exports).
 
 const emit = defineEmits<{ campaign: [id: string]; back: [] }>()
 
-const { campaigns, create } = useCampaigns()
+const { campaigns, create, find, put } = useCampaigns()
+const { adopt } = useHomebrew()
+
+const fileInput = ref<HTMLInputElement | null>(null)
+const loadError = ref('')
+
+/**
+ * A campaign file: the campaign, with its id, so the characters in play in it still count as its own. One already
+ * here is replaced, if the GM says so. Its homebrew goes into theirs.
+ */
+async function onLoad(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const read = readExport(await file.text())
+  if ('error' in read) {
+    loadError.value = read.error
+    return
+  }
+  if (!read.campaign) {
+    loadError.value = `That's a ${read.kind} file, not a campaign: load it as rules, in a campaign's settings.`
+    return
+  }
+  const existing = typeof read.campaign.id === 'string' ? find(read.campaign.id) : undefined
+  if (
+    existing &&
+    !confirm(`You have ${existing.name} already. Replace it with the one in the file? What's in yours now is lost.`)
+  )
+    return
+  loadError.value = ''
+  const dataset = read.dataset ? adopt(read.dataset) : null
+  const settings = { ...read.settings, ...read.campaign.settings, homebrew: dataset?.id ?? null }
+  const campaign = put({ ...read.campaign, settings })
+  emit('campaign', campaign.id)
+}
 
 /** Most recently changed first. */
 const sorted = computed(() => [...campaigns.value].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
@@ -39,6 +75,12 @@ function createCampaign() {
         <span class="muted small">{{ campaigns.length }}</span>
       </div>
       <p v-if="campaigns.length === 0" class="muted">No campaigns yet.</p>
+      <div class="row wrap">
+        <button type="button" class="small" @click="fileInput?.click()">Load a campaign file</button>
+        <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onLoad" />
+        <span class="muted small">Download one from a campaign's Overview, to keep it or move it to another computer.</span>
+      </div>
+      <p v-if="loadError" class="small error" role="alert">{{ loadError }}</p>
       <ul class="character-list campaign-list">
         <li v-for="campaign in sorted" :key="campaign.id">
           <button class="character-link" @click="emit('campaign', campaign.id)">

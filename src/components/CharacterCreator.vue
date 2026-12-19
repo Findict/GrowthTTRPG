@@ -24,24 +24,68 @@ import {
 import { SPECIES } from '../data/species'
 import { findSpell, missingNeeds } from '../data/spells'
 import { STATS } from '../data/stats'
-import { countPicked } from '../data/traits'
+import { creationTraits } from '../data/traits'
 import { findCard, FISTS, isUnarmed, SHIELD_CARDS, WEAPON_CARDS } from '../data/weapons'
-import { canHoldShield, computeSheet, copyCharacter, newCharacter } from '../logic/character'
+import { canHoldShield, computeSheet, copyCharacter, freshCopy, newCharacter } from '../logic/character'
 import { diceCost } from '../logic/dice'
 import { FREE_CREATION, type CreationRules } from '../logic/campaigns'
 import { pointBudget, pointsSpent, takesPoints } from '../logic/points'
+import { describeRuleset, STANDARD_RULESET, useRulesets } from '../logic/rulesets'
+import { pickCount } from '../logic/traitRules'
 import type { Character, Weapon } from '../types'
 
-/** `rules`: what the campaign it's made for sets, like starting levels and draft mode. */
-const props = withDefaults(defineProps<{ initial?: Character; rules?: CreationRules }>(), { rules: () => FREE_CREATION })
-const emit = defineEmits<{ save: [character: Character]; cancel: [] }>()
+/**
+ * `rules`: the ruleset it's made with (a campaign's, or one the player picked), like starting levels and how traits
+ * are handed out. A new character outside a campaign can pick another ruleset: `ruleset` asks for it. `initial`: the
+ * character edited, a player's draft or a GM's ready-to-go one. `from`: a draft a new character starts from, filled
+ * in from it, in a lobby.
+ */
+const props = withDefaults(defineProps<{ initial?: Character; from?: Character; rules?: CreationRules }>(), {
+  rules: () => FREE_CREATION,
+})
+const emit = defineEmits<{ save: [character: Character]; cancel: []; ruleset: [hash: string] }>()
 
-const draft = ref<Character>(props.initial ? copyCharacter(props.initial) : newCharacter())
+const draft = ref<Character>(
+  props.initial ? copyCharacter(props.initial) : props.from ? freshCopy(props.from) : newCharacter(),
+)
 
-// Made for a campaign: its homebrew, and for a new character, the levels it starts with.
-if (!draft.value.homebrew && props.rules.homebrew) draft.value.homebrew = props.rules.homebrew
-const fixedLevels = props.initial ? null : props.rules.startingLevels
-if (fixedLevels !== null) draft.value.levels = fixedLevels
+// The ruleset's homebrew: a new one's is the campaign's or ruleset's, whatever the draft it starts from had.
+if (!props.initial) {
+  if (props.rules.homebrew) draft.value.homebrew = props.rules.homebrew
+  else delete draft.value.homebrew
+} else if (!draft.value.homebrew && props.rules.homebrew) draft.value.homebrew = props.rules.homebrew
+
+// The levels it starts with are the ruleset's: for a draft too. Only a GM changes a ready-to-go one's.
+const fixedLevels = computed(() =>
+  props.initial && props.rules.maker === 'gm' ? null : props.rules.ruleset.startingLevels,
+)
+if (fixedLevels.value !== null) draft.value.levels = fixedLevels.value
+
+// ---------- The ruleset: picked for a new character outside a campaign ----------
+
+const { saved: savedRulesets } = useRulesets()
+const rulesetChoices = computed(() => [STANDARD_RULESET, ...savedRulesets.value.map((s) => s.ruleset)])
+const canPickRuleset = computed(() => !props.initial && !props.from && props.rules.maker === 'free')
+
+/** Another ruleset: its data, so a fresh start for what depends on it. The name and species stay. */
+watch(
+  () => props.rules.ruleset.hash,
+  () => {
+    if (props.initial) return
+    const { name, species } = draft.value
+    draft.value = { ...newCharacter(), id: draft.value.id, name, species, levels: props.rules.ruleset.startingLevels }
+    if (props.rules.homebrew) draft.value.homebrew = props.rules.homebrew
+    drawnTraits.value = null
+  },
+)
+
+/**
+ * The traits drawn, kept here so they stay while moving between steps. Null: not drawn yet. Editing a character, or
+ * starting from a draft, its traits from character creation count as its draw.
+ */
+const startedWith = props.initial ?? props.from
+const initialTraits = startedWith ? creationTraits(startedWith) : []
+const drawnTraits = ref<string[] | null>(initialTraits.length ? initialTraits : null)
 
 // Extra points come last: a point can unlock a weapon or a spell.
 const steps = ['Who you are', 'Background', 'Traits', 'Energy dice', 'Equipment', 'Magic', 'Extra points', 'Review'] as const
@@ -95,8 +139,12 @@ const pillState = (left: number) => (left > 0 ? 'to-spend' : left === 0 ? 'done'
 
 const levelIn = (proficiency: string) => sheet.value.proficiencies[proficiency] ?? 0
 
-/** Whether a card can be listed: you have its proficiency, or it's the one picked. */
-const listed = (card: Weapon, picked: string | null | undefined) => levelIn(card.proficiency) > 0 || card.name === picked
+/**
+ * Whether a card can be listed: it can be picked at character creation, and you have its proficiency. Or it's the one
+ * picked.
+ */
+const listed = (card: Weapon, picked: string | null | undefined) =>
+  (card.start && levelIn(card.proficiency) > 0) || card.name === picked
 
 /** Weapons you have a proficiency for, grouped by it. Your fists are "No weapon". */
 const weaponGroups = computed(() => {
@@ -115,8 +163,8 @@ const shieldChoices = computed(() => SHIELD_CARDS.filter((card) => listed(card, 
 /** Weapons and shields left out of the lists: you don't have their proficiency yet. */
 const notListed = computed(
   () =>
-    WEAPON_CARDS.filter((card) => card.name !== FISTS && !listed(card, draft.value.weapon)).length +
-    SHIELD_CARDS.filter((card) => !listed(card, draft.value.shield)).length,
+    WEAPON_CARDS.filter((card) => card.start && card.name !== FISTS && !listed(card, draft.value.weapon)).length +
+    SHIELD_CARDS.filter((card) => card.start && !listed(card, draft.value.shield)).length,
 )
 
 const fistsLevel = computed(() => levelIn(findCard(FISTS)?.proficiency ?? 'Unarmed'))
@@ -161,8 +209,10 @@ const todos = computed<Todo[]>(() => {
   if (!draft.value.species) must('Pick a species.', 'Who you are')
   if (!draft.value.childhood) look('Pick a childhood background.', 'Background')
   if (!draft.value.youngAdult) look('Pick a young adult background.', 'Background')
-  const picked = countPicked(draft.value.traits)
-  if (picked !== props.rules.traitPick) look(`You have picked ${picked} of ${props.rules.traitPick} traits.`, 'Traits')
+  const picked = creationTraits(draft.value).length
+  const pick = pickCount(props.rules.ruleset.traits)
+  if (pick === null && drawnTraits.value === null) look('Draw your traits.', 'Traits')
+  else if (pick !== null && picked !== pick) look(`You have picked ${picked} of ${pick} traits.`, 'Traits')
 
   if (statsLeft.value > 0) look(`${statsLeft.value} stat point(s) not spent yet.`, 'Extra points')
   if (statsLeft.value < 0)
@@ -200,14 +250,22 @@ function goTo(label: Todo['step']) {
   window.scrollTo({ top: 0 })
 }
 
+/** Saved with the ruleset it was made with, and in a lobby, the campaign it's in play in. */
 function submit() {
-  emit('save', copyCharacter(draft.value))
+  const character = copyCharacter(draft.value)
+  character.ruleset = props.rules.ruleset.hash
+  if (props.rules.campaign && !character.campaign) character.campaign = { ...props.rules.campaign }
+  emit('save', character)
 }
 </script>
 
 <template>
   <section>
     <h1>{{ initial ? 'Edit character' : 'New character' }}</h1>
+    <p v-if="from" class="muted">
+      Starting from your draft {{ from.name || 'Unnamed' }}: its traits count as your draw. Change what you like. The
+      draft stays as it was, and this one is kept as a draft too.
+    </p>
 
     <ol class="steps">
       <li v-for="(label, i) in steps" :key="label">
@@ -219,6 +277,19 @@ function submit() {
     <CharacterSummary v-if="step < steps.length - 1" :sheet="sheet" />
 
     <div v-if="current === 'Who you are'" class="panel stack">
+      <label v-if="canPickRuleset && rulesetChoices.length > 1">
+        Ruleset
+        <select :value="rules.ruleset.hash" @change="emit('ruleset', ($event.target as HTMLSelectElement).value)">
+          <option v-for="ruleset in rulesetChoices" :key="ruleset.hash" :value="ruleset.hash">{{ ruleset.name }}</option>
+        </select>
+      </label>
+      <p v-if="rules.maker === 'free'" class="muted small">
+        <template v-if="canPickRuleset && rulesetChoices.length > 1">
+          {{ describeRuleset(rules.ruleset) }} Picking another ruleset starts the character afresh, but for its name
+          and species.
+        </template>
+        <template v-else><strong>{{ rules.ruleset.name }} rules.</strong> {{ describeRuleset(rules.ruleset) }}</template>
+      </p>
       <label>
         Name
         <input v-model="draft.name" placeholder="Name" />
@@ -245,9 +316,11 @@ function submit() {
     <TraitPicker
       v-else-if="current === 'Traits'"
       v-model="draft.traits"
-      :draw="rules.traitDraw"
-      :pick="rules.traitPick"
-      :draft-only="rules.traitDraft"
+      v-model:drawn="drawnTraits"
+      :rules="rules.ruleset.traits"
+      :rules-name="rules.ruleset.name"
+      :maker="rules.maker"
+      :given="draft.givenTraits ?? []"
     />
 
     <div v-else-if="current === 'Energy dice'" class="panel stack">
@@ -265,7 +338,10 @@ function submit() {
         Levels
         <input v-model.number="levels" type="number" :min="MIN_LEVELS" :max="MAX_LEVELS" />
       </label>
-      <p v-else><strong>{{ fixedLevels }} levels</strong>: the campaign starts every new character at this.</p>
+      <p v-else>
+        <strong>{{ fixedLevels }} levels</strong>: the {{ rules.ruleset.name }} rules start every character with this
+        many.
+      </p>
       <DiceBuilder v-model="draft.dice" :levels="draft.levels" />
     </div>
 
