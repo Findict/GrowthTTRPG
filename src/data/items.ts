@@ -1,7 +1,7 @@
 import { shallowReactive } from 'vue'
 import itemsFile from './json/items.json'
 import { MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, readList, replaceAll, STAT_NAMES, type Entry } from './load'
-import type { Item, Study } from '../types'
+import type { Item, Study } from '@/types'
 
 // Items: data/json/items.json, from Rules/Equipment/Items. Something to carry and find, with a weight in kilograms.
 // Some can be studied in downtime (Rules/World Systems/Down Time#Study): a check to pass, and what passing gives. Weapon
@@ -44,7 +44,7 @@ export function readItem(entry: Entry): Item {
 /** The game's own items. */
 export const GAME_ITEMS: Item[] = readList('items.json', itemsFile, readItem)
 
-/** The items in use: the game's, with homebrew on top when a campaign has some (logic/homebrew). */
+/** The items in use: the game's, with homebrew on top when a campaign has some (logic/homebrew/homebrew). */
 export const ITEMS = shallowReactive<Item[]>([])
 
 export function setItems(list: readonly Item[]) {

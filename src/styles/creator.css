@@ -1,0 +1,208 @@
+/* The character creator: its steps, picking by name, the review's to-do list, and extra points */
+
+/* Creator steps */
+
+ol.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0 1rem;
+}
+
+ol.steps button.active {
+  background: linear-gradient(#9b3820, var(--oxblood));
+  border-color: var(--oxblood-dark);
+  color: #f7e9cb;
+}
+
+/* Picking by name (backgrounds): compact buttons, hover one for the details */
+
+ul.name-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+button.name-pick {
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--parchment-edge);
+  background: rgba(255, 250, 238, 0.6);
+  color: var(--parchment-ink);
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+button.name-pick:hover:not(:disabled, .selected) {
+  border-color: var(--oxblood);
+  background: #fbf4e2;
+}
+
+button.name-pick.selected {
+  background: linear-gradient(#9b3820, var(--oxblood));
+  border-color: var(--oxblood-dark);
+  color: #f7e9cb;
+}
+
+/* Review: a to-do list. Click one to go to the step where it's fixed. */
+
+ul.todo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+button.todo {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  text-align: left;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid rgba(138, 90, 0, 0.35);
+  border-left: 4px solid var(--warn);
+  background: rgba(255, 250, 238, 0.55);
+  color: var(--warn);
+}
+
+button.todo.blocking {
+  border-color: rgba(143, 29, 20, 0.35);
+  border-left-color: var(--bad);
+  color: var(--bad);
+}
+
+button.todo:hover:not(:disabled) {
+  background: #fbf4e2;
+  border-color: currentColor;
+}
+
+.todo-step {
+  flex: none;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.todo-key {
+  font-weight: 700;
+  color: #f2c46b;
+}
+
+.todo-key.blocking {
+  color: #f08a78;
+}
+
+/* Extra points */
+.point-pool {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.point-pool h3 {
+  margin: 0;
+}
+
+.point-pool p {
+  margin: 0;
+}
+
+.point-spender {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.point-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.35rem 1rem;
+}
+
+.point-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 251, 242, 0.6);
+}
+
+.point-row.spent {
+  border-color: var(--oxblood);
+}
+
+.point-name {
+  flex: 1;
+}
+
+.point-value {
+  font-weight: 700;
+  min-width: 1.5rem;
+  text-align: right;
+}
+
+.point-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.point-count {
+  min-width: 1.8rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.point-row.spent .point-count {
+  color: var(--oxblood);
+  font-weight: 700;
+}
+
+button.point-button {
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  line-height: 1;
+}
+
+select.point-add {
+  max-width: 20rem;
+}
+
+/* Points still to spend: stands out until it's all spent */
+.points-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.9rem;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 1.02rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.points-pill.to-spend {
+  background: linear-gradient(#9b3820, var(--oxblood));
+  border-color: var(--oxblood-dark);
+  color: #f7e9cb;
+  box-shadow: 0 1px 3px rgba(60, 20, 10, 0.35);
+}
+
+.points-pill.done {
+  background: #e6efdc;
+  border-color: #9fbd88;
+  color: #3d6a2a;
+}
+
+.points-pill.over {
+  background: var(--bad);
+  border-color: #5e130d;
+  color: #fff3e6;
+}

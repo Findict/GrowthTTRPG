@@ -1,0 +1,16 @@
+/*
+  The app's styles, by area, loaded in this order. Where two rules style the same thing just as specifically, the
+  later one wins: base first, then the areas.
+*/
+
+@import './base.css';
+@import './character.css';
+@import './creator.css';
+@import './home.css';
+@import './rulesets.css';
+@import './campaign.css';
+@import './lobby.css';
+@import './rules.css';
+@import './homebrew.css';
+@import './encounters.css';
+@import './downtime.css';

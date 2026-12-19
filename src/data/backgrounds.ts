@@ -1,7 +1,7 @@
 import { shallowReactive } from 'vue'
 import backgroundsFile from './json/backgrounds.json'
 import { describeAmounts, MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, readList, replaceAll, type Entry } from './load'
-import type { Background, BackgroundKind } from '../types'
+import type { Background, BackgroundKind } from '@/types'
 
 // Backgrounds: data/json/backgrounds.json, from Rules/Characters/Character Creation/Backgrounds.
 // Every character has two: a childhood (8 points, +1 or +2 at a time) and a young adult background (10 points, one
@@ -32,7 +32,7 @@ export const sameBackground = (a: Background, b: Background) => a.name === b.nam
 /** The game's own backgrounds. */
 export const GAME_BACKGROUNDS: Background[] = readList('backgrounds.json', backgroundsFile, readBackground, sameBackground)
 
-/** The backgrounds in use: the game's, with homebrew on top when a campaign has some (logic/homebrew). */
+/** The backgrounds in use: the game's, with homebrew on top when a campaign has some (logic/homebrew/homebrew). */
 export const BACKGROUNDS = shallowReactive<Background[]>([...GAME_BACKGROUNDS])
 
 export function setBackgrounds(list: readonly Background[]) {

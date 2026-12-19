@@ -1,4 +1,4 @@
-import type { MagicColor, MagicName, Spell } from '../types'
+import type { MagicColor, MagicName, Spell } from '@/types'
 
 // The four magic values (Rules/Characters/Stats#Magic values): like stats, and each is the most charge you can hold in
 // that colour (Rules/Combat/Casting Spells). On the sheet: a diamond of diamonds, green on top, blue left, yellow

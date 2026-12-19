@@ -2,7 +2,7 @@ import { shallowReactive } from 'vue'
 import traitsFile from './json/traits.json'
 import { MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, readList, replaceAll, STAT_NAMES, type Entry } from './load'
 import { DIE_SIZES, RARITIES } from './rules'
-import type { Character, Trait, TraitFlag, TraitRarity } from '../types'
+import type { Character, Trait, TraitFlag, TraitRarity } from '@/types'
 
 // Traits: data/json/traits.json, from Rules/Characters/Character Creation/Traits.
 // "effects" is the text shown to players. "mods" changes numbers by name, e.g. { "Strength": 2 }; "fixed" holds one
@@ -68,7 +68,7 @@ export function readTrait(entry: Entry): Trait {
 /** The game's own traits. */
 export const GAME_TRAITS: Trait[] = readList('traits.json', traitsFile, readTrait)
 
-/** The traits in use: the game's, with homebrew on top when a campaign has some (logic/homebrew). */
+/** The traits in use: the game's, with homebrew on top when a campaign has some (logic/homebrew/homebrew). */
 export const TRAITS = shallowReactive<Trait[]>([])
 
 export const isDraft = (trait: Trait) => trait.flags.includes('draft')

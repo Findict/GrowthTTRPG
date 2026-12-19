@@ -30,6 +30,7 @@ Versions are `major.minor.build`. For a new version, add a section at the top wi
 - A character in play can no longer be edited, only renamed: playing and the GM change the rest. Its levels stay as they are, until it's decided how characters gain them.
 - A player keeps a campaign's earlier ruleset while drafts made with it are there, and can't forget a ruleset drafts use.
 - The lobby's messages changed: players and the GM need this version of the app to play together.
+- The code is in folders by area: `src/components/` and `src/logic/` have the same subfolders (character, rulesets, campaign, homebrew, lobby, downtime, encounters, rules, shared), and `style.css` is split by area into `src/styles/`. Imports from another folder start with `@/`, which is `src/`. The app looks and works the same.
 
 ### Fixed
 - Three rows of the trait tables in the rules (Good Student, Gifted Talent and Quick Draw) showed broken, in Obsidian and in the app: the `|` in their links is now written `\|`, as a table needs.

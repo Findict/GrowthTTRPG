@@ -1,0 +1,953 @@
+/*
+  The character sheet and the Play tab, and what the creator shows the same way: dice, traits, stats, the magic
+  diamond, proficiencies, spells, weapon cards, the numbers so far and the loadout.
+*/
+
+/* Dice */
+
+ul.dice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.die-edit {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.die-face {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 3rem;
+  height: 3rem;
+  padding: 0 0.4rem;
+  border: 2px solid #6b4e2e;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 1.1rem;
+  background: linear-gradient(#fbf6ea, #ece0c4);
+  color: var(--parchment-ink);
+  box-shadow: 0 2px 4px rgba(60, 35, 10, 0.35);
+}
+
+.die-face small {
+  font-size: 0.65rem;
+  font-weight: normal;
+  color: var(--parchment-muted);
+}
+
+.die-face.rolled {
+  font-size: 1.4rem;
+}
+
+.die-face.bonus {
+  border-style: dashed;
+}
+
+.die-face.spent {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+
+/* Traits: cards in the creator */
+
+ul.trait-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.6rem;
+}
+
+.trait {
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  border-radius: 6px;
+  border-left-width: 5px;
+  box-shadow: 0 3px 8px rgba(60, 35, 10, 0.3);
+}
+
+.trait strong {
+  font-family: Georgia, 'Palatino Linotype', serif;
+}
+
+.trait.common {
+  border-left-color: var(--common);
+}
+
+.trait.uncommon {
+  border-left-color: var(--uncommon);
+}
+
+.trait.rare {
+  border-left-color: var(--rare);
+}
+
+.trait.epic {
+  border-left-color: var(--epic);
+}
+
+.trait.legendary {
+  border-left-color: var(--legendary);
+}
+
+/* Curses: a greyed, smudged card, with their rarity's edge */
+.trait.curse {
+  background-image:
+    var(--grain),
+    radial-gradient(ellipse at 50% 40%, #e2dccd 0%, #cfc6b0 60%, #a99f88 100%);
+}
+
+.trait.selected {
+  outline: 2px solid var(--oxblood);
+  box-shadow:
+    inset 0 0 0 999px rgba(140, 47, 27, 0.1),
+    0 3px 8px rgba(60, 35, 10, 0.3);
+}
+
+.badge {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+/* Traits: name chips on the sheet */
+
+ul.trait-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip {
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(255, 250, 238, 0.6);
+  border: 1px solid var(--parchment-edge);
+  border-left: 4px solid var(--common);
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-weight: 700;
+}
+
+.chip.uncommon {
+  border-left-color: var(--uncommon);
+}
+
+.chip.rare {
+  border-left-color: var(--rare);
+}
+
+.chip.epic {
+  border-left-color: var(--epic);
+}
+
+.chip.legendary {
+  border-left-color: var(--legendary);
+}
+
+.chip.curse {
+  background: rgba(60, 50, 40, 0.18);
+}
+
+/* Renaming a character in play */
+
+.rename-form {
+  align-items: end;
+}
+
+/* Stats */
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 0.6rem;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.55rem;
+  border: 1px solid var(--parchment-edge);
+  border-radius: 6px;
+  background: rgba(255, 250, 238, 0.45);
+}
+
+.stat strong {
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-size: 1.6rem;
+}
+
+/*
+  Magic values: a diamond of diamonds, green on top, blue left, yellow right, black at the bottom.
+  Each gem is a square box; the diamond inside it is cut with clip-path, and only the cut shape takes the pointer,
+  so the corners of neighbouring boxes don't steal each other's hover.
+  The fill rises from the bottom: full for a magic value, partly for charge (--fill).
+*/
+
+.magic-diamond-block {
+  --gem: 3.3rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  margin: 0;
+}
+
+.magic-diamond-block.small {
+  --gem: 2.2rem;
+}
+
+.magic-diamond {
+  position: relative;
+  flex: none;
+  width: calc(var(--gem) * 2);
+  height: calc(var(--gem) * 2);
+}
+
+.magic-diamond .gem {
+  --color: var(--blue-magic);
+  position: absolute;
+  width: var(--gem);
+  height: var(--gem);
+  pointer-events: none;
+}
+
+.magic-diamond .gem.green {
+  --color: var(--green-magic);
+}
+
+.magic-diamond .gem.yellow {
+  --color: var(--yellow-magic);
+}
+
+.magic-diamond .gem.black {
+  --color: #2c2631;
+}
+
+.magic-diamond .gem.top {
+  left: calc(var(--gem) / 2);
+  top: 0;
+}
+
+.magic-diamond .gem.left {
+  left: 0;
+  top: calc(var(--gem) / 2);
+}
+
+.magic-diamond .gem.right {
+  left: var(--gem);
+  top: calc(var(--gem) / 2);
+}
+
+.magic-diamond .gem.bottom {
+  left: calc(var(--gem) / 2);
+  top: var(--gem);
+}
+
+.gem-edge,
+.gem-face {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.gem-edge {
+  position: absolute;
+  inset: 3%;
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--color) 80%, #1a140e);
+}
+
+.gem-face {
+  position: absolute;
+  inset: 2.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.05rem;
+  color: #fffaf0;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.35), transparent 45%),
+    linear-gradient(
+      to top,
+      var(--color) var(--fill),
+      color-mix(in srgb, var(--color) 18%, #f5ecd8) var(--fill)
+    );
+}
+
+.gem-face strong {
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-size: calc(var(--gem) * 0.36);
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+.gem-max {
+  font-size: calc(var(--gem) * 0.2);
+  opacity: 0.9;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+/* Charge: mostly pale until it fills up, so the number is dark ink with a light halo */
+.magic-diamond-block.charge .gem-face {
+  color: color-mix(in srgb, var(--color) 55%, #1a140e);
+}
+
+.magic-diamond-block.charge .gem-face strong,
+.magic-diamond-block.charge .gem-max {
+  text-shadow:
+    0 0 3px rgba(255, 250, 240, 0.95),
+    0 0 1px #fffaf0;
+}
+
+/* A magic value of 0, or a colour you can't charge: pale, with the number in the colour itself */
+.magic-diamond .gem.empty .gem-edge {
+  background: color-mix(in srgb, var(--color) 35%, #d8ccb0);
+}
+
+.magic-diamond .gem.empty .gem-face {
+  color: color-mix(in srgb, var(--color) 70%, #6f604a);
+}
+
+.magic-diamond .gem.empty .gem-face strong,
+.magic-diamond .gem.empty .gem-max {
+  text-shadow: none;
+}
+
+.magic-diamond .gem:focus-visible {
+  outline: none;
+}
+
+.magic-diamond .gem:focus-visible .gem-edge {
+  background: var(--gold);
+}
+
+/* Stats and the magic diamond side by side */
+.stats-and-magic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem 1.2rem;
+}
+
+.stats-and-magic > .stat-grid:not(.compact) {
+  flex: 1 1 320px;
+}
+
+/* Sheet header: name, traits and stats, the same on every tab */
+
+.sheet-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+}
+
+.sheet-identity {
+  flex: 1 1 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.name-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.sheet-identity h1 {
+  margin: 0;
+}
+
+/* Levels: a small circle next to the name */
+.level-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  border: 2px solid var(--oxblood);
+  background: radial-gradient(circle at 35% 30%, #fbf4e2, #ead7ae);
+  color: var(--oxblood);
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-weight: 700;
+  font-size: 1.05rem;
+  box-shadow: 0 1px 3px rgba(60, 35, 10, 0.35);
+}
+
+.background-name {
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+
+/* Stats in the header: a compact block of 3 by 2 */
+.stat-grid.compact {
+  grid-template-columns: repeat(3, 5.6rem);
+  gap: 0.4rem;
+}
+
+.stat-grid.compact .stat {
+  padding: 0.3rem 0.35rem;
+}
+
+.stat-grid.compact .stat .small {
+  font-size: 0.72rem;
+}
+
+.stat-grid.compact .stat strong {
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+
+/*
+  Proficiencies: each one is a row with the name and level in front.
+  Behind the text, the level fills the row in blue and the experience is a thin, lighter strip along the bottom.
+  The text stays dark ink: the blue is light enough to read it on, and so is the parchment.
+*/
+
+.proficiency-group h3 {
+  margin: 0.55rem 0 0.3rem;
+  font-size: 0.88rem;
+}
+
+ul.proficiency-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 0.3rem 0.6rem;
+}
+
+.proficiency {
+  --xp-height: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.14rem 0.5rem calc(0.14rem + var(--xp-height));
+  font-size: 0.9rem;
+  border: 1px solid rgba(52, 82, 122, 0.45);
+  border-radius: 4px;
+  background: rgba(255, 251, 242, 0.6);
+  color: #1d1a15;
+}
+
+/* In front of the bars */
+.proficiency-name,
+.proficiency-value {
+  position: relative;
+}
+
+.proficiency-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.proficiency.zero {
+  color: var(--muted);
+}
+
+.proficiency-bars {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.proficiency-bars .level {
+  position: absolute;
+  top: 0;
+  bottom: var(--xp-height);
+  left: 0;
+  background: linear-gradient(90deg, #7aa9e0, #94bdec);
+  box-shadow: inset -1px 0 0 rgba(30, 62, 104, 0.45);
+}
+
+.proficiency-bars .xp {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--xp-height);
+  background: rgba(36, 72, 120, 0.75);
+}
+
+.proficiency-bars .xp > span {
+  display: block;
+  height: 100%;
+  background: #b3d8ff;
+}
+
+/* Spells: picked like traits in the creator, held as cards on the sheet */
+
+.trait.spell {
+  border-left-color: var(--blue-magic);
+}
+
+.trait.spell.green {
+  border-left-color: var(--green-magic);
+}
+
+.trait.spell.yellow {
+  border-left-color: var(--yellow-magic);
+}
+
+.trait.spell.mixed {
+  border-left-color: var(--mixed-magic);
+}
+
+.trait.spell .needs {
+  color: var(--muted);
+}
+
+/* Missing what it needs: still readable, so you can see why */
+.trait.spell.locked:disabled {
+  opacity: 0.7;
+  border-left-color: var(--parchment-edge);
+}
+
+ul.spell-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.8rem;
+}
+
+.spell-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 4.5rem;
+  border: 2px dashed rgba(92, 64, 34, 0.35);
+  border-radius: 10px;
+  color: var(--muted);
+  font-style: italic;
+}
+
+/*
+  Weapon cards: on linen, like a real card.
+  The weave is SVG noise stretched along one axis, so threads run unevenly in both directions,
+  with a few faint stains on top. Kept light so the card reads as cloth, not as a grid.
+*/
+
+.weapon-card,
+.card-tile {
+  --ink: #2b241b;
+  --muted: #6f604a;
+  --line: rgba(95, 75, 45, 0.22);
+  --weave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='h'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.015 0.85' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.34 0 0 0 0 0.22 1.3 0 0 0 -0.6'/%3E%3C/filter%3E%3Cfilter id='v'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85 0.015' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.34 0 0 0 0 0.22 1.3 0 0 0 -0.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23h)' opacity='0.33'/%3E%3Crect width='100%25' height='100%25' filter='url(%23v)' opacity='0.25'/%3E%3C/svg%3E");
+  --stains: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.006' numOctaves='3' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.4 0 0 0 0 0.25 1.2 0 0 0 -0.45'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)' opacity='0.35'/%3E%3C/svg%3E");
+  max-width: 720px;
+  padding: 1rem 1.2rem 1.1rem;
+  border-radius: 14px;
+  color: var(--ink);
+  background-color: var(--linen);
+  background-image:
+    var(--weave),
+    var(--stains),
+    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.4), transparent 65%);
+  background-size:
+    260px 260px,
+    100% 100%,
+    100% 100%;
+  background-repeat: repeat, no-repeat, no-repeat;
+  border: 1px solid #cdbf9c;
+  box-shadow:
+    inset 0 0 0 6px rgba(239, 232, 216, 0.6),
+    inset 0 0 0 7px rgba(170, 145, 100, 0.4),
+    inset 0 0 18px rgba(120, 95, 55, 0.12),
+    0 8px 20px rgba(0, 0, 0, 0.4);
+}
+
+.card-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid rgba(170, 145, 100, 0.55);
+}
+
+.weapon-card h3,
+.spell-card h3 {
+  color: var(--ink);
+  font-size: 1.25rem;
+  margin: 0.1rem 0 0;
+}
+
+.spell-card h3 {
+  font-size: 1.1rem;
+}
+
+.card-kind {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.card-flavor {
+  margin-top: 0.35rem;
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.card-meta {
+  margin: 0.2rem 0 0.4rem;
+}
+
+.card-meta .range {
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: help;
+}
+
+.card-note {
+  margin-top: 0.5rem;
+  color: var(--muted);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* A weapon card's table: on a phone it's wider than the card, so it scrolls sideways */
+.card-table {
+  overflow-x: auto;
+}
+
+/* An action your proficiency doesn't unlock yet: still on the card, so you can see what's coming */
+.weapon-card tr.locked-action td {
+  opacity: 0.45;
+}
+
+/* The numbers so far, above each creator step */
+
+.panel.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 0.9rem;
+}
+
+.panel.summary .help {
+  top: 0.55rem;
+  right: 0.6rem;
+}
+
+.summary-numbers {
+  flex-wrap: nowrap;
+  align-items: center;
+  padding-right: 2.2rem;
+}
+
+.summary-numbers > ul.summary-stats {
+  flex: 1 1 auto;
+  padding-right: 0;
+}
+
+ul.summary-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding-right: 2.2rem;
+}
+
+.mini-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 4px;
+  border: 1px solid var(--parchment-edge);
+  background: rgba(255, 250, 238, 0.55);
+  font-size: 0.85rem;
+}
+
+.mini-stat > span {
+  color: var(--muted);
+}
+
+.mini-stat > strong {
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-size: 1.05rem;
+}
+
+/* "Best at": the top three, so they're found at a glance */
+.best-at {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.9rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.85rem;
+}
+
+.best-item {
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-weight: 700;
+}
+
+.best-item strong {
+  color: #2f5f9e;
+}
+
+/*
+  Proficiencies in their groups, in balanced columns so the box stays short; highest first in each.
+  The app sets --columns and splits the groups (see CharacterSummary.vue); keep the gap in step with it.
+*/
+.summary-groups {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr));
+  column-gap: 21px;
+  align-items: start;
+}
+
+.summary-column {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.summary-group h3 {
+  margin: 0 0 0.2rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.summary-group ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.mini-proficiency {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.05rem 0 0.05rem 0.1rem;
+  border-bottom: 1px dotted rgba(92, 64, 34, 0.2);
+  font-size: 0.82rem;
+}
+
+.mini-proficiency > strong {
+  min-width: 1.7rem;
+  padding: 0 0.3rem;
+  border-radius: 3px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* How close to their best: light (furthest) to dark (their best) */
+.mini-proficiency > .tier-1 {
+  background: #dde8f5;
+  color: #44607f;
+  font-weight: 600;
+}
+
+.mini-proficiency > .tier-2 {
+  background: #b7cfec;
+  color: #23405f;
+}
+
+.mini-proficiency > .tier-3 {
+  background: #7aa9e0;
+  color: #13263d;
+}
+
+.mini-proficiency > .tier-4 {
+  background: #3d6fae;
+  color: #fff;
+}
+
+/* A health or stat at 0: shown in red, it may be a problem */
+
+strong.zero {
+  color: var(--bad);
+}
+
+.help-pop .zero {
+  color: #f08a78;
+  font-weight: 700;
+}
+
+/* Review: equipment and magic as lists of names */
+
+.loadout {
+  align-items: start;
+}
+
+ul.tile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tile {
+  padding: 0.5rem 0.9rem;
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+/* Equipment: a strip of the same linen as the weapon cards */
+.card-tile {
+  max-width: none;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 4px rgba(239, 232, 216, 0.6),
+    inset 0 0 0 5px rgba(170, 145, 100, 0.4),
+    0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+/*
+  Magic: a cut crystal (an emerald cut: a rectangle with the corners cut off), a different gem for each kind of magic.
+  Layers, top to bottom: a soft sheen, two wide feathered facets, and a body that's lightest where the light
+  comes in. Inset shadows give the bevel, a drop shadow lifts it off the page, and an inner outline is the
+  crystal's flat top. All on layers behind the name, so the hover tip isn't cut off with the shape.
+  Also the spell cards on the sheet (.spell-card), with bigger cut corners.
+*/
+.crystal-tile {
+  /* Blue magic: a sky-blue crystal */
+  --c-light: #c4ddf6;
+  --c-mid: #86b4e6;
+  --c-deep: #4277bb;
+  --c-ink: #0c2140;
+  /* How big the cut corners are, and how the body's light falls */
+  --c-cut: 9px;
+  --c-body: 130% 180% at 12% 0%;
+  position: relative;
+  isolation: isolate;
+  padding: 0.55rem 1rem 0.55rem 1.15rem;
+  color: var(--c-ink);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
+  filter: drop-shadow(0 1px 1px rgba(30, 30, 45, 0.3)) drop-shadow(0 4px 7px rgba(30, 30, 45, 0.18));
+}
+
+/* Green magic: an emerald */
+.crystal-tile.green {
+  --c-light: #c4ebcc;
+  --c-mid: #7fca95;
+  --c-deep: #2f8a57;
+  --c-ink: #082d17;
+}
+
+/* Yellow magic: a golden citrine */
+.crystal-tile.yellow {
+  --c-light: #fae6a6;
+  --c-mid: #eec350;
+  --c-deep: #be8613;
+  --c-ink: #362300;
+}
+
+/* Spells that mix kinds of magic: an amethyst */
+.crystal-tile.mixed {
+  --c-light: #e4cdf3;
+  --c-mid: #bd8fe0;
+  --c-deep: #7d48ad;
+  --c-ink: #250b3d;
+}
+
+.crystal-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: polygon(
+    var(--c-cut) 0,
+    calc(100% - var(--c-cut)) 0,
+    100% var(--c-cut),
+    100% calc(100% - var(--c-cut)),
+    calc(100% - var(--c-cut)) 100%,
+    var(--c-cut) 100%,
+    0 calc(100% - var(--c-cut)),
+    0 var(--c-cut)
+  );
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0, rgba(255, 255, 255, 0.08) 38%, rgba(255, 255, 255, 0) 52%),
+    linear-gradient(110deg, transparent 14%, rgba(255, 255, 255, 0.2) 20% 27%, transparent 34%),
+    linear-gradient(110deg, transparent 58%, rgba(255, 255, 255, 0.1) 63% 68%, transparent 74%),
+    linear-gradient(110deg, transparent 76%, rgba(0, 0, 0, 0.08) 82% 100%),
+    radial-gradient(var(--c-body), var(--c-light) 0, var(--c-mid) 50%, var(--c-deep) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+    inset 0 1px 2px rgba(255, 255, 255, 0.6),
+    inset 0 -6px 10px -3px rgba(10, 20, 40, 0.22);
+}
+
+/* The crystal's flat top: a faint inner outline */
+.crystal-tile::after {
+  content: '';
+  position: absolute;
+  inset: 4px 5px;
+  z-index: -1;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow: inset 0 0 6px rgba(255, 255, 255, 0.15);
+}
+
+/*
+  A spell card on the sheet: the same crystal, card-sized. The light falls wider, so the bottom
+  stays light enough to read on; dividers and muted text are tinted with the gem.
+*/
+.spell-card.crystal-tile {
+  --c-cut: 14px;
+  --c-body: 160% 140% at 12% 0%;
+  --ink: var(--c-ink);
+  --muted: color-mix(in srgb, var(--c-ink) 80%, var(--c-mid));
+  height: 100%;
+  padding: 0.85rem 1.1rem 0.95rem;
+}
+
+.spell-card.crystal-tile::after {
+  inset: 6px 7px;
+  border-radius: 4px;
+}
+
+.spell-card .card-head {
+  border-bottom-color: rgba(255, 255, 255, 0.45);
+}
+
+.spell-card .card-flavor {
+  color: var(--ink);
+}
+
+/* Missing something: on a light backing, so the red reads on every gem */
+.spell-card .error {
+  margin-top: 0.3rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 3px;
+  background: rgba(255, 248, 240, 0.75);
+  text-shadow: none;
+}
+
+.crystal-tile .infotip-bubble {
+  text-shadow: none;
+}
+
+/* The note under the sheet's header: a draft, or in play */
+
+.sheet-note {
+  margin: 0;
+}

@@ -1,4 +1,4 @@
-import type { Species, SpeciesStart } from '../types'
+import type { Species, SpeciesStart } from '@/types'
 
 /**
  * From Rules/World Lore/Humanoid Species.

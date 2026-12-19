@@ -1,0 +1,87 @@
+/* GM mode: campaigns, their characters and lore */
+
+/* The GM's lists: campaigns, copies, players */
+.campaign-blurb {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.copy-row,
+.player-row {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.copy-row:last-child,
+.player-row:last-child {
+  border-bottom: none;
+}
+
+.player-row.gone {
+  opacity: 0.6;
+}
+
+.player-character {
+  text-align: right;
+}
+
+.send-copy select {
+  max-width: 22rem;
+}
+/* Encyclopedia and lore */
+
+.lore-entry {
+  border-top: 1px solid var(--line);
+  padding: 0.45rem 0;
+}
+
+.lore-entry:first-of-type {
+  border-top: none;
+}
+
+.lore-entry summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-size: 1.05rem;
+}
+
+.lore-text {
+  margin: 0.5rem 0 0.3rem;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.lore-first-line {
+  display: block;
+  max-width: 60ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shared-tag {
+  margin-left: 0.4rem;
+  font-family: system-ui, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  vertical-align: middle;
+  color: #2f6b2a;
+  background: #e6efdc;
+  border: 1px solid #9fbd88;
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+}
+
+.share-toggle {
+  padding: 0.5rem 0.7rem;
+  border: 1px dashed var(--parchment-edge);
+  border-radius: 6px;
+}
+
+.push-right {
+  margin-left: auto;
+}

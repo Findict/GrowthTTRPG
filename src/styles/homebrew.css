@@ -1,0 +1,99 @@
+/* Homebrew */
+
+ul.homebrew-entries {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+ul.homebrew-entries > li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--parchment-line);
+  border-radius: 6px;
+}
+
+ul.homebrew-entries .character-link {
+  display: grid;
+  gap: 0.15rem;
+  text-align: left;
+}
+
+.homebrew-summary {
+  display: block;
+}
+
+.shared-tag.left-out {
+  color: var(--bad);
+  background: #f6e1dc;
+  border-color: #d59a8c;
+}
+
+.amounts-editor {
+  border: 1px solid var(--parchment-line);
+  border-radius: 6px;
+  padding: 0.5rem 0.7rem 0.7rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.amounts-editor legend {
+  padding: 0 0.3rem;
+  font-weight: 600;
+}
+
+.amount-row select {
+  flex: 1 1 auto;
+}
+
+.action-edit {
+  border-top: 1px dashed var(--parchment-line);
+  padding-top: 0.5rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.action-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.4rem 0.6rem;
+  align-items: end;
+}
+
+.action-fields .wide {
+  grid-column: 1 / -1;
+}
+
+.json-edit {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.85rem;
+}
+
+ul.homebrew-problems {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--warn);
+}
+
+ul.homebrew-problems.blocking {
+  color: var(--bad);
+}
+
+/* A file read for homebrew: on top of the game's data, or instead of it (ImportChoice) */
+.import-choice {
+  gap: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--parchment-line);
+  border-left: 4px solid var(--gold);
+  border-radius: 6px;
+}
+
+.import-choice p {
+  margin: 0;
+}
