@@ -151,7 +151,7 @@ function close() {
           <input type="checkbox" :checked="campaign.settings.ownCharacters" @change="setOwnCharacters" />
           Players can bring their own characters, and make new ones
         </label>
-        <p v-if="hosted.players.length === 0" class="muted">Nobody yet. Share the code or the link.</p>
+        <p v-if="hosted.players.length === 0" class="muted">Nobody yet.</p>
         <ul class="character-list player-list">
           <li v-for="player in hosted.players" :key="player.id" class="stack player-row" :class="{ gone: !player.connected }">
             <div class="row between wrap">
@@ -192,13 +192,8 @@ function close() {
                 {{ entering(player.entering).why }}.
               </p>
               <TraitChips :traits="drawnTraits(player.entering.traits)" />
-              <p class="small">
-                If you allow it, they get a copy of it, in play in this campaign.
-                <template v-if="entering(player.entering).taken">
-                  This campaign doesn't have {{ entering(player.entering).taken }}: they're taken off the copy. You can
-                  give them something else instead.
-                </template>
-                <template v-else>It has nothing this campaign doesn't.</template>
+              <p v-if="entering(player.entering).taken" class="small">
+                This campaign doesn't have {{ entering(player.entering).taken }}: they're taken off the copy they get.
               </p>
               <div class="row wrap">
                 <button type="button" class="small primary" @click="answerEnter(player.id, true)">Allow it</button>

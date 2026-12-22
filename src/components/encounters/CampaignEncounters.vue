@@ -67,10 +67,6 @@ const shownCreature = ref<string | null>(null)
   />
 
   <div v-else class="stack">
-    <p class="draft-note small">
-      A draft: what goes into an encounter will change once the rules for them are settled.
-    </p>
-
     <div class="panel stack">
       <div class="panel-head">
         <h2>Encounters</h2>

@@ -26,7 +26,7 @@ Then open the address it prints, usually http://localhost:5173.
 
 ## What it does
 
-- **Start**: Player or GM, and a link to the rules.
+- **Start**: Player or GM.
 - **Rules**: at the top of every page. The notes from `Documentation/Rules`, starting at the Overview, with their links, and a search. Closing them goes back to where you were.
 - **Player home**: buttons to make a character and to join a game, your characters in play (each says which campaign), your drafts below them (see [Drafts](#drafts)), and your rulesets: the Standard one, and those you loaded from a file or got by joining a campaign (see [Rulesets](#rulesets)). Open or delete any of them. In a lobby, a character in play in the campaign has a Bring button, a draft made with its rules has "Bring a copy" and "Start from it", one made with other rules or in play elsewhere has "Ask your GM", and an Encyclopedia tab shows the lore the GM shares.
 - **Downtime** (player): while the GM has one going on, a Downtime button in the lobby bar shows the time units left for the character you brought, and what to spend them on, one unit each: explore a place, study something, train a proficiency (a check on one of its stats), ask a party member to tutor you (or tutor them), heal or treat wounds (yourself or someone else; resting heals only yourself), learn a spell (from something you studied, or a party member who knows it), and change your prepared spells. Dice are rolled on your screen. Experience raises a proficiency when there's enough, and healing changes the health and wounds of the Play tab.

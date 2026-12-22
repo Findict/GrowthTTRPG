@@ -78,16 +78,13 @@ function leave() {
     <div v-for="(offer, index) in joined.offers" :key="`${offer.character.id}-${offer.savedAt}`" class="lobby-offer">
       <span v-if="offer.kind === 'ready'">
         Your GM gave you <strong>{{ offer.character.name || 'a character' }}</strong>, a ready-to-go character.
-        Saving it adds it to your characters, and brings it to the lobby.
       </span>
       <span v-else>
         Your GM sent their copy of <strong>{{ offer.character.name || 'a character' }}</strong>, from
         {{ describeTime(offer.savedAt) }}.
-        {{
-          find(offer.character.id)
-            ? `Saving it replaces your ${find(offer.character.id)?.name || 'character'} on this device.`
-            : 'Saving it adds it to your characters.'
-        }}
+        <template v-if="find(offer.character.id)">
+          Saving it replaces your {{ find(offer.character.id)?.name || 'character' }} on this device.
+        </template>
       </span>
       <span class="lobby-bar-actions">
         <button type="button" class="small primary" @click="acceptOffer(index)">

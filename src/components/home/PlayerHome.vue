@@ -45,10 +45,6 @@ const drafts = computed(() =>
   props.characters.filter((c) => !isInPlay(c)).sort((a, b) => Number(canCopy(b)) - Number(canCopy(a))),
 )
 
-const anyBringable = computed(() =>
-  props.characters.some((character) => canBring(character) || canCopy(character) || mustAsk(character)),
-)
-
 /** Why a character can't be brought as it is. */
 function whyAsk(character: Character): string {
   return character.campaign
@@ -78,13 +74,10 @@ function confirmRemove(character: Character) {
     <div class="action-cards">
       <button type="button" class="panel action-card" :disabled="!canCreate" @click="emit('create')">
         <strong>Make a character</strong>
-        <span>
-          {{ canCreate ? 'Build a new one, step by step.' : 'Your GM hands out the characters in this campaign.' }}
-        </span>
+        <span v-if="!canCreate">Your GM hands out the characters in this campaign.</span>
       </button>
       <button v-if="!joined" type="button" class="panel action-card" @click="emit('join')">
         <strong>Join a game</strong>
-        <span>Type the code your GM gives you, and bring a character.</span>
       </button>
     </div>
 
@@ -112,24 +105,11 @@ function confirmRemove(character: Character) {
     </div>
 
     <div v-else class="stack" role="tabpanel">
-
-      <template v-if="inLobby && !joined?.characterId">
-        <p v-if="anyBringable" class="lobby-pick">
-          Pick the character you bring to <strong>{{ campaign?.name || 'the lobby' }}</strong
-          >{{ canCreate ? ', or make a new one.' : '.' }}
-        </p>
-        <p v-else-if="!canCreate" class="lobby-pick">
-          Your GM hands out the characters in this campaign: wait for them to send you one.
-        </p>
-      </template>
-
       <p v-if="characters.length === 0" class="muted">No characters yet.</p>
 
       <template v-else>
         <h2 class="section-title">In play</h2>
-        <p v-if="inPlay.length === 0" class="muted small">
-          None yet. In a campaign's lobby, bring a copy of a draft, or make a character there.
-        </p>
+        <p v-if="inPlay.length === 0" class="muted small">None yet.</p>
         <ul class="character-list">
           <li
             v-for="character in inPlay"
@@ -147,7 +127,6 @@ function confirmRemove(character: Character) {
                   >, ready-to-go from the GM</template
                 >
               </span>
-              <span v-if="inLobby && mustAsk(character)" class="muted small">{{ whyAsk(character) }}</span>
             </button>
             <div class="row">
               <template v-if="inLobby">
@@ -157,7 +136,7 @@ function confirmRemove(character: Character) {
                 </button>
                 <template v-else-if="mustAsk(character)">
                   <span v-if="joined?.asking === character.id" class="muted small" role="status">Asked your GM…</span>
-                  <button v-else class="small" @click="askToBring(character.id)">Ask your GM</button>
+                  <button v-else class="small" :title="whyAsk(character)" @click="askToBring(character.id)">Ask your GM</button>
                 </template>
                 <span v-else class="muted small">Not for this campaign</span>
               </template>
@@ -167,11 +146,7 @@ function confirmRemove(character: Character) {
         </ul>
 
         <h2 class="section-title">Drafts</h2>
-        <p class="muted small">
-          Templates, not in play: change them as you like. In the lobby of a campaign with the same rules, bring a copy
-          of one, or start a new character from it. A character you make in a lobby is kept as a draft too.
-        </p>
-        <p v-if="drafts.length === 0" class="muted small">No drafts yet.</p>
+        <p v-if="drafts.length === 0" class="muted small">None yet.</p>
         <ul class="character-list">
           <li v-for="character in drafts" :key="character.id" class="panel row between draft">
             <button class="character-link" @click="emit('open', character.id)">
@@ -180,7 +155,6 @@ function confirmRemove(character: Character) {
                 {{ character.species || 'No species' }} · {{ describeDice(character.dice) }}
               </span>
               <span class="muted small">Draft · {{ rulesName(character) }}</span>
-              <span v-if="inLobby && mustAsk(character)" class="muted small">{{ whyAsk(character) }}</span>
             </button>
             <div class="row wrap">
               <template v-if="inLobby">
@@ -190,7 +164,7 @@ function confirmRemove(character: Character) {
                 </template>
                 <template v-else-if="mustAsk(character)">
                   <span v-if="joined?.asking === character.id" class="muted small" role="status">Asked your GM…</span>
-                  <button v-else class="small" @click="askToBring(character.id)">Ask your GM</button>
+                  <button v-else class="small" :title="whyAsk(character)" @click="askToBring(character.id)">Ask your GM</button>
                 </template>
                 <span v-else class="muted small">Not for this campaign</span>
               </template>

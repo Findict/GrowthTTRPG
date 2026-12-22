@@ -7,7 +7,7 @@ import { useCampaigns, type Campaign } from '@/logic/campaign/campaigns'
 import { newId } from '@/logic/character/character'
 import { ITEMS } from '@/data/items'
 import { FISTS, WEAPONS } from '@/data/weapons'
-import { findStudyThing, foundItems, fullyExplored, newPlace, studyKey, type ExplorePlace, type PlaceItem } from '@/logic/downtime/downtime'
+import { foundItems, fullyExplored, newPlace, studyKey, type ExplorePlace, type PlaceItem } from '@/logic/downtime/downtime'
 
 // Downtime: one place to explore, for the GM. What players read, the skills that help, the items to find at their
 // points, and how far the party got: that's kept, so they can come back to it. An item can be one from the data (an
@@ -133,7 +133,7 @@ function deletePlace() {
         <h2>Items to find</h2>
         <span class="muted small">{{ found.length }} of {{ draft.items.length }} found</span>
       </div>
-      <p v-if="draft.items.length === 0" class="muted small">None yet: a place with nothing to find is never done.</p>
+      <p v-if="draft.items.length === 0" class="muted small">None yet.</p>
       <div v-for="item in sortedItems" :key="item.id" class="stack place-item" :class="{ found: item.points <= draft.progress }">
         <div class="row wrap">
           <label class="grow">
@@ -165,9 +165,6 @@ function deletePlace() {
             <option v-if="item.link && isGone(item.link)" :value="item.link">{{ item.link }} (not there)</option>
           </select>
         </label>
-        <p v-if="item.link && findStudyThing(item.link)" class="muted small">
-          Once found, the party can study it: in that downtime, and the ones after.
-        </p>
         <input v-model="item.description" maxlength="300" placeholder="What players read when they find it (optional)" />
       </div>
       <div class="row">

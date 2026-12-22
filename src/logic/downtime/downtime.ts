@@ -192,16 +192,18 @@ export const newPlace = (id: string): ExplorePlace => ({
 
 export const newPlan = (id: string): DowntimePlan => ({ id, name: '', units: 8, places: [], studies: [], notes: '' })
 
-/** "8 time units (2 hours)" */
-export function describeUnits(units: number): string {
+/** How long that many time units take: "2 hours", "1 hour 15 minutes". */
+export function describeLength(units: number): string {
   const total = units * MINUTES_PER_TIME_UNIT
   const hours = Math.floor(total / 60)
   const minutes = total % 60
-  const time = [hours ? `${hours} ${hours === 1 ? 'hour' : 'hours'}` : '', minutes ? `${minutes} minutes` : '']
+  return [hours ? `${hours} ${hours === 1 ? 'hour' : 'hours'}` : '', minutes ? `${minutes} minutes` : '']
     .filter(Boolean)
     .join(' ')
-  return `${units} time ${units === 1 ? 'unit' : 'units'} (${time})`
 }
+
+/** "8 time units (2 hours)" */
+export const describeUnits = (units: number) => `${units} time ${units === 1 ? 'unit' : 'units'} (${describeLength(units)})`
 
 /** A campaign's downtime from storage: older saves have none, and parts may be missing. */
 export function toCampaignDowntime(value: unknown): CampaignDowntime {

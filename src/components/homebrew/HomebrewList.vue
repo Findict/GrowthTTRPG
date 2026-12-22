@@ -151,7 +151,6 @@ function onRemove(dataset: Homebrew) {
         @cancel="pending = null"
       />
       <p v-if="importError" class="small error">{{ importError }}</p>
-      <p class="muted small">Import a dataset, or one of the game's files like traits.json.</p>
     </form>
   </section>
 </template>

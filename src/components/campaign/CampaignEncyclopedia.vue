@@ -26,7 +26,7 @@ const groups = computed(() => {
 <template>
   <div class="stack encyclopedia">
     <p v-if="entries.length === 0" class="muted">
-      {{ emptyText ?? "Your GM hasn't shown you anything yet. What they share shows up here." }}
+      {{ emptyText ?? "Your GM hasn't shown you anything yet." }}
     </p>
     <template v-else>
       <input v-if="entries.length > 6" v-model="search" type="search" placeholder="Search" aria-label="Search the encyclopedia" />

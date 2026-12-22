@@ -25,9 +25,5 @@ const fileReplaces = computed(() => 'dataset' in props.imported && props.importe
       <button type="button" :class="{ primary: fileReplaces }" @click="emit('choose', true)">Instead of the game's</button>
       <button type="button" class="small" @click="emit('cancel')">Cancel</button>
     </div>
-    <p class="muted small">
-      On top: one with the same name as one of the game's takes its place, and the game's others stay. Instead: for
-      each kind in the file, only these are used. You can change it for each kind later.
-    </p>
   </div>
 </template>

@@ -213,9 +213,7 @@ function deleteCampaign() {
           <div class="row wrap">
             <button v-if="isHosted" class="primary" @click="emit('lobby')">Go to the lobby</button>
             <button v-else class="primary" @click="openLobby">Open a lobby for this campaign</button>
-            <span v-if="campaign.lobbyCode && !isHosted" class="muted small">
-              It opens under code {{ campaign.lobbyCode }} again if that's free, so players can rejoin with it.
-            </span>
+            <span v-if="campaign.lobbyCode && !isHosted" class="muted small">Last code: {{ campaign.lobbyCode }}</span>
           </div>
         </div>
 
@@ -227,13 +225,6 @@ function deleteCampaign() {
             <input type="checkbox" :checked="campaign.settings.ownCharacters" @change="setOwnCharacters" />
             Players can bring their own characters, and make new ones
           </label>
-          <p class="muted small">
-            {{
-              campaign.settings.ownCharacters
-                ? 'You can still give them ready-to-go characters from the lobby.'
-                : 'Players play the ready-to-go characters you give them from the lobby.'
-            }}
-          </p>
 
           <h3>New characters</h3>
           <label class="inline">
@@ -248,9 +239,6 @@ function deleteCampaign() {
             />
             levels
           </label>
-          <p class="muted small">
-            A normal campaign starts at 2 (2d4 or 1d6), some at 3. Players can't change it when they make a character.
-          </p>
 
           <h3>Traits</h3>
           <TraitRulesEditor :rules="campaign.settings.traits" @change="setTraitRules" />
@@ -281,30 +269,17 @@ function deleteCampaign() {
             @cancel="pendingImport = null"
           />
           <p v-if="importError" class="small error">{{ importError }}</p>
-          <p class="muted small">
-            Its weapons, spells, traits, backgrounds, items, creatures and enemy personalities go on top of the game's
-            own, or are used instead of them: that's set for each kind in the dataset.
-            Players get it with the campaign (but for the creatures and personalities), and the characters they make for
-            it use it. Make and change datasets in Homebrew, from the GM menu.
-          </p>
 
           <h3>Ruleset</h3>
           <p v-if="ruleset">
             <strong>{{ isStandard(ruleset.hash) ? 'The Standard rules' : 'Its own rules' }}</strong>
             <span class="muted small"> · {{ shortHash(ruleset.hash) }}</span>
           </p>
-          <p class="muted small">
-            The ruleset is how characters are made here: the starting levels, how traits are handed out, and what the
-            homebrew gives at character creation (Draft traits, backgrounds, and the weapons and spells that can be
-            picked at the start). Players can bring characters made with it, and any already in play here. Others need
-            your yes: they get a copy, without what this campaign doesn't have. Changing any of that makes a new ruleset.
-          </p>
           <div class="row wrap">
             <button type="button" class="small" @click="useStandard">Use the Standard rules</button>
             <button type="button" class="small" @click="rulesInput?.click()">Load rules from a file</button>
             <input ref="rulesInput" type="file" accept=".json,application/json" hidden @change="onLoadRules" />
           </div>
-          <p class="muted small">A ruleset, homebrew or campaign file: its settings for new characters, and its homebrew.</p>
           <p v-if="rulesMessage" class="small" role="status">{{ rulesMessage }}</p>
           <p v-if="rulesError" class="small error" role="alert">{{ rulesError }}</p>
         </div>
@@ -331,9 +306,13 @@ function deleteCampaign() {
           </label>
           <label>
             Description
-            <textarea :value="campaign.description" rows="3" @change="describe" />
+            <textarea
+              :value="campaign.description"
+              rows="3"
+              placeholder="For you and your players: what it's about"
+              @change="describe"
+            />
           </label>
-          <p class="muted small">Players see the name and description when they join.</p>
         </div>
 
         <div class="row">

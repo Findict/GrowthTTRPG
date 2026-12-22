@@ -4,7 +4,7 @@ import HelpButton from '@/components/shared/HelpButton.vue'
 import { useCampaigns, type Campaign } from '@/logic/campaign/campaigns'
 import { newId } from '@/logic/character/character'
 import { describeStudyCheck } from '@/data/items'
-import { describeLink, describeUnits, foundStudies, fullyExplored, newPlan, studyableThings, type DowntimePlan } from '@/logic/downtime/downtime'
+import { describeLength, describeLink, foundStudies, fullyExplored, newPlan, studyableThings, type DowntimePlan } from '@/logic/downtime/downtime'
 
 // Downtime: one planned downtime, for the GM: how long it lasts, and which places and things to study are in it (items
 // and weapons from the data). The GM starts it from the campaign's lobby. What the party found exploring that can be
@@ -76,16 +76,15 @@ function deletePlan() {
           <input v-model="draft.name" maxlength="80" placeholder="A night at the inn" />
         </label>
         <label>
-          Time units each
+          Time units each ({{ describeLength(Math.max(1, Math.round(Number(draft.units) || 1))) }})
           <input v-model.number="draft.units" type="number" min="1" max="200" class="narrow" />
         </label>
       </div>
-      <p class="muted small">{{ describeUnits(Math.max(1, Math.round(Number(draft.units) || 1))) }} for each adventurer.</p>
     </div>
 
     <div class="panel stack">
       <h2>Places to explore</h2>
-      <p v-if="places.length === 0" class="muted small">None yet: make them on the Downtime tab.</p>
+      <p v-if="places.length === 0" class="muted small">None yet.</p>
       <label v-for="place in places" :key="place.id" class="inline">
         <input type="checkbox" :checked="draft.places.includes(place.id)" @change="toggle('places', place.id)" />
         {{ place.name || 'Untitled' }}
@@ -95,10 +94,7 @@ function deletePlan() {
 
     <div class="panel stack">
       <h2>Things to study</h2>
-      <p class="muted small">
-        Items and weapons that can be studied. What the party found exploring is added when it starts.
-      </p>
-      <p v-if="studies.length === 0" class="muted small">None in the game's data or the campaign's homebrew.</p>
+      <p v-if="studies.length === 0" class="muted small">None yet.</p>
       <label v-for="thing in studies" :key="thing.key" class="inline">
         <input type="checkbox" :checked="draft.studies.includes(thing.key)" @change="toggle('studies', thing.key)" />
         {{ thing.name }}

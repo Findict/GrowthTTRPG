@@ -4,6 +4,16 @@ What changed in Growth, newest first: the app, and the rules notes it follows.
 
 Versions are `major.minor.build`. For a new version, add a section at the top with its number and date, sorted into Added, Changed, Fixed and Removed, and set the same number as `version` in `package.json`. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.13 - 2026-12-22
+
+### Changed
+- Rules that stood under a downtime action or on the Play tab (training, tutoring, healing, wounds, the killing blow, letting go of a spell) are in that box's "?" now.
+- Short labels say what a line of text did before: how long the time units take, the +2 Unarmed for no weapon, "none ticked: all" for a creature's personalities, and what each campaign file is for.
+- What a trait's flags mean, and why a character needs the GM's yes, show when you hover them.
+
+### Removed
+- Lines of explanation all over the app that said no more than the title or button next to them. Warnings, mistakes, results and live numbers are still there.
+
 ## 0.1.12 - 2026-12-18
 
 ### Added

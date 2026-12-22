@@ -134,10 +134,7 @@ function rename(character: Character, name: string) {
 
 /** Above a player's character: a draft, or where it's in play. */
 function sheetNote(character: Character): string {
-  if (!character.campaign) {
-    return "A draft: it isn't in play anywhere, so it has no Play tab. Change it as you like. In the lobby of a campaign with the same rules, bring a copy of it, or start a new character from it."
-  }
-  return `In play in ${character.campaign.name || 'a campaign'}. Only its name can change now: the rest changes by playing, and by what your GM gives.`
+  return character.campaign ? `In play: ${character.campaign.name || 'a campaign'}` : 'Draft'
 }
 function onJoined() {
   const brought = joined.value?.characterId
@@ -341,7 +338,7 @@ function goToStart() {
         @left="showHome()"
       />
 
-      <StartScreen v-if="view.name === 'start'" @player="showHome()" @gm="showGm" @rules="openRules()" />
+      <StartScreen v-if="view.name === 'start'" @player="showHome()" @gm="showGm" />
 
       <!-- Player -->
       <PlayerHome
@@ -423,7 +420,7 @@ function goToStart() {
         :character="copy.character"
         view-only
         :back-label="view.from === 'lobby' ? 'Lobby' : 'Campaign'"
-        :note="`${copy.player}'s character. Your copy, from ${describeTime(copy.savedAt)}.`"
+        :note="`${copy.player}'s character · your copy, from ${describeTime(copy.savedAt)}`"
         @back="backFromCopy"
       />
       <CharacterSheet
@@ -431,7 +428,7 @@ function goToStart() {
         :character="ready"
         no-play
         back-label="Campaign"
-        :note="`A ready-to-go character for ${readyCampaign.name}. Give it to a player from the lobby.`"
+        :note="`Ready-to-go character · ${readyCampaign.name}`"
         @edit="view.name === 'ready' && (view = { name: 'create', editing: ready, readyFor: view.campaignId })"
         @back="view.name === 'ready' && showCampaign(view.campaignId, 'characters')"
       />

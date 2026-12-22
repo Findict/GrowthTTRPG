@@ -77,7 +77,7 @@ function forget(characterId: string, name: string) {
         </p>
         <p>If a player loses theirs, open the lobby, and send them your copy from there.</p>
       </HelpButton>
-      <p v-if="copies.length === 0" class="muted">None yet. Characters show up here once players bring them to the lobby.</p>
+      <p v-if="copies.length === 0" class="muted">None yet.</p>
       <ul class="character-list">
         <li v-for="copy in copies" :key="copy.character.id" class="row between wrap copy-row">
           <button class="character-link" @click="emit('viewCopy', copy.character.id)">

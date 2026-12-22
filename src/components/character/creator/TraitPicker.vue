@@ -126,8 +126,6 @@ function ask() {
       <p>Some traits only come in play, when your GM gives them, like a <strong>curse</strong>.</p>
     </HelpButton>
 
-    <p class="muted small">{{ ruleText }}</p>
-
     <div v-if="random" class="row wrap">
       <button v-if="canDraw" type="button" class="primary" @click="draw">{{ drawLabel }}</button>
       <template v-if="maker === 'player' && drawn !== null">

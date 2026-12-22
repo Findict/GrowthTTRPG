@@ -61,9 +61,7 @@ function send(change: TraitChange, trait: string) {
       </label>
       <button type="button" class="small" :disabled="!toGive" @click="send('give', toGive)">Give</button>
     </div>
-    <p v-if="giveable.length === 0" class="muted small">
-      No Obtainable traits left to give. Homebrew can add some: give a trait the Obtainable flag.
-    </p>
+    <p v-if="giveable.length === 0" class="muted small">No Obtainable traits left to give.</p>
     <ul v-if="takeable.length" class="plain stack give-held">
       <li v-for="item in takeable" :key="item.name" class="row wrap">
         <span class="chip" :class="[item.trait?.rarity, { curse: item.change === 'lift' }]">{{ item.name }}</span>

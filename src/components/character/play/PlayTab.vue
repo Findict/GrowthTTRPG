@@ -772,13 +772,9 @@ const stateText = computed(() => {
     case 'up':
       return ''
     case 'down':
-      return `You can't fight: your dice can only move you, recover and keep severe wounds closed (🩹 Wounds). Heal the wound to 0 to get back up, with ${backUpText.value}.`
+      return `Only Move and 🩹 Wounds work. Heal the wound to 0 to get back up, with ${backUpText.value}.`
     case 'incapacitated':
-      return `You can't do anything, and you're out for the rest of the combat. Each turn your dice keep severe wounds closed by themselves. ${
-        danger.value
-          ? `With a wound of ${KILLING_BLOW_FROM} or more, a killing blow can land: others can still treat you.`
-          : `Your wound is below ${KILLING_BLOW_FROM}, so you're out of danger.`
-      }`
+      return "You're out for the rest of the combat. Your dice keep severe wounds closed by themselves."
     case 'dead':
       return 'A mistake? Undo it below.'
   }
@@ -1213,6 +1209,12 @@ function tier(p: Proficiency): number {
           turn, keep each closed with dice under 🩹 Wounds, or take its damage with the red button on top.
         </p>
         <p>
+          <strong>Incapacitated:</strong> with a wound over {{ INCAPACITATED_OVER }} you're out for the rest of the
+          combat. Bleeding or poisoned, make a Constitution check at the start of every turn, or die. At
+          {{ KILLING_BLOW_FROM }} or more, an enemy can go for a killing blow. It has to declare it first, so your allies
+          can step in: attack or distract it, shield you, take the hit, use magic. If nobody does, it succeeds.
+        </p>
+        <p>
           <strong>Weapons:</strong> only the actions your proficiency unlocks are listed, each with its damage. Under the
           abilities: what unlocks next.
         </p>
@@ -1220,7 +1222,7 @@ function tier(p: Proficiency): number {
           <strong>Magic:</strong> spend a die on ✨ Charge: it adds what it shows to that colour, up to your magic value.
           Charge stays until you use it. Casting costs charge, no dice. A 🔒 concentration spell also locks a die: it
           keeps its number every turn while you hold the spell. A hit with a higher roll breaks it; any other hit takes
-          1 off.
+          1 off. Let go whenever you like: the die is free again from your next turn.
         </p>
         <p><strong>Undo last</strong> takes back the last thing this turn: an ability, a hit or a heal.</p>
         <p>
@@ -1343,31 +1345,22 @@ function tier(p: Proficiency): number {
     <div class="panel">
       <div class="panel-head">
         <h2>Abilities</h2>
-        <span v-if="!rolled.length" class="muted small">Roll your dice to see what you can do this turn</span>
       </div>
-      <p v-if="cards.length === 0" class="muted small">No weapon or shield yet: add them with Edit.</p>
+      <p v-if="cards.length === 0" class="muted small">No weapon or shield.</p>
       <p v-for="note in cardNotes" :key="note" class="muted small play-unlocks">{{ note }}</p>
       <div v-if="ownWeapon" class="row wrap play-drop">
         <template v-if="weaponState === 'hand'">
           <button type="button" class="small" @click="moveWeapon('dropped', `Dropped your ${ownWeapon.name}`)">
             Drop your {{ ownWeapon.name }}
           </button>
-          <span class="muted small">Free: fight with your fists. Sheathing it costs a die (➡️ Actions).</span>
         </template>
         <template v-else-if="weaponState === 'sheathed' && quickDraw">
           <button type="button" class="small" @click="moveWeapon('hand', `Drew your ${ownWeapon.name}`)">
             Draw your {{ ownWeapon.name }}
           </button>
-          <span class="muted small">Sheathed: you fight with your fists. Quick Draw: drawing it is free.</span>
         </template>
         <template v-else>
-          <span class="muted small">
-            {{
-              weaponState === 'dropped'
-                ? `Dropped: you fight with your fists. Picking it up costs a die (➡️ Actions).`
-                : `Sheathed: you fight with your fists. Drawing it costs a die (➡️ Actions).`
-            }}
-          </span>
+          <span class="muted small">{{ ownWeapon.name }}: {{ weaponState === 'dropped' ? 'dropped' : 'sheathed' }}</span>
           <button type="button" class="small link-button" @click="moveWeapon('hand', `${ownWeapon.name} back in hand`)">
             Outside a fight: back in your hands
           </button>
@@ -1563,35 +1556,22 @@ function tier(p: Proficiency): number {
               </button>
             </li>
           </ul>
-          <p class="muted small">
-            At the start of every turn, each one deals damage unless it gets its own dice adding up to at least its
-            severity, under 🩹 Wounds. How much damage isn't decided yet: the app uses its severity.
-          </p>
         </template>
 
         <!-- A wound over 20: a killing blow, and the Constitution check when actively hurting -->
-        <div v-if="danger" class="play-danger stack">
-          <p class="small">
-            <strong>Killing blow:</strong> an enemy can choose to go for one. It has to declare it first, so your allies
-            can step in: attack or distract it, shield you, take the hit, use magic. If nobody stops it, it succeeds.
-          </p>
-          <div><button type="button" class="small" @click="killingBlow">A killing blow landed</button></div>
+        <div v-if="danger" class="play-danger">
+          <button type="button" class="small" @click="killingBlow">A killing blow landed</button>
         </div>
         <template v-if="isDown">
           <label class="inline small">
             <input v-model="condition.hurting" type="checkbox" />
             Actively hurting, e.g. bleeding or poisoned
           </label>
-          <p v-if="condition.hurting" class="muted small">
-            With a wound over {{ INCAPACITATED_OVER }}: a Constitution check at the start of every turn, or you die. How
-            bleeding and poisoning work isn't decided yet.
-          </p>
           <label v-if="condition.hurting" class="inline small">
             Someone tends to you: the check is
             <input v-model.number="condition.tended" class="narrow" type="number" min="0" max="20" />
             easier
           </label>
-          <p v-if="condition.hurting" class="muted small">How much easier isn't decided yet: the GM says.</p>
           <div v-if="canSave">
             <button type="button" class="small" :class="{ 'play-alert': needsSave }" @click="rollSave">
               Roll your Constitution check ({{ sheet.stats.Constitution }} or lower{{
@@ -1623,7 +1603,7 @@ function tier(p: Proficiency): number {
       <div class="panel stack">
         <div class="panel-head">
           <h2>Movement</h2>
-          <span class="muted small">{{ movementNow }} this turn</span>
+          <span class="muted small">{{ movementNow }} meters this turn</span>
         </div>
         <div class="play-movement-sum">
           <InfoTip class="mini-stat">
@@ -1646,9 +1626,6 @@ function tier(p: Proficiency): number {
             <strong>{{ movementNow }}</strong>
           </span>
         </div>
-        <p class="muted small">
-          Spend a die on ➡️ Move to go further: it adds what it shows, so a 3 is 3 meters more. Pick the die on the Move card.
-        </p>
         <h3 class="play-subhead">Movement checks</h3>
         <ul class="play-chips">
           <InfoTip v-for="p in MOVEMENT" :key="p.name" as="li" class="mini-stat">
@@ -1666,7 +1643,6 @@ function tier(p: Proficiency): number {
             <strong>{{ trait.name }}:</strong> {{ trait.effects }}
           </li>
         </ul>
-        <p class="muted small">Movement is in meters. Not decided yet: how much movement each species gets.</p>
       </div>
     </div>
 
@@ -1684,26 +1660,17 @@ function tier(p: Proficiency): number {
         </div>
         <div class="stack play-magic-held">
           <h3 class="play-subhead">Concentration</h3>
-          <p v-if="magic.held.length === 0" class="muted small">
-            Not holding a spell. Casting a 🔒 concentration spell locks one of your dice.
-          </p>
+          <p v-if="magic.held.length === 0" class="muted small">Not holding a spell.</p>
           <ul v-else class="play-wounds">
             <li v-for="held in magic.held" :key="held.id">
               <span>
                 <strong>{{ held.spell }}</strong>
                 <span class="play-held-die" :title="`The locked d${held.size}`">🔒 {{ held.value }}<small>d{{ held.size }}</small></span>
               </span>
-              <span class="small muted">
-                A hit with a roll over {{ held.value }} breaks it. Any other hit takes 1 off<template v-if="held.value === 1">
-                  (it's at 1, so it stays)</template>.
-              </span>
+              <span class="small muted">A roll over {{ held.value }} breaks it</span>
               <button type="button" class="small" @click="letGo(held)">Let go</button>
             </li>
           </ul>
-          <p class="muted small">
-            The die stays locked every turn while you hold the spell. Let go whenever you like: the die is free again
-            from your next turn.
-          </p>
         </div>
       </div>
       <ul v-if="sheet.spells.length" class="play-spells">
@@ -1727,16 +1694,13 @@ function tier(p: Proficiency): number {
           </template>
         </InfoTip>
       </ul>
-      <p v-if="sheet.spells.length" class="muted small">
-        Hover a spell for what it does. Cast them under ✨ Magic, once your charge is high enough.
-      </p>
     </div>
 
     <!-- Checks: d20, equal to or under the number passes -->
     <div class="panel stack">
       <div class="panel-head">
         <h2>Checks</h2>
-        <span class="muted small">Roll a d20: equal to or under the number passes. Stats are at the top.</span>
+        <span class="muted small">d20, equal or under passes</span>
       </div>
       <p v-if="checkGroups.length === 0" class="muted small">No proficiencies above 0.</p>
       <div v-else ref="checksEl" class="summary-groups" :style="{ '--columns': checkColumnCount }">
@@ -1771,13 +1735,7 @@ function tier(p: Proficiency): number {
         <h2 id="play-pick-title">
           {{ pickFor.ability.name }}: {{ pickFor.ability.spell ? 'which die to lock?' : 'which dice?' }}
         </h2>
-        <p v-if="pickFor.ability.spell" class="muted small">
-          {{ rollText(pickFor.ability) }}. The die keeps its number while you hold the spell: a hit with a higher roll
-          breaks it.
-        </p>
-        <p v-else class="muted small">
-          {{ rollText(pickFor.ability) }} · {{ pickFor.ability.source }}. The cheapest way is first.
-        </p>
+        <p class="muted small">{{ rollText(pickFor.ability) }} · {{ pickFor.ability.source }}</p>
         <ul class="play-pick-options">
           <li v-for="(option, n) in pickFor.options" :key="n">
             <button

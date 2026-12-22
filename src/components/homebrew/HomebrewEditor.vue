@@ -61,11 +61,6 @@ function describe(event: Event) {
 /** Whether the kind shown is used instead of the game's. */
 const replacing = computed(() => dataset.value?.replaces.includes(tab.value) ?? false)
 
-/** "Items and spells": the kinds used instead of the game's. */
-const replacedKinds = computed(() =>
-  HOMEBREW_KINDS.filter(({ kind }) => dataset.value?.replaces.includes(kind)).map(({ label }) => label.toLowerCase()),
-)
-
 // ---------- The entries of the kind shown ----------
 
 const entries = computed(() => dataset.value?.[tab.value] ?? [])
@@ -227,14 +222,6 @@ async function downloadGameFile(kind: HomebrewKind, file: string) {
           Description
           <textarea :value="dataset.description" rows="2" @change="describe" />
         </label>
-        <p class="muted small">
-          {{
-            replacedKinds.length
-              ? `Used instead of the game's: ${replacedKinds.join(', ')}. The rest go on top of the game's.`
-              : "All go on top of the game's own: an entry with the same name as one of the game's takes its place."
-          }}
-          Change it for each kind under its tab.
-        </p>
       </div>
 
       <div v-if="problems.length" class="panel data-problems" role="alert">
@@ -281,13 +268,6 @@ async function downloadGameFile(kind: HomebrewKind, file: string) {
           <input type="checkbox" :checked="replacing" @change="setReplaces(id, tab, ($event.target as HTMLInputElement).checked)" />
           Use these instead of the game's {{ kindInfo.label.toLowerCase() }}
         </label>
-        <p class="muted small">
-          {{
-            replacing
-              ? `Only this dataset's ${kindInfo.label.toLowerCase()} are used, while it has any: the game's are left out.${tab === 'weapons' ? ' Fists are always there.' : ''}`
-              : `These go on top of the game's ${kindInfo.label.toLowerCase()}: one with the same name as one of the game's takes its place.`
-          }}
-        </p>
         <p v-if="entries.length === 0" class="muted">No {{ kindInfo.label.toLowerCase() }} in this dataset yet.</p>
         <ul class="homebrew-entries">
           <li v-for="entry in entries" :key="`${String(entry.name)}/${String(entry.kind ?? '')}`">
@@ -322,15 +302,7 @@ async function downloadGameFile(kind: HomebrewKind, file: string) {
           @cancel="pending = null"
         />
         <p v-if="importNote" class="small" :class="{ error: importNote.error }">{{ importNote.text }}</p>
-        <p class="muted small">
-          Import a dataset, or one of the game's files like traits.json: each entry takes the place of one with the
-          same name here, or is added. You choose whether they go on top of the game's, or instead of it.
-        </p>
         <h3>As the game's own files</h3>
-        <p class="muted small">
-          The game's data with this dataset on top, written like the files in <code>src/data/json</code>. Put one
-          there to make the change part of the game.
-        </p>
         <div class="row wrap">
           <button v-for="k in HOMEBREW_KINDS" :key="k.kind" type="button" class="small" @click="downloadGameFile(k.kind, k.file)">
             {{ k.file }}

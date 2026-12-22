@@ -163,7 +163,7 @@ function describePlace(place: ExplorePlace): string {
           looks like there is more to learn…" on its card.
         </p>
       </HelpButton>
-      <p v-if="studies.length === 0" class="muted">None in the game's data or the campaign's homebrew.</p>
+      <p v-if="studies.length === 0" class="muted">None yet.</p>
       <ul class="study-list">
         <li v-for="thing in studies" :key="thing.key">
           <details>
@@ -187,9 +187,6 @@ function describePlace(place: ExplorePlace): string {
               <div v-if="studiedBy(thing).length && thing.kind === 'item'">
                 <button type="button" class="small" @click="forget(thing)">Forget who studied it</button>
               </div>
-              <p v-else-if="studiedBy(thing).length" class="muted">
-                Who studied it keeps its actions unlocked: it's part of their character.
-              </p>
             </div>
           </details>
         </li>

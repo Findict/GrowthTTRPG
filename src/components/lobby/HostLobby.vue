@@ -69,7 +69,7 @@ function openLobby() {
         </p>
       </HelpButton>
       <template v-if="campaigns.length === 0">
-        <p class="muted">Make a campaign first: a lobby runs one campaign.</p>
+        <p class="muted">No campaigns yet.</p>
         <div class="row"><button class="primary" @click="emit('campaigns')">Go to campaigns</button></div>
       </template>
       <template v-else>

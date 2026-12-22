@@ -41,25 +41,13 @@ export interface TraitRules {
   chances: PerRarity
 }
 
-export const TRAIT_MODES: { mode: TraitMode; label: string; help: string }[] = [
-  { mode: 'random-draft', label: 'Random draft', help: 'Players draw random traits, and pick some of them.' },
-  { mode: 'pick', label: 'Pick from all', help: 'Players pick from every Draft trait.' },
-  {
-    mode: 'rarity-draft',
-    label: 'Rarity separated draft',
-    help: 'Players draw a set number of traits of each rarity, and pick some of them all.',
-  },
-  { mode: 'random-draw', label: 'Random draw', help: 'Players get a set number of random traits. No choice.' },
-  {
-    mode: 'rarity-draw',
-    label: 'Random rarity draw',
-    help: 'Players get a set number of random traits of each rarity. No choice.',
-  },
-  {
-    mode: 'total-random',
-    label: 'Total random',
-    help: 'Every Draft trait has its own chance of being given: players get any number of traits, maybe none. No choice.',
-  },
+export const TRAIT_MODES: { mode: TraitMode; label: string }[] = [
+  { mode: 'random-draft', label: 'Random draft' },
+  { mode: 'pick', label: 'Pick from all' },
+  { mode: 'rarity-draft', label: 'Rarity separated draft' },
+  { mode: 'random-draw', label: 'Random draw' },
+  { mode: 'rarity-draw', label: 'Random rarity draw' },
+  { mode: 'total-random', label: 'Total random' },
 ]
 
 export const DEFAULT_TRAIT_RULES: TraitRules = {

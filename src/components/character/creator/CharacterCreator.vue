@@ -25,7 +25,7 @@ import { SPECIES } from '@/data/species'
 import { findSpell, missingNeeds } from '@/data/spells'
 import { STATS } from '@/data/stats'
 import { creationTraits } from '@/data/traits'
-import { findCard, FISTS, isUnarmed, SHIELD_CARDS, WEAPON_CARDS } from '@/data/weapons'
+import { findCard, FISTS, SHIELD_CARDS, WEAPON_CARDS } from '@/data/weapons'
 import { canHoldShield, computeSheet, copyCharacter, freshCopy, newCharacter } from '@/logic/character/character'
 import { diceCost } from '@/logic/character/dice'
 import { FREE_CREATION, type CreationRules } from '@/logic/campaign/campaigns'
@@ -120,7 +120,6 @@ const PROFICIENCY_NAMES = PROFICIENCY_GROUPS.map((group) => ({
   names: group.proficiencies.map((p) => p.name),
 }))
 
-const unarmed = computed(() => isUnarmed(draft.value.weapon))
 const budget = computed(() => pointBudget(draft.value))
 const spent = computed(() => pointsSpent(draft.value))
 const statsLeft = computed(() => budget.value.stats - spent.value.stats)
@@ -166,8 +165,6 @@ const notListed = computed(
     WEAPON_CARDS.filter((card) => card.start && card.name !== FISTS && !listed(card, draft.value.weapon)).length +
     SHIELD_CARDS.filter((card) => card.start && !listed(card, draft.value.shield)).length,
 )
-
-const fistsLevel = computed(() => levelIn(findCard(FISTS)?.proficiency ?? 'Unarmed'))
 
 const shieldAllowed = computed(() => canHoldShield(findCard(draft.value.weapon)))
 
@@ -262,10 +259,7 @@ function submit() {
 <template>
   <section>
     <h1>{{ initial ? 'Edit character' : 'New character' }}</h1>
-    <p v-if="from" class="muted">
-      Starting from your draft {{ from.name || 'Unnamed' }}: its traits count as your draw. Change what you like. The
-      draft stays as it was, and this one is kept as a draft too.
-    </p>
+    <p v-if="from" class="muted">From your draft {{ from.name || 'Unnamed' }}</p>
 
     <ol class="steps">
       <li v-for="(label, i) in steps" :key="label">
@@ -283,12 +277,8 @@ function submit() {
           <option v-for="ruleset in rulesetChoices" :key="ruleset.hash" :value="ruleset.hash">{{ ruleset.name }}</option>
         </select>
       </label>
-      <p v-if="rules.maker === 'free'" class="muted small">
-        <template v-if="canPickRuleset && rulesetChoices.length > 1">
-          {{ describeRuleset(rules.ruleset) }} Picking another ruleset starts the character afresh, but for its name
-          and species.
-        </template>
-        <template v-else><strong>{{ rules.ruleset.name }} rules.</strong> {{ describeRuleset(rules.ruleset) }}</template>
+      <p v-if="canPickRuleset && rulesetChoices.length > 1" class="muted small">
+        {{ describeRuleset(rules.ruleset) }} Picking another starts the character afresh.
       </p>
       <label>
         Name
@@ -338,10 +328,6 @@ function submit() {
         Levels
         <input v-model.number="levels" type="number" :min="MIN_LEVELS" :max="MAX_LEVELS" />
       </label>
-      <p v-else>
-        <strong>{{ fixedLevels }} levels</strong>: the {{ rules.ruleset.name }} rules start every character with this
-        many.
-      </p>
       <DiceBuilder v-model="draft.dice" :levels="draft.levels" />
     </div>
 
@@ -350,7 +336,7 @@ function submit() {
         <label>
           Weapon
           <select v-model="draft.weapon">
-            <option :value="null">No weapon: your fists</option>
+            <option :value="null">No weapon: your fists (+{{ NO_WEAPON_UNARMED }} Unarmed)</option>
             <optgroup
               v-for="group in weaponGroups"
               :key="group.proficiency"
@@ -372,23 +358,7 @@ function submit() {
           </select>
         </label>
       </div>
-      <p class="muted small">
-        {{ shieldAllowed ? 'A shield goes next to a 1-hand weapon.' : "A 2-hand weapon can't be used with a shield." }}
-        Your proficiency in a card's weapon type unlocks its actions: 🔒 ones come later.
-        <template v-if="notListed">
-          Only cards you have the proficiency for are listed: {{ notListed }} more need one you don't have yet. An
-          extra point in one, at the end, unlocks it.
-        </template>
-      </p>
-      <p class="small">
-        <template v-if="unarmed">
-          <strong>No weapon:</strong> you fight with your fists, and start with +{{ NO_WEAPON_UNARMED }} Unarmed
-          (Unarmed {{ fistsLevel }}).
-        </template>
-        <template v-else>
-          <strong>No weapon?</strong> Fighting with your fists starts you with +{{ NO_WEAPON_UNARMED }} Unarmed.
-        </template>
-      </p>
+      <p v-if="notListed" class="muted small">{{ notListed }} more need a proficiency you don't have yet.</p>
       <div class="card-stack">
         <WeaponCard
           v-for="{ card, level, moreToLearn } in sheet.cards"

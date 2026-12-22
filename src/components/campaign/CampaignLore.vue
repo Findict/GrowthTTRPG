@@ -95,7 +95,7 @@ function deleteEntry() {
       </div>
       <label class="inline share-toggle">
         <input v-model="draft.shared" type="checkbox" />
-        Show players: it's in their encyclopedia while they're in the lobby
+        Show players
       </label>
       <label>
         What players can read
@@ -107,7 +107,7 @@ function deleteEntry() {
       </label>
       <label>
         Secret: for you only
-        <textarea v-model="draft.secret" rows="5" placeholder="What's really going on. Never shown to players." />
+        <textarea v-model="draft.secret" rows="5" placeholder="What's really going on" />
       </label>
     </div>
 

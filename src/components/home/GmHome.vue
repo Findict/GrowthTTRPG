@@ -35,22 +35,14 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
     <div class="action-cards">
       <button type="button" class="panel action-card" @click="emit('campaigns')">
         <strong>Campaigns</strong>
-        <span>
-          Make a campaign or change one: its settings and homebrew, ready-to-go characters, lore and encounters.
-        </span>
         <span class="muted small">{{ count(campaigns.length, 'campaign', 'campaigns') }}</span>
       </button>
       <button type="button" class="panel action-card" @click="hosted ? emit('lobby') : emit('host')">
         <strong>Host a lobby</strong>
-        <span>Pick a campaign and open a lobby, so your players can join from their own devices.</span>
         <span v-if="hosted" class="muted small">Open: {{ hosted.code }}</span>
       </button>
       <button type="button" class="panel action-card" @click="emit('homebrew')">
         <strong>Homebrew</strong>
-        <span>
-          Your own weapons, spells, traits, backgrounds, items, creatures and enemy personalities: make them, import them, and
-          export them as JSON.
-        </span>
         <span class="muted small">{{ count(datasets.length, 'dataset', 'datasets') }}</span>
       </button>
     </div>

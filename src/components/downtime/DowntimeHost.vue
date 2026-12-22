@@ -5,6 +5,7 @@ import { useCampaigns, type Campaign } from '@/logic/campaign/campaigns'
 import { newId } from '@/logic/character/character'
 import { describeStudyCheck } from '@/data/items'
 import {
+  describeLength,
   describeUnits,
   findStudyThing,
   foundItems,
@@ -157,11 +158,10 @@ function end() {
           <input v-model="setup.name" maxlength="80" placeholder="A night at the inn" />
         </label>
         <label>
-          Time units each
+          Time units each ({{ describeLength(unitsToStart) }})
           <input v-model.number="setup.units" type="number" min="1" max="200" class="narrow" />
         </label>
       </div>
-      <p class="muted small">{{ describeUnits(unitsToStart) }} for each adventurer: one per 15 minutes.</p>
       <div class="two-columns">
         <fieldset class="stack">
           <legend>Places to explore</legend>

@@ -5,7 +5,6 @@ import { DRAFT_TRAITS } from '@/data/traits'
 import {
   countByRarity,
   describeCounts,
-  describeTraitRules,
   estimateByRarity,
   hasChoice,
   MAX_TRAIT_DRAW,
@@ -26,7 +25,6 @@ type NumberKey = 'draw' | 'pick' | 'pickFromAll' | 'rarityPick' | 'randomCount'
 type RarityKey = 'rarityDraft' | 'rarityDraw' | 'chances'
 
 const mode = computed(() => props.rules.mode)
-const helpText = computed(() => TRAIT_MODES.find((m) => m.mode === mode.value)?.help ?? '')
 const usesChances = computed(() => mode.value === 'random-draft' || mode.value === 'random-draw' || mode.value === 'total-random')
 
 /** Out of range, a number is set to the nearest that works: the field shows that once the setting is saved. */
@@ -92,7 +90,6 @@ const short = computed(() => {
         <option v-for="m in TRAIT_MODES" :key="m.mode" :value="m.mode">{{ m.label }}</option>
       </select>
     </label>
-    <p class="muted small">{{ helpText }}</p>
 
     <div v-if="mode === 'random-draft'" class="row wrap">
       <label class="inline">
@@ -158,7 +155,7 @@ const short = computed(() => {
     </label>
 
     <fieldset v-if="usesChances" class="rarity-numbers">
-      <legend>Chance of each trait, by rarity</legend>
+      <legend>{{ mode === 'total-random' ? 'Chance of each trait, by rarity' : 'Relative chance of each trait, by rarity' }}</legend>
       <label v-for="r in RARITIES" :key="r.rarity" class="inline">
         <input
           class="narrow"
@@ -172,16 +169,7 @@ const short = computed(() => {
         % {{ r.label }}
       </label>
     </fieldset>
-    <p v-if="usesChances" class="muted small">
-      {{
-        mode === 'total-random'
-          ? "Each Draft trait's own chance of being given."
-          : 'How likely each trait is to be drawn, compared to the others.'
-      }}
-      Every trait of the same rarity is as likely as the others.
-    </p>
 
-    <p class="small">Players {{ describeTraitRules(rules) }}.</p>
     <p v-if="estimateText" class="small">{{ estimateText }}</p>
     <p v-if="short" class="small warning">{{ short }}</p>
     <p class="muted small">Draft traits to draw from: {{ describeCounts(available) }}.</p>

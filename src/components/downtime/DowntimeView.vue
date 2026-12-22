@@ -172,16 +172,38 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
             <strong>{{ left }}</strong> of {{ info.units }} time units left
           </span>
         </div>
-        <HelpButton title="Downtime">
+        <HelpButton title="Downtime" wide>
           <p>
             You're safe, and have time to yourselves: one time unit per 15 minutes. Every action costs one time unit.
             Your dice are rolled here, and the GM sees what everyone did.
           </p>
           <p>
-            Exploring is for the whole party: what anyone finds can go to anyone. Training and being tutored give
-            experience, and enough experience raises a proficiency. Learning a spell takes its own number of time
-            units, which are kept until you've learned it.
+            <strong>Explore:</strong> your roll, plus the best of the place's skills you have, is progress for the whole
+            party. What anyone finds can go to anyone.
           </p>
+          <p>
+            <strong>Train:</strong> make a check on one of the proficiency's stats. Pass, and you get the roll three times
+            over in experience; fail, and once. Enough experience raises the proficiency.
+          </p>
+          <p>
+            <strong>Be tutored</strong> by someone in the party
+            <template v-if="character">who's at least {{ tutorGap(character) }} levels better than you in it</template
+            ><template v-else>who's better than you in it</template>. You roll as for training, and their roll counts three
+            times over too. It costs you each a time unit. It's also how you learn a proficiency you don't have yet.
+          </p>
+          <p>
+            <strong>Heal:</strong> pass a Medicine check, and heal what you roll; fail, and heal 1. Resting heals yourself
+            a quarter of the roll, rounded up.
+          </p>
+          <p>
+            <strong>Treat severe wounds:</strong> pass a Medicine check, and that much severity is treated for good, the
+            smallest wounds first.
+          </p>
+          <p>
+            <strong>Learn a spell</strong> from something you studied, or from someone in the party who knows it. Each takes
+            its own number of time units, which are kept, also from another source.
+          </p>
+          <p><strong>Prepared spells</strong> are the ones you can cast. Change the whole set at once.</p>
         </HelpButton>
         <p v-if="!character" class="small">
           Bring a character to take part.
@@ -189,14 +211,12 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
         </p>
         <p v-else-if="!ready" class="muted small">Getting the downtime for {{ character.name }}…</p>
         <p v-else-if="left === 0" class="small">{{ character.name }} has no time left. The GM can give more.</p>
-        <p v-else class="muted small">For {{ character.name || 'your character' }}.</p>
       </div>
 
       <!-- Tutoring asked of them -->
       <div v-for="request in asks" :key="request.id" class="panel stack downtime-ask" role="alert">
         <p>
           <strong>{{ request.studentName }}</strong> asks you to tutor them in <strong>{{ request.proficiency }}</strong>.
-          It costs you each a time unit.
           <template v-if="studentLeft(request) < 1"> They have no time left.</template>
         </p>
         <div class="row wrap">
@@ -229,9 +249,6 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
         <div v-if="tab === 'explore'" class="stack" role="tabpanel">
           <div class="panel stack">
             <h2>Explore</h2>
-            <p class="muted small">
-              Roll your energy dice, and add the best of the place's skills you have: that's progress for the whole party.
-            </p>
             <p v-if="info.places.length === 0" class="muted">No places to explore in this downtime.</p>
             <div v-for="place in info.places" :key="place.id" class="downtime-card stack">
               <div class="row between wrap">
@@ -286,10 +303,6 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
         <div v-else-if="tab === 'train'" class="stack" role="tabpanel">
           <div class="panel stack">
             <h2>Train</h2>
-            <p class="muted small">
-              Roll your energy dice, and make a check on one of the proficiency's stats: pass, and you get the roll
-              three times over in experience; fail, and once.
-            </p>
             <div class="row wrap">
               <label class="grow">
                 Proficiency
@@ -323,11 +336,6 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
 
           <div class="panel stack">
             <h2>Be tutored</h2>
-            <p class="muted small">
-              Ask someone in the party who's at least {{ tutorGap(character) }} levels better than you in it.
-              You roll as for training, and their roll counts three times over too. It costs you each a time unit.
-              It's also how you learn a proficiency you don't have yet.
-            </p>
             <div class="row wrap">
               <label class="grow">
                 Proficiency
@@ -361,10 +369,6 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
               <button type="button" :disabled="!canAct || !toLearn || !tutorId" @click="ask">Ask them</button>
             </div>
           </div>
-          <p class="muted small">
-            Which stats go with each proficiency, and how much experience a level takes, aren't decided yet: these are
-            placeholders.
-          </p>
         </div>
 
         <!-- Healing and treating wounds -->
@@ -376,10 +380,7 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
                 You: {{ condition.dead ? 'dead' : condition.down ? `down, wound ${condition.wound}` : `health ${condition.health} of ${sheet.health}` }}
               </span>
             </div>
-            <p class="muted small">
-              Roll your energy dice. With Medicine: pass the check, and heal that much; fail, and heal 1. Resting heals
-              yourself a quarter of it, rounded up.<template v-if="kit"> Your medical kit makes the check {{ kit }} easier.</template>
-            </p>
+            <p v-if="kit" class="muted small">Medical kit: {{ kit }} easier</p>
             <div class="row wrap">
               <label class="grow">
                 Who
@@ -395,7 +396,6 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
               </button>
               <button type="button" :disabled="!canAct || !!healTarget" @click="heal(null, 'rest')">Rest (1 time unit)</button>
             </div>
-            <p v-if="medicine === 0" class="muted small">With Medicine 0 you can only rest.</p>
           </div>
 
           <div class="panel stack">
@@ -405,10 +405,6 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
                 Yours: {{ condition.severe.length ? condition.severe.map((w) => w.severity).join(', ') : 'none' }}
               </span>
             </div>
-            <p class="muted small">
-              Pass a Medicine check, and roll your energy dice: that much severity is treated for good, the smallest
-              wounds first.
-            </p>
             <div class="row wrap">
               <label class="grow">
                 Whose
@@ -431,10 +427,6 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
         <div v-else-if="tab === 'spells'" class="stack" role="tabpanel">
           <div class="panel stack">
             <h2>Learn a spell</h2>
-            <p class="muted small">
-              From something you studied, or from someone in the party who knows it. Each spell takes its own number of
-              time units; what you've done is kept, also from another source.
-            </p>
             <p v-if="learnable.length === 0" class="muted">Nothing to learn here right now.</p>
             <div v-for="spell in learnable" :key="spell.name" class="downtime-card stack">
               <div class="row between wrap">
@@ -457,10 +449,6 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
               <h2>Prepared spells</h2>
               <span class="muted small">{{ prepared.length }} of {{ sheet.spellSlots }}</span>
             </div>
-            <p class="muted small">
-              The spells you know, and which of them you've prepared: those you can cast. Change the whole set at once,
-              for one time unit.
-            </p>
             <p v-if="knownNames.length === 0" class="muted">You don't know any spells yet.</p>
             <label v-for="name in knownNames" :key="name" class="inline">
               <input type="checkbox" :checked="prepared.includes(name)" @change="togglePrepared(name)" />

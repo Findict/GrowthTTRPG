@@ -78,7 +78,6 @@ function createCampaign() {
       <div class="row wrap">
         <button type="button" class="small" @click="fileInput?.click()">Load a campaign file</button>
         <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onLoad" />
-        <span class="muted small">Download one from a campaign's Overview, to keep it or move it to another computer.</span>
       </div>
       <p v-if="loadError" class="small error" role="alert">{{ loadError }}</p>
       <ul class="character-list campaign-list">
@@ -110,7 +109,6 @@ function createCampaign() {
         Description
         <textarea v-model="newDescription" rows="3" placeholder="For you and your players: what it's about" />
       </label>
-      <p class="muted small">Its settings, like homebrew, starting levels and draft mode, are in the campaign once it's made.</p>
       <div class="row">
         <button type="submit" class="primary" :disabled="!newName.trim()">Make campaign</button>
       </div>

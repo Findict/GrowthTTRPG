@@ -51,7 +51,7 @@ const pool = computed(() => drawPool(props.creature))
           <span :class="{ changed: changed(name) }">{{ name }} {{ value }}</span>{{ n < proficiencies.length - 1 ? ', ' : '' }}
         </template>
       </template>
-      <span v-else class="muted">none: 0 in everything</span>
+      <span v-else class="muted">none</span>
     </p>
     <ul v-if="creature.notes.length" class="small creature-notes">
       <li v-for="note in creature.notes" :key="note">{{ note }}</li>

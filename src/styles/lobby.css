@@ -131,14 +131,6 @@ input.code-input {
   background: rgba(200, 150, 46, 0.12);
 }
 
-.lobby-pick {
-  margin: 0.6rem 0 0;
-  padding: 0.5rem 0.8rem;
-  border-left: 4px solid var(--gold);
-  background: rgba(200, 150, 46, 0.12);
-  border-radius: 4px;
-}
-
 .character-list li.brought {
   outline: 2px solid #3f8a3a;
 }

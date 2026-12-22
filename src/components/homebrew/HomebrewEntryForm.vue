@@ -430,13 +430,11 @@ function moveAction(index: number, by: number) {
         </div>
         <fieldset class="trait-flags">
           <legend>Flags</legend>
-          <label v-for="f in TRAIT_FLAGS" :key="f.flag" class="inline">
+          <label v-for="f in TRAIT_FLAGS" :key="f.flag" class="inline" :title="f.help">
             <input v-model="form.flags" type="checkbox" :value="f.flag" />
-            <strong>{{ f.label }}</strong> <span class="muted small">{{ f.help }}</span>
+            {{ f.label }}
           </label>
-          <p v-if="form.flags.length === 0" class="small warning">
-            With no flags, nobody can get this trait: not at character creation, and not in play.
-          </p>
+          <p v-if="form.flags.length === 0" class="small warning">With no flags, nobody can get this trait.</p>
         </fieldset>
         <label>
           Description
@@ -518,7 +516,6 @@ function moveAction(index: number, by: number) {
           <input v-model="form.start" type="checkbox" />
           Can be picked at character creation
         </label>
-        <p v-if="!form.start" class="muted small">Only learned in play: in downtime, or by studying something.</p>
         <label>
           Description
           <textarea v-model="form.description" rows="3" />
@@ -559,7 +556,6 @@ function moveAction(index: number, by: number) {
           <input v-model="form.start" type="checkbox" />
           Can be picked at character creation
         </label>
-        <p v-if="!form.start" class="muted small">Only had in play: found, or given by you.</p>
         <label>
           Notes, one per line
           <textarea v-model="form.notes" rows="2" />
@@ -635,7 +631,7 @@ function moveAction(index: number, by: number) {
               </label>
               <label class="inline wide">
                 <input v-model="action.hidden" type="checkbox" />
-                ✦ Hidden until studied: only a character who studied the card sees it
+                ✦ Hidden until studied
               </label>
             </div>
           </div>
@@ -683,7 +679,7 @@ function moveAction(index: number, by: number) {
             </label>
           </div>
         </fieldset>
-        <AmountsEditor v-model="form.proficiencies" :names="PROFICIENCY_NAMES" label="Proficiencies: only the ones it has" />
+        <AmountsEditor v-model="form.proficiencies" :names="PROFICIENCY_NAMES" label="Proficiencies" />
         <div class="two-columns">
           <label>
             Weapon
@@ -711,10 +707,7 @@ function moveAction(index: number, by: number) {
           <textarea v-model="form.notes" rows="2" />
         </label>
         <fieldset class="amounts-editor">
-          <legend>Personalities it can draw</legend>
-          <p class="muted small">
-            The GM can still give it any personality. Tick none, and it draws from all of them.
-          </p>
+          <legend>Personalities it can draw (none ticked: all)</legend>
           <div class="personality-checks">
             <label v-for="p in personalityChoices" :key="p.name" class="inline" :title="p.description">
               <input v-model="form.personalities" type="checkbox" :value="p.name" />
@@ -755,10 +748,6 @@ function moveAction(index: number, by: number) {
           <input v-model="form.studyOn" type="checkbox" />
           It can be studied in downtime
         </label>
-        <p v-if="kind === 'weapons'" class="muted small">
-          Studying it unlocks its actions marked ✦, for the character who studied it. Until then, players see "it looks
-          like there is more to learn…" on the card.
-        </p>
         <template v-if="form.studyOn">
           <div class="two-columns">
             <label>

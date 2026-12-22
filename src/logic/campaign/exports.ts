@@ -14,13 +14,9 @@ import { rulesetDataset, rulesetFor, type Ruleset } from '@/logic/rulesets/rules
 export type ExportKind = 'ruleset' | 'homebrew' | 'campaign'
 
 export const EXPORTS: { kind: ExportKind; label: string; help: string }[] = [
-  { kind: 'ruleset', label: 'Ruleset', help: 'For players: they load it to make characters for this campaign at home.' },
-  {
-    kind: 'homebrew',
-    label: 'Homebrew',
-    help: 'The settings and all of the homebrew, your parts too (creatures, personalities, secrets). No lore.',
-  },
-  { kind: 'campaign', label: 'Campaign', help: 'Everything: lore, characters and downtime too. To keep it, or move it.' },
+  { kind: 'ruleset', label: 'Ruleset', help: 'For your players' },
+  { kind: 'homebrew', label: 'Homebrew', help: 'With your secrets, without lore' },
+  { kind: 'campaign', label: 'Campaign', help: 'Everything' },
 ]
 
 /** The settings a file has: all a campaign's, but for which homebrew dataset it uses (that's in the file itself). */
