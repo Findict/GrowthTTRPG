@@ -1,19 +1,19 @@
 Downtime is the time between activities in your adventure. Downtime is declared by the GM whenever he wants, but often coincides with moments in the adventures where the adventurers are resting, in no danger and have at least half an hour to themselves.
 # Declaring Down Time
-When the GM declares downtime, he declares that you are safe, in a safe place and that you can use some time to rest, recover, and other activities that can give them several benefits. The GM determines how much down time is given and communicates this to the players, giving them one time unit to spend per 15 minutes down time. Every action below takes one time unit; learning a spell takes several, one at a time. Any action may be used as many times as a player likes, as long as they still make sense to do.
+When the GM declares downtime, he declares that you are safe, in a safe place and that you can use some time to rest, recover, and other activities that can give them several benefits. The GM determines how much down time is given and communicates this to the players, giving them one time unit to spend per 15 minutes down time. Every action below takes one time unit; learning a spell takes several. You can spend several time units on the same action in one go, with a roll for each. Any action may be used as many times as a player likes, as long as they still make sense to do.
 
 General guidelines are to offer your players downtime when travelling and right before or after ending a day. Down time is the best way they can treat their wounds and improve their characters, building a real sense of investment.
 
 With the character website, the GM prepares places to explore, things to study and whole downtimes on the campaign's Downtime tab, and starts one from the lobby. Each player spends their time units on their own screen, where their dice are rolled, and the GM sees what everyone does.
 # Down Time Actions
 ## Treating Wounds
-You can use your Medicine skill to treat your own or others' [[Health and Wounds#Severe wounds|severe wounds]]. You do this by rolling a Medicine [[Checks|check]], which may be made easier with [[Medical Kits|medical kits]]. When you successfully pass a check, you may roll your [[_Combat#Energy dice|energy dice]]. The result is the total severity of wounds you can patch up permanently on the target (yourself or someone else).
+You can use your Medicine skill to treat your own or others' [[Health and Wounds#Severe wounds|severe wounds]]. You do this by rolling a Medicine [[Checks|check]], which may be made easier with a [[Medical Kits|medical kit]]: each check uses one up. When you successfully pass a check, you may roll your [[_Combat#Energy dice|energy dice]]. The result is the total severity of wounds you can patch up permanently on the target (yourself or someone else).
 ## Healing
 You can use your Medicine skill to heal yourself or others, or generally rest to heal yourself a minimum amount. Per time slot you spend, roll all your energy dice. You can succeed on your Medicine check and heal the full amount, rest and heal a quarter (rounded up) or fail your roll and heal for one.
 ## Exploring
 You can choose to explore your immediate area. Your GM will give you places to explore that may have valuable items. You roll all your energy dice and make that much progress plus any relevant skill to the area you're investigating.
 
-Exploration is cooperative. Any progress made applies to all players, any loot can be freely distributed to anyone in your party. Once a place is fully explored, you will be told this and may only explore other areas. To make the best use of your time, prefer exploring places that suit your skill, and that seem interesting. Remember that the world is full of surprises!
+Exploration is cooperative. Any progress made applies to all players, any loot can be freely distributed to anyone in your party: whoever takes it has it in their [[Inventory|inventory]]. Once a place is fully explored, you will be told this and may only explore other areas. To make the best use of your time, prefer exploring places that suit your skill, and that seem interesting. Remember that the world is full of surprises!
 ### GM information
 Whenever you plan a downtime, you should also plan places to explore. A place to explore might look like this on paper:
 
@@ -21,7 +21,7 @@ Abandoned forest hut
 skills: nature, construction, history.
 Items: short bow (13 points), decorated shield (17 points), local history book (30 points), medical kit (39 points), blue fire sword (55 points)
 
-With the character website, each item to find can be one of the [[Items|items]] or weapons in the game's data or your homebrew. Once the party finds one that can be studied, they can study it.
+With the character website, a player who explores for several time units stops as soon as something is found, and keeps the time that's left. Each item to find can be one of the [[Items|items]], weapons or armors in the game's data or your homebrew. Once it's found, whoever clicks "Take it" first has it, and the party can study it if it has something to teach.
 ## Study
 You can choose to study certain items that are available to be studied. These may include but are not limited to: magical weapons, magical armor, books, artifacts, surrounding landmarks and any other item that may have something to learn, like an old locket or a strangely shaped key. The GM decides what you should roll to study something successfully. Rewards may be information that leads into a side quest, locational information, proficiency experience, or can teach you new proficiencies or hidden abilities. Beware, spend too much time with the wrong relics, and there may be consequences.
 

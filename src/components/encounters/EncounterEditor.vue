@@ -3,26 +3,31 @@ import { computed, ref } from 'vue'
 import AmountsEditor from '@/components/shared/AmountsEditor.vue'
 import CreatureCard from './CreatureCard.vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
-import { CREATURES, findCreature } from '@/data/creatures'
-import { describeAmounts } from '@/data/load'
+import SaveButton, { saveProblem } from '@/components/shared/SaveButton.vue'
+import { creatureLevel, CREATURES, findCreature } from '@/data/creatures'
+import { describeAmounts, labelIn } from '@/data/load'
 import { findPersonality, PERSONALITIES } from '@/data/personalities'
 import { FISTS, findCard, unlockedActions } from '@/data/weapons'
 import { useCampaigns, type Campaign } from '@/logic/campaign/campaigns'
 import { newId } from '@/logic/character/character'
 import { describeDice } from '@/logic/character/dice'
+import { nameOf } from '@/logic/homebrew/homebrew'
 import {
   CHANGE_NAMES,
   drawPersonality,
+  enemyNumber,
   enemyNumbers,
+  namesFor,
   newEncounter,
   newEncounterEnemy,
   type Encounter,
   type EncounterEnemy,
 } from '@/logic/encounters/encounters'
-import type { Creature } from '@/types'
+import type { Creature, EntryId } from '@/types'
 
 // Encounters (draft): one encounter, for the GM. Where it is, what happens, and its enemies. Each enemy is one of the
-// campaign's creatures, with its own personality (picked, or drawn from the creature's list) and its own changes.
+// campaign's creatures, with its own name or number, its own personality (picked, or drawn from the creature's list) and
+// its own changes.
 
 const props = defineProps<{ campaign: Campaign; encounterId: string | null }>()
 const emit = defineEmits<{ close: [] }>()
@@ -42,12 +47,21 @@ const location = computed(() => props.campaign.lore.find((entry) => entry.id ===
 
 // ---------- The enemies, by creature ----------
 
+interface Group {
+  id: EntryId<'creatures'>
+  name: string
+  /** Undefined: it isn't in the campaign's data (any more). */
+  creature: Creature | undefined
+  enemies: EncounterEnemy[]
+}
+
 /** Each creature in it, with its enemies, in the order they were added. */
 const groups = computed(() => {
-  const list: { name: string; creature: Creature | undefined; enemies: EncounterEnemy[] }[] = []
+  const list: Group[] = []
   for (const enemy of draft.value.enemies) {
-    let group = list.find((g) => g.name === enemy.creature)
-    if (!group) list.push((group = { name: enemy.creature, creature: findCreature(enemy.creature), enemies: [] }))
+    const id = enemy.creature
+    let group = list.find((g) => g.id === id)
+    if (!group) list.push((group = { id, name: nameOf('creatures', id), creature: findCreature(id), enemies: [] }))
     group.enemies.push(enemy)
   }
   return list
@@ -60,18 +74,32 @@ const totalHealth = computed(() =>
   }, 0),
 )
 
+const totalLevels = computed(() =>
+  draft.value.enemies.reduce((sum, enemy) => sum + creatureLevel(findCreature(enemy.creature) ?? { dice: [] }), 0),
+)
+
 const sortedCreatures = computed(() => [...CREATURES].sort((a, b) => a.name.localeCompare(b.name)))
-const toAdd = ref('')
+const toAdd = ref<EntryId<'creatures'> | ''>('')
+const nameToAdd = ref('')
 const howMany = ref(1)
+/** What the next one goes by without a name. */
+const nextNumber = computed(() => {
+  const creature = toAdd.value
+  if (!creature) return ''
+  return enemyNumber(nameOf('creatures', creature), draft.value.enemies.filter((enemy) => enemy.creature === creature).length)
+})
 
 function addEnemies() {
-  if (!toAdd.value) return
+  const creature = toAdd.value
+  if (!creature) return
   const count = Math.min(99, Math.max(1, Math.round(Number(howMany.value) || 1)))
-  for (let n = 0; n < count; n++) draft.value.enemies.push(newEncounterEnemy(toAdd.value))
+  const names = namesFor(nameToAdd.value, count, draft.value.enemies)
+  draft.value.enemies.push(...names.map((name) => newEncounterEnemy(creature, name)))
+  nameToAdd.value = ''
   howMany.value = 1
 }
 
-function addOneMore(creature: string) {
+function addOneMore(creature: EntryId<'creatures'>) {
   // Right after the others of its kind.
   const last = draft.value.enemies.map((e) => e.creature).lastIndexOf(creature)
   draft.value.enemies.splice(last + 1, 0, newEncounterEnemy(creature))
@@ -81,14 +109,14 @@ function removeEnemy(enemy: EncounterEnemy) {
   draft.value.enemies = draft.value.enemies.filter((e) => e.id !== enemy.id)
 }
 
-function removeGroup(creature: string) {
+function removeGroup(creature: EntryId<'creatures'>) {
   draft.value.enemies = draft.value.enemies.filter((e) => e.creature !== creature)
 }
 
 // ---------- Personalities ----------
 
 function setPersonality(enemy: EncounterEnemy, event: Event) {
-  enemy.personality = (event.target as HTMLSelectElement).value || null
+  enemy.personality = ((event.target as HTMLSelectElement).value as EntryId<'personalities'>) || null
 }
 
 function draw(enemy: EncounterEnemy) {
@@ -103,30 +131,31 @@ function drawAll(enemies: EncounterEnemy[]) {
 function choicesFor(creature: Creature | undefined) {
   const own = creature?.personalities ?? []
   return {
-    own: PERSONALITIES.filter((p) => own.includes(p.name)),
-    others: PERSONALITIES.filter((p) => !own.includes(p.name)),
+    own: PERSONALITIES.filter((p) => own.includes(p.id)),
+    others: PERSONALITIES.filter((p) => !own.includes(p.id)),
   }
 }
 
 // ---------- One enemy's numbers ----------
 
-/** "Health 10 · 2d4 · Short sword (Swords 3): Slash, Stab" */
+/** "Level 2 · Health 10 · 2d4 · Short sword (Swords 3): Slash, Stab" */
 function describeEnemy(creature: Creature, enemy: EncounterEnemy): string {
   const numbers = enemyNumbers(creature, enemy.changes)
   const card = findCard(creature.weapon ?? FISTS)
-  let weapon = creature.weapon ? `${creature.weapon} (not in the data)` : 'No weapon'
+  let weapon = creature.weapon ? `${nameOf('weapons', creature.weapon)} (not there)` : 'No weapon'
   if (card) {
     const level = numbers.proficiencies[card.proficiency] ?? 0
     const actions = unlockedActions(card, level).map((action) => action.name)
     weapon = `${card.name} (${card.proficiency} ${level})${actions.length ? `: ${actions.join(', ')}` : ''}`
   }
-  return [`Health ${numbers.health}`, describeDice(creature.dice), weapon].join(' · ')
+  return [`Level ${creatureLevel(creature)}`, `Health ${numbers.health}`, describeDice(creature.dice), weapon].join(' · ')
 }
 
 // ---------- Saving ----------
 
 function save() {
   draft.value.name = draft.value.name.trim()
+  for (const enemy of draft.value.enemies) enemy.name = enemy.name.trim()
   saveEncounter(props.campaign.id, draft.value)
 }
 
@@ -178,7 +207,10 @@ function deleteEncounter() {
     <div class="panel stack">
       <div class="panel-head">
         <h2>Enemies</h2>
-        <span class="muted small">{{ draft.enemies.length }} · {{ totalHealth }} health in all</span>
+        <span class="muted small">
+          {{ draft.enemies.length }} · {{ totalLevels }} levels ·
+          {{ totalHealth }} health in all
+        </span>
       </div>
       <HelpButton title="Enemies and their personalities">
         <p>
@@ -190,16 +222,19 @@ function deleteEncounter() {
           personalities its creature can draw. It's a guide, not a rule: in odd situations, decide yourself, with it in
           mind.
         </p>
+        <p>
+          Not all of them have to fight: you pick who's in it when you start the fight, and can bring in the others later.
+        </p>
       </HelpButton>
 
-      <div v-for="group in groups" :key="group.name" class="stack encounter-group">
+      <div v-for="group in groups" :key="group.id" class="stack encounter-group">
         <div class="row between wrap">
-          <h3>{{ group.enemies.length }} × {{ group.name }}</h3>
+          <h3>{{ group.enemies.length }} × {{ labelIn(group, CREATURES) }}</h3>
           <span v-if="group.creature" class="row tight wrap">
             <button type="button" class="small" @click="drawAll(group.enemies)">
               🎲 Draw for {{ group.enemies.length === 1 ? 'it' : `all ${group.enemies.length}` }}
             </button>
-            <button type="button" class="small" @click="addOneMore(group.name)">+ One more</button>
+            <button type="button" class="small" @click="addOneMore(group.id)">+ One more</button>
           </span>
         </div>
 
@@ -211,39 +246,52 @@ function deleteEncounter() {
           <ul class="encounter-enemies">
             <li v-for="(enemy, n) in group.enemies" :key="enemy.id" class="stack">
               <div class="row between wrap">
-                <strong>{{ group.name }} {{ n + 1 }}</strong>
+                <input
+                  v-model="enemy.name"
+                  class="enemy-name"
+                  maxlength="60"
+                  :placeholder="enemyNumber(group.name, n)"
+                  :aria-label="`Name of ${enemyNumber(group.name, n)}`"
+                />
                 <span class="row tight wrap">
                   <select
                     class="personality-select"
                     :value="enemy.personality ?? ''"
-                    :aria-label="`Personality of ${group.name} ${n + 1}`"
+                    :aria-label="`Personality of ${enemy.name || enemyNumber(group.name, n)}`"
                     @change="setPersonality(enemy, $event)"
                   >
                     <option value="">No personality</option>
                     <optgroup v-if="choicesFor(group.creature).own.length" :label="`${group.name} can draw`">
-                      <option v-for="p in choicesFor(group.creature).own" :key="p.name" :value="p.name">{{ p.name }}</option>
+                      <option v-for="p in choicesFor(group.creature).own" :key="p.id" :value="p.id">
+                        {{ labelIn(p, PERSONALITIES) }}
+                      </option>
                     </optgroup>
                     <optgroup :label="choicesFor(group.creature).own.length ? 'Others' : 'All'">
-                      <option v-for="p in choicesFor(group.creature).others" :key="p.name" :value="p.name">
-                        {{ p.name }}
+                      <option v-for="p in choicesFor(group.creature).others" :key="p.id" :value="p.id">
+                        {{ labelIn(p, PERSONALITIES) }}
                       </option>
                     </optgroup>
                     <option v-if="enemy.personality && !findPersonality(enemy.personality)" :value="enemy.personality">
-                      {{ enemy.personality }} (not there)
+                      {{ nameOf('personalities', enemy.personality) }} (not there)
                     </option>
                   </select>
-                  <button type="button" class="small" :aria-label="`Draw a personality for ${group.name} ${n + 1}`" @click="draw(enemy)">
+                  <button
+                    type="button"
+                    class="small"
+                    :aria-label="`Draw a personality for ${enemy.name || enemyNumber(group.name, n)}`"
+                    @click="draw(enemy)"
+                  >
                     🎲 Draw
                   </button>
                   <button type="button" class="small" @click="removeEnemy(enemy)">Remove</button>
                 </span>
               </div>
               <p v-if="findPersonality(enemy.personality)" class="personality small">
-                <strong class="personality-name">{{ enemy.personality }}</strong>:
+                <strong class="personality-name">{{ findPersonality(enemy.personality)?.name }}</strong>:
                 {{ findPersonality(enemy.personality)?.description }}
               </p>
               <p v-else-if="enemy.personality" class="small error">
-                "{{ enemy.personality }}" isn't one of this campaign's personalities any more.
+                Not one of this campaign's personalities any more: {{ nameOf('personalities', enemy.personality) }}.
               </p>
               <span class="muted small">{{ describeEnemy(group.creature, enemy) }}</span>
               <details class="small">
@@ -257,9 +305,9 @@ function deleteEncounter() {
         </template>
         <div v-else class="row between wrap">
           <p class="small error">
-            {{ group.name }} isn't one of this campaign's creatures any more: it was in its homebrew, or the game's data.
+            Not one of this campaign's creatures any more: it was in its homebrew, or the game's data.
           </p>
-          <button type="button" class="small" @click="removeGroup(group.name)">Remove them</button>
+          <button type="button" class="small" @click="removeGroup(group.id)">Remove them</button>
         </div>
       </div>
 
@@ -269,12 +317,18 @@ function deleteEncounter() {
           Creature
           <select v-model="toAdd">
             <option value="">{{ sortedCreatures.length ? 'Pick a creature…' : 'No creatures in the data' }}</option>
-            <option v-for="creature in sortedCreatures" :key="creature.name" :value="creature.name">{{ creature.name }}</option>
+            <option v-for="creature in sortedCreatures" :key="creature.id" :value="creature.id">
+              {{ labelIn(creature, CREATURES) }}
+            </option>
           </select>
+        </label>
+        <label class="grow">
+          Name
+          <input v-model="nameToAdd" maxlength="50" :placeholder="nextNumber" @keydown.enter.prevent="addEnemies" />
         </label>
         <label>
           How many
-          <input v-model.number="howMany" type="number" min="1" max="99" class="narrow" />
+          <input v-model.number="howMany" type="number" min="1" max="99" class="narrow" @keydown.enter.prevent="addEnemies" />
         </label>
         <button type="button" :disabled="!toAdd" @click="addEnemies">Add</button>
       </div>
@@ -288,7 +342,7 @@ function deleteEncounter() {
     </div>
 
     <div class="row between wrap">
-      <button type="submit" class="primary" :disabled="!draft.name.trim() || !unsaved">Save</button>
+      <SaveButton :why="saveProblem(draft.name, unsaved)" />
       <button type="button" class="danger" @click="deleteEncounter">{{ saved ? 'Delete' : 'Discard' }}</button>
     </div>
   </form>

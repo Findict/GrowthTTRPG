@@ -1,11 +1,25 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import InfoTip from '@/components/shared/InfoTip.vue'
+import WeightPill from '@/components/character/WeightPill.vue'
 import { describeCasting, describeNeeds, spellEdge } from '@/data/spells'
 import { unlockedActions } from '@/data/weapons'
-import type { CharacterSheet } from '@/types'
+import { describeThing, inventoryOf, thingKey } from '@/logic/character/inventory'
+import type { Carried, Character, CharacterSheet } from '@/types'
 
 // The review's short version of the Equipment and Magic steps: names only, hover one for the details.
-defineProps<{ sheet: CharacterSheet }>()
+const props = defineProps<{ character: Character; sheet: CharacterSheet }>()
+
+/** Armor, and what's in the inventory. */
+const things = computed(() => {
+  const { armor } = props.sheet
+  const list: Carried[] = armor ? [{ kind: 'armors', id: armor.id, count: 1 }] : []
+  return [...list, ...inventoryOf(props.character)].map((thing) => ({
+    key: thingKey(thing),
+    count: thing.count,
+    ...describeThing(thing),
+  }))
+})
 </script>
 
 <template>
@@ -13,9 +27,10 @@ defineProps<{ sheet: CharacterSheet }>()
     <div class="panel stack">
       <div class="panel-head">
         <h2>Equipment</h2>
+        <WeightPill :sheet="sheet" />
       </div>
       <ul class="tile-list">
-        <InfoTip v-for="{ card, level } in sheet.cards" :key="card.name" as="li" class="tile card-tile">
+        <InfoTip v-for="{ card, level } in sheet.cards" :key="card.id" as="li" class="tile card-tile">
           {{ card.name }}
           <template #tip>
             <p class="tip-title">{{ card.name }}</p>
@@ -29,8 +44,14 @@ defineProps<{ sheet: CharacterSheet }>()
             </p>
           </template>
         </InfoTip>
+        <InfoTip v-for="thing in things" :key="thing.key" as="li" class="tile card-tile">
+          {{ thing.count > 1 ? `${thing.count} × ` : '' }}{{ thing.name }}
+          <template #tip>
+            <p class="tip-title">{{ thing.name }}</p>
+            <p>{{ thing.description }}</p>
+          </template>
+        </InfoTip>
       </ul>
-      <p v-if="sheet.cards.length === 0" class="muted">Nothing equipped.</p>
     </div>
 
     <div class="panel stack">
@@ -41,7 +62,7 @@ defineProps<{ sheet: CharacterSheet }>()
       <ul class="tile-list">
         <InfoTip
           v-for="spell in sheet.spells"
-          :key="spell.name"
+          :key="spell.id"
           as="li"
           class="tile crystal-tile"
           :class="spellEdge(spell)"

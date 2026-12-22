@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { describeWeight } from '@/data/items'
+import { ammoOf } from '@/data/weapons'
 import { canPay, describeRoll } from '@/logic/character/dice'
 import type { ActionType, Weapon, WeaponAction, WeaponRange } from '@/types'
 
@@ -8,6 +11,8 @@ const props = defineProps<{
   level: number
   /** Unspent energy dice. When given, the card shows what you can pay for right now. */
   unspent?: number[]
+  /** With `unspent`: how many of what its attacks use up they have. */
+  ammoLeft?: number
   opponentRoll?: number | null
   /** A player who hasn't studied it yet: "it looks like there is more to learn…" */
   moreToLearn?: boolean
@@ -27,10 +32,13 @@ const RANGE_TITLE: Record<WeaponRange, string> = {
 }
 
 const locked = (action: WeaponAction) => action.unlock > props.level
+/** What its attacks use up, e.g. arrows: a column of its own. */
+const ammo = computed(() => ammoOf(props.weapon))
 
 function availability(action: WeaponAction): string {
   if (!props.unspent) return ''
   if (locked(action)) return '🔒'
+  if (ammo.value && action.ammo > (props.ammoLeft ?? Infinity)) return `Needs ${action.ammo} × ${ammo.value.name}`
   const result = canPay(action.roll, props.unspent, props.opponentRoll ?? null)
   if (result === null) return 'Enter their roll'
   return result ? '✅' : '—'
@@ -53,6 +61,7 @@ function unlockTitle(action: WeaponAction): string {
       <strong>{{ weapon.proficiency }} {{ level }}</strong>
       · {{ weapon.hands }} {{ weapon.hands === 1 ? 'hand' : 'hands' }}
       · <span class="range" :title="RANGE_TITLE[weapon.range]">Range: {{ weapon.range }}</span>
+      <template v-if="weapon.weight"> · {{ describeWeight(weapon.weight) }}</template>
       <span v-if="level === 0" class="error"> · You can't use this yet ({{ weapon.proficiency }} 0)</span>
     </p>
     <!-- On a phone the table is wider than the card: it scrolls sideways -->
@@ -66,6 +75,7 @@ function unlockTitle(action: WeaponAction): string {
             <th>Roll</th>
             <th>Per turn</th>
             <th>Damage</th>
+            <th v-if="ammo" title="How many it uses up">{{ ammo.name }}</th>
             <th>Effect</th>
             <th v-if="unspent">Now</th>
           </tr>
@@ -84,6 +94,10 @@ function unlockTitle(action: WeaponAction): string {
             </td>
             <td :title="action.damage === null ? 'No damage' : 'Damage when it hits'">
               <strong v-if="action.damage !== null">{{ action.damage }}</strong>
+              <span v-else class="muted">—</span>
+            </td>
+            <td v-if="ammo">
+              <template v-if="action.ammo">{{ action.ammo }}</template>
               <span v-else class="muted">—</span>
             </td>
             <td>{{ action.effect }}</td>

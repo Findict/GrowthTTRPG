@@ -638,6 +638,70 @@ ul.spell-grid {
   opacity: 0.45;
 }
 
+/* The inventory: what they wear and hold, and the rest */
+
+.inventory-list > li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--parchment-line);
+}
+
+.inventory-list > li:last-child {
+  border-bottom: none;
+}
+
+.inventory-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.7rem;
+}
+
+/* Room for the name before the buttons go below it */
+.inventory-row > .grow {
+  flex-basis: 12rem;
+}
+
+.inventory-row p {
+  margin: 0;
+}
+
+.inventory-name {
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-weight: 700;
+}
+
+.inventory-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+/* As wide as "Give to…", not as the longest name in it: the buttons stay on one row on a phone */
+.inventory-actions select {
+  width: 7.2rem;
+  padding-top: 0.2rem;
+  padding-bottom: 0.2rem;
+}
+
+.inventory-list .weapon-card {
+  margin: 0.6rem 0 0.3rem;
+}
+
+/* On parchment, the usual gold of a link is hard to read */
+button.inventory-name {
+  color: var(--ink);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.tab-count.over {
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--bad);
+  color: #fff3e6;
+  opacity: 1;
+}
+
 /* The numbers so far, above each creator step */
 
 .panel.summary {

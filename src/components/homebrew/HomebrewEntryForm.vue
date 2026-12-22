@@ -1,16 +1,31 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import AmountsEditor from '@/components/shared/AmountsEditor.vue'
 import NameChips from '@/components/shared/NameChips.vue'
+import SaveButton from '@/components/shared/SaveButton.vue'
+import { ARMOR_TYPES } from '@/data/armors'
 import { BACKGROUND_KINDS } from '@/data/backgrounds'
-import { MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, STAT_NAMES } from '@/data/load'
+import { newId } from '@/data/ids'
+import { gameMedicine, GAME_ITEMS } from '@/data/items'
+import { labelIn, MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, STAT_NAMES } from '@/data/load'
 import { GAME_PERSONALITIES } from '@/data/personalities'
-import { DIE_SIZES, MAX_DICE, RARITIES } from '@/data/rules'
-import { GAME_SPELLS, SPELL_GROUPS } from '@/data/spells'
+import { diceCost, DIE_SIZES, MAX_DICE, maxDiceFor, RARITIES, saveDifficultyFor } from '@/data/rules'
+import { GAME_SPELLS, magicNeeded, signed, SPELL_GROUPS } from '@/data/spells'
 import { oldFlags, sortedFlags, TRAIT_FLAGS } from '@/data/traits'
-import { FISTS, GAME_WEAPONS } from '@/data/weapons'
+import { FISTS, GAME_WEAPONS, usualFor } from '@/data/weapons'
 import { formatJson } from '@/logic/shared/files'
-import { entryProblems, namedData, type Homebrew, type HomebrewKind, type RawEntry } from '@/logic/homebrew/homebrew'
+import type { DieSize } from '@/types'
+import {
+  entryProblems,
+  entryWithIds,
+  HOMEBREW_KINDS,
+  linkableData,
+  nameOf,
+  sameEntry,
+  type Homebrew,
+  type HomebrewKind,
+  type RawEntry,
+} from '@/logic/homebrew/homebrew'
 
 // One entry of a homebrew dataset: a form for its kind, or its JSON as it's written in the file. Either way it's
 // checked like the game's own data, and the mistakes are listed before it's saved.
@@ -18,7 +33,11 @@ import { entryProblems, namedData, type Homebrew, type HomebrewKind, type RawEnt
 const props = defineProps<{
   kind: HomebrewKind
   entry: RawEntry | null
-  /** The dataset it's in: a creature can name its weapons and personalities, as well as the game's. */
+  /** The one in the dataset that's being changed. None: it's a new one. */
+  original?: RawEntry
+  /** A new one that starts as a copy: the name of the one it was copied from. */
+  copyOf?: string
+  /** The dataset it's in: a creature can have its weapons and personalities, as well as the game's. */
   dataset?: Homebrew
 }>()
 const emit = defineEmits<{ save: [entry: RawEntry]; cancel: [] }>()
@@ -37,12 +56,16 @@ interface ActionForm {
   perTurn: number
   /** Empty: none. */
   damage: string
+  /** How many arrows or the like it uses up. Empty: one when it deals damage, or else none. */
+  ammo: string
   effect: string
   /** Only a character who studied the card sees it. */
   hidden: boolean
 }
 
 interface Form {
+  /** Its GUID: only there to change in the JSON. */
+  id: string
   name: string
   description: string
   // Traits
@@ -64,9 +87,16 @@ interface Form {
   learnTime: string
   /** Empty: none. */
   damage: string
+  /** The stat it's resisted with. Empty: it can't be. */
+  saveStat: string
+  /** Empty: worked out from the cost. */
+  saveDifficulty: string
+  saveHalf: boolean
   concentration: boolean
-  /** Weapons, shields and spells: can be picked at character creation. */
+  /** Weapons, shields, armor and spells: can be picked at character creation. */
   start: boolean
+  // Armor
+  armorType: string
   // Weapons and shields
   cardKind: string
   proficiency: string
@@ -74,25 +104,33 @@ interface Form {
   range: string
   /** One note per line. */
   notes: string
+  /** How many of which items come with it, by their ids. */
+  bundle: Record<string, number>
+  /** The id of the item its attacks use up. Empty: none. */
+  ammo: string
   actions: ActionForm[]
   // Creatures (and their notes, above)
   health: number
   dice: number[]
   stats: Record<string, number>
   proficiencies: Record<string, number>
-  /** Empty: none. */
+  /** A card's id. Empty: none. */
   weapon: string
-  /** Empty: none. */
+  /** A card's id. Empty: none. */
   shield: string
+  /** Their ids. */
   personalities: string[]
-  // Items
+  // Items (and their weight, as weapons and armor have too)
   weight: number
+  /** How much easier it makes a Medicine check. Empty: it's no medical kit. */
+  medicine: string
   // Studying an item or weapon in downtime
   studyOn: boolean
   check: string
   easier: number
   reward: string
   studyExperience: Record<string, number>
+  /** Their ids. */
   studySpells: string[]
   secret: string
 }
@@ -117,6 +155,7 @@ function newAction(): ActionForm {
     unlimited: false,
     perTurn: 1,
     damage: '',
+    ammo: '',
     effect: '',
     hidden: false,
   }
@@ -136,6 +175,7 @@ function actionFrom(raw: unknown): ActionForm {
     unlimited: action.perTurn === 'unlimited',
     perTurn: number(action.perTurn, 1),
     damage: orEmpty(action.damage),
+    ammo: orEmpty(action.ammo),
     effect: text(action.effect),
     hidden: action.hidden === true,
   }
@@ -143,7 +183,11 @@ function actionFrom(raw: unknown): ActionForm {
 
 function formFrom(raw: RawEntry): Form {
   const study = isFields(raw.study) ? raw.study : null
+  const save = isFields(raw.save) ? raw.save : null
+  // What an older file leaves out, it has from the game's card it takes the place of.
+  const usual = usualFor(text(raw.id))
   return {
+    id: text(raw.id),
     name: text(raw.name),
     description: text(raw.description),
     // An older file's curse was a rarity: now it's a Common trait with the Curse flag.
@@ -161,13 +205,19 @@ function formFrom(raw: RawEntry): Form {
     cost: orEmpty(raw.cost),
     learnTime: orEmpty(raw.learnTime),
     damage: orEmpty(raw.damage),
+    saveStat: text(save?.stat),
+    saveDifficulty: orEmpty(save?.difficulty),
+    saveHalf: save?.half === true,
     concentration: raw.concentration === true,
     start: raw.start !== false,
+    armorType: text(raw.type) || 'light',
     cardKind: raw.kind === 'shield' ? 'shield' : 'weapon',
     proficiency: text(raw.proficiency),
     hands: raw.hands === 2 ? 2 : 1,
     range: text(raw.range) || 'close',
     notes: texts(raw.notes).join('\n'),
+    bundle: raw.bundle === undefined ? Object.fromEntries(usual.bundle.map(({ id, count }) => [id, count])) : amounts(raw.bundle),
+    ammo: raw.ammo === undefined ? (usual.ammo ?? '') : text(raw.ammo),
     actions: Array.isArray(raw.actions) ? raw.actions.map(actionFrom) : [newAction()],
     health: number(raw.health, 10),
     dice: numbers(raw.dice),
@@ -176,7 +226,8 @@ function formFrom(raw: RawEntry): Form {
     weapon: text(raw.weapon),
     shield: text(raw.shield),
     personalities: texts(raw.personalities),
-    weight: number(raw.weight, 1),
+    weight: number(raw.weight, props.kind === 'items' ? 0 : usual.weight),
+    medicine: orEmpty((raw.medicine ?? gameMedicine(text(raw.id))) || null),
     studyOn: study !== null,
     check: text(study?.check) || 'Intelligence',
     easier: number(study?.easier, 0),
@@ -206,10 +257,11 @@ const numberOrNull = (value: string | number) => (isEmpty(value) ? null : Number
 
 /** The form as an entry in the file, with the fields in the order the game's files have them. */
 function entryFrom(form: Form): RawEntry {
+  const { id } = form
   const name = form.name.trim()
   switch (props.kind) {
     case 'traits': {
-      const entry: RawEntry = { name, rarity: form.rarity, description: form.description, effects: form.effects }
+      const entry: RawEntry = { id, name, rarity: form.rarity, description: form.description, effects: form.effects }
       if (Object.keys(form.mods).length) entry.mods = form.mods
       if (Object.keys(form.fixed).length) entry.fixed = form.fixed
       if (form.bonusDice.length) entry.bonusDice = form.bonusDice
@@ -219,11 +271,17 @@ function entryFrom(form: Form): RawEntry {
       return entry
     }
     case 'backgrounds':
-      return { name, kind: form.backgroundKind, description: form.description, mods: form.mods }
+      return { id, name, kind: form.backgroundKind, description: form.description, mods: form.mods }
     case 'spells': {
-      const entry: RawEntry = { name, group: form.group.trim(), needs: form.needs }
+      const entry: RawEntry = { id, name, group: form.group.trim(), needs: form.needs }
       if (!isEmpty(form.cost)) entry.cost = Number(form.cost)
       entry.damage = numberOrNull(form.damage)
+      if (form.saveStat) {
+        const save: RawEntry = { stat: form.saveStat }
+        if (!isEmpty(form.saveDifficulty)) save.difficulty = Number(form.saveDifficulty)
+        if (form.saveHalf && entry.damage !== null) save.half = true
+        entry.save = save
+      }
       entry.concentration = form.concentration
       if (!isEmpty(form.learnTime)) entry.learnTime = Number(form.learnTime)
       // Left out: it can be picked at character creation, the usual.
@@ -231,12 +289,19 @@ function entryFrom(form: Form): RawEntry {
       return { ...entry, description: form.description }
     }
     case 'weapons': {
+      // Said when it's none too, if leaving it out would mean what the game's card has.
+      const usual = usualFor(id)
+      const hasBundle = Object.keys(form.bundle).length > 0
       const entry: RawEntry = {
+        id,
         name,
         kind: form.cardKind,
         proficiency: form.proficiency,
         hands: form.hands,
         range: form.range,
+        weight: Number(form.weight),
+        ...(hasBundle || usual.bundle.length ? { bundle: form.bundle } : {}),
+        ...(form.ammo || usual.ammo ? { ammo: form.ammo || null } : {}),
         actions: form.actions.map((action) => ({
           type: action.type,
           name: action.name.trim(),
@@ -244,6 +309,7 @@ function entryFrom(form: Form): RawEntry {
           roll: action.target === 'min' ? { dice: action.dice, min: action.value } : { dice: action.dice, opponentPlus: action.value },
           perTurn: action.unlimited ? 'unlimited' : action.perTurn,
           damage: numberOrNull(action.damage),
+          ...(form.ammo && !isEmpty(action.ammo) ? { ammo: Number(action.ammo) } : {}),
           effect: action.effect,
           ...(action.hidden ? { hidden: true } : {}),
         })),
@@ -254,14 +320,22 @@ function entryFrom(form: Form): RawEntry {
       if (form.studyOn) entry.study = studyFrom(form)
       return entry
     }
+    case 'armors': {
+      const entry: RawEntry = { id, name, type: form.armorType, weight: Number(form.weight) }
+      if (form.description.trim()) entry.description = form.description.trim()
+      if (!form.start) entry.start = false
+      return entry
+    }
     case 'items': {
-      const entry: RawEntry = { name, weight: Number(form.weight) }
+      const entry: RawEntry = { id, name, weight: Number(form.weight) }
+      if (!isEmpty(form.medicine) || gameMedicine(id)) entry.medicine = Number(form.medicine)
       if (form.description.trim()) entry.description = form.description.trim()
       if (form.studyOn) entry.study = studyFrom(form)
       return entry
     }
     case 'creatures': {
       const entry: RawEntry = {
+        id,
         name,
         description: form.description,
         health: Number(form.health),
@@ -277,7 +351,7 @@ function entryFrom(form: Form): RawEntry {
       return entry
     }
     case 'personalities':
-      return { name, description: form.description }
+      return { id, name, description: form.description }
   }
 }
 
@@ -291,8 +365,10 @@ function blank(): RawEntry {
       return { name: '', group: SPELL_GROUPS[0]?.name ?? '', needs: {}, damage: null, concentration: false, description: '' }
     case 'weapons':
       return { name: '', kind: 'weapon', proficiency: 'Swords', hands: 1, range: 'close', actions: [] }
+    case 'armors':
+      return { name: '', type: 'light', weight: 1 }
     case 'items':
-      return { name: '', weight: 1 }
+      return { name: '', weight: 0 }
     case 'creatures': {
       const stats = Object.fromEntries(STAT_NAMES.map((stat) => [stat, 3]))
       return { name: '', description: '', health: 10, dice: [4, 4], stats, proficiencies: {}, personalities: [] }
@@ -302,7 +378,14 @@ function blank(): RawEntry {
   }
 }
 
-const form = reactive<Form>(formFrom(props.entry ?? blank()))
+const form = reactive<Form>(formFrom(props.entry ?? { ...blank(), id: newId() }))
+
+// A new one starts at its name. A copy's is selected: typing replaces it.
+const nameField = ref<HTMLInputElement | null>(null)
+onMounted(() => {
+  if (!props.original) nameField.value?.focus()
+  if (props.copyOf !== undefined) nameField.value?.select()
+})
 
 // ---------- Or the JSON itself ----------
 
@@ -324,6 +407,7 @@ function showJson(on: boolean) {
   asJson.value = false
 }
 
+/** The JSON as an entry. Written by hand it can do without its id, and name others instead of having theirs. */
 function parse(value: string): RawEntry | null {
   try {
     const parsed: unknown = JSON.parse(value)
@@ -332,7 +416,7 @@ function parse(value: string): RawEntry | null {
       return null
     }
     jsonError.value = ''
-    return parsed
+    return entryWithIds(props.kind, { id: form.id, ...parsed }, props.dataset)
   } catch (error) {
     jsonError.value = (error as Error).message
     return null
@@ -340,12 +424,36 @@ function parse(value: string): RawEntry | null {
 }
 
 const result = computed<RawEntry | null>(() => (asJson.value ? parse(json.value) : entryFrom(form)))
-const problems = computed(() => (result.value ? entryProblems(props.kind, result.value, props.dataset) : []))
-/** A mistake that leaves the entry out, as the app would. Other problems are only worth a look. */
-const leftOut = computed(() => !result.value || problems.value.some((problem) => problem.endsWith('(left out)')))
+const others = computed(() =>
+  (props.dataset?.[props.kind] ?? []).filter((other) => !props.original || !sameEntry(other, props.original)),
+)
+/** Another entry in the dataset has its id: only from JSON with one pasted in. */
+const idTaken = computed(() => {
+  const entry = result.value
+  const twin = entry && others.value.find((other) => sameEntry(other, entry))
+  return twin ? `${String(twin.name)} has this "id" already: give it one of its own, or leave it out` : ''
+})
+/** Another one has its name: that can be, but it may not be meant. */
+const nameTaken = computed(() => {
+  const entry = result.value
+  if (!entry || !others.value.some((other) => other.name === entry.name && other.kind === entry.kind)) return ''
+  const one = HOMEBREW_KINDS.find((k) => k.kind === props.kind)?.one ?? 'entry'
+  return `This dataset already has a ${one} called ${String(entry.name)}`
+})
+const problems = computed(() => {
+  if (!result.value) return []
+  return [idTaken.value, nameTaken.value, ...entryProblems(props.kind, result.value, props.dataset)].filter(Boolean)
+})
+/** Can't be saved with it: a mistake that leaves the entry out, as the app would, or an id that's taken. Other problems are only worth a look. */
+const mustFix = (problem: string) => problem === idTaken.value || problem.endsWith('(left out)')
+const why = computed(() => {
+  if (!result.value) return 'The JSON has a mistake'
+  const count = problems.value.filter(mustFix).length
+  return count ? `Fix what's in red above first (${count})` : ''
+})
 
 function save() {
-  if (result.value && !leftOut.value) emit('save', result.value)
+  if (result.value && !why.value) emit('save', result.value)
 }
 
 // ---------- Lists to pick from ----------
@@ -353,6 +461,11 @@ function save() {
 const CHANGEABLE = ['Health', 'Movement', ...STAT_NAMES, ...MAGIC_VALUE_NAMES, ...PROFICIENCY_NAMES]
 const NEEDABLE = [...PROFICIENCY_NAMES, ...MAGIC_VALUE_NAMES]
 const RANGES = ['close', 'reach', 'short', 'long']
+
+/** What the save's difficulty is when it's left out. It goes by the spell's cost, which can be left out too. */
+const usualDifficulty = computed(() =>
+  signed(saveDifficultyFor(isEmpty(form.cost) ? magicNeeded(form.needs) : Number(form.cost))),
+)
 const groups = computed(() => SPELL_GROUPS.map((group) => group.name))
 
 function addDie(event: Event) {
@@ -362,25 +475,45 @@ function addDie(event: Event) {
   if (size) form.bonusDice = [...form.bonusDice, size]
 }
 
-/** What a creature can name, and what an item can teach: the game's weapons, shields, personalities and spells, with the dataset's on top. */
-const named = computed(() =>
+/**
+ * What a creature can have, what an item can teach and what a weapon can come with: the game's weapons, shields,
+ * personalities, spells and items, and the dataset's.
+ */
+const linkable = computed(() =>
   props.dataset
-    ? namedData(props.dataset)
-    : { weapons: GAME_WEAPONS, personalities: GAME_PERSONALITIES, spells: GAME_SPELLS },
+    ? linkableData(props.dataset)
+    : { weapons: GAME_WEAPONS, personalities: GAME_PERSONALITIES, spells: GAME_SPELLS, items: GAME_ITEMS },
 )
-const spellNames = computed(() => named.value.spells.map((spell) => spell.name).sort((a, b) => a.localeCompare(b)))
-const weaponNames = computed(() =>
-  named.value.weapons.filter((card) => card.kind === 'weapon' && card.name !== FISTS).map((card) => card.name),
+const items = computed(() => [...linkable.value.items].sort((a, b) => a.name.localeCompare(b.name)))
+const itemIds = computed(() => items.value.map((item) => item.id))
+function itemName(id: string): string {
+  const item = items.value.find((other) => other.id === id)
+  return item ? labelIn(item, items.value) : nameOf('items', id)
+}
+const spellIds = computed(() =>
+  [...linkable.value.spells].sort((a, b) => a.name.localeCompare(b.name)).map((spell) => spell.id),
 )
-const shieldNames = computed(() => named.value.weapons.filter((card) => card.kind === 'shield').map((card) => card.name))
-/** Its personalities, and ones it lists that aren't there (to take off). */
+function spellName(id: string): string {
+  const { spells } = linkable.value
+  const spell = spells.find((other) => other.id === id)
+  return spell ? labelIn(spell, spells) : nameOf('spells', id)
+}
+const weapons = computed(() => linkable.value.weapons.filter((card) => card.kind === 'weapon' && card.id !== FISTS))
+const shields = computed(() => linkable.value.weapons.filter((card) => card.kind === 'shield'))
+/** Whether the creature has a card that isn't there. */
+const isGone = (id: string, cards: { id: string }[]) => id !== '' && !cards.some((card) => card.id === id)
+/** Its personalities, and ones it has that aren't there (to take off). */
 const personalityChoices = computed(() => {
-  const known = named.value.personalities.map((p) => ({ name: p.name, description: p.description, missing: false }))
+  const all = linkable.value.personalities
+  const known = all.map((p) => ({ id: p.id as string, name: labelIn(p, all), description: p.description, missing: false }))
   const missing = form.personalities
-    .filter((name) => !known.some((p) => p.name === name))
-    .map((name) => ({ name, description: 'Not in the game or this dataset', missing: true }))
+    .filter((id) => !known.some((p) => p.id === id))
+    .map((id) => ({ id, name: nameOf('personalities', id), description: 'Not in the game or this dataset', missing: true }))
   return [...known, ...missing]
 })
+
+/** The level the form's dice make a creature. */
+const creatureLevelNow = computed(() => diceCost(form.dice as DieSize[]))
 
 function addCreatureDie(event: Event) {
   const select = event.target as HTMLSelectElement
@@ -400,7 +533,7 @@ function moveAction(index: number, by: number) {
 <template>
   <form class="panel stack homebrew-form" @submit.prevent="save">
     <div class="panel-head">
-      <h2>{{ entry ? `Edit ${entry.name}` : 'New' }}</h2>
+      <h2>{{ copyOf !== undefined ? `Copy of ${copyOf}` : entry ? `Edit ${entry.name}` : 'New' }}</h2>
       <label class="inline small">
         <input type="checkbox" :checked="asJson" @change="showJson(($event.target as HTMLInputElement).checked)" />
         As JSON
@@ -415,7 +548,7 @@ function moveAction(index: number, by: number) {
     <template v-else>
       <label>
         Name
-        <input v-model="form.name" maxlength="80" />
+        <input ref="nameField" v-model="form.name" maxlength="80" />
       </label>
 
       <!-- Traits -->
@@ -504,6 +637,23 @@ function moveAction(index: number, by: number) {
         </div>
         <div class="two-columns">
           <label>
+            Saving throw
+            <select v-model="form.saveStat">
+              <option value="">None: it can't be resisted</option>
+              <option v-for="stat in STAT_NAMES" :key="stat" :value="stat">{{ stat }}</option>
+            </select>
+          </label>
+          <label v-if="form.saveStat">
+            Its difficulty
+            <input v-model="form.saveDifficulty" type="number" max="0" :placeholder="usualDifficulty" />
+          </label>
+        </div>
+        <label v-if="form.saveStat && !isEmpty(form.damage)" class="inline">
+          <input v-model="form.saveHalf" type="checkbox" />
+          Passing it still takes half the damage
+        </label>
+        <div class="two-columns">
+          <label>
             Time units to learn
             <input v-model="form.learnTime" type="number" min="1" placeholder="About 1.75 × the cost, at least 2" />
           </label>
@@ -551,11 +701,24 @@ function moveAction(index: number, by: number) {
               <option v-for="range in RANGES" :key="range" :value="range">{{ range }}</option>
             </select>
           </label>
+          <label>
+            Its attacks use up
+            <select v-model="form.ammo">
+              <option value="">Nothing</option>
+              <option v-for="id in itemIds" :key="id" :value="id">{{ itemName(id) }}</option>
+              <option v-if="isGone(form.ammo, items)" :value="form.ammo">{{ itemName(form.ammo) }} (not there)</option>
+            </select>
+          </label>
+          <label>
+            Weight
+            <input v-model.number="form.weight" type="number" min="0" step="any" />
+          </label>
         </div>
         <label class="inline">
           <input v-model="form.start" type="checkbox" />
           Can be picked at character creation
         </label>
+        <AmountsEditor v-model="form.bundle" :names="itemIds" :name-of="itemName" :min="1" label="Items it comes with at character creation" />
         <label>
           Notes, one per line
           <textarea v-model="form.notes" rows="2" />
@@ -625,6 +788,10 @@ function moveAction(index: number, by: number) {
                 Damage
                 <input v-model="action.damage" type="number" min="0" placeholder="None" />
               </label>
+              <label v-if="form.ammo">
+                Uses up
+                <input v-model="action.ammo" type="number" min="0" :placeholder="isEmpty(action.damage) ? '0' : '1'" />
+              </label>
               <label class="wide">
                 Effect
                 <input v-model="action.effect" />
@@ -639,6 +806,30 @@ function moveAction(index: number, by: number) {
         </fieldset>
       </template>
 
+      <!-- Armor -->
+      <template v-else-if="kind === 'armors'">
+        <div class="two-columns">
+          <label>
+            Type
+            <select v-model="form.armorType">
+              <option v-for="t in ARMOR_TYPES" :key="t.type" :value="t.type">{{ t.label }}</option>
+            </select>
+          </label>
+          <label>
+            Weight
+            <input v-model.number="form.weight" type="number" min="0" step="any" />
+          </label>
+        </div>
+        <label class="inline">
+          <input v-model="form.start" type="checkbox" />
+          Can be picked at character creation
+        </label>
+        <label>
+          Description
+          <textarea v-model="form.description" rows="2" placeholder="What it looks like" />
+        </label>
+      </template>
+
       <!-- Creatures -->
       <template v-else-if="kind === 'creatures'">
         <label>
@@ -651,7 +842,12 @@ function moveAction(index: number, by: number) {
             <input v-model.number="form.health" type="number" min="1" max="999" class="narrow" />
           </label>
           <fieldset class="amounts-editor grow">
-            <legend>Energy dice</legend>
+            <legend>
+              Energy dice: level {{ creatureLevelNow }},
+              <span :class="{ error: form.dice.length > maxDiceFor(creatureLevelNow) }">
+                up to {{ maxDiceFor(creatureLevelNow) }} {{ maxDiceFor(creatureLevelNow) === 1 ? 'die' : 'dice' }}
+              </span>
+            </legend>
             <div class="row wrap">
               <button
                 v-for="(size, n) in form.dice"
@@ -685,9 +881,9 @@ function moveAction(index: number, by: number) {
             Weapon
             <select v-model="form.weapon">
               <option value="">None: fists or claws</option>
-              <option v-for="name in weaponNames" :key="name" :value="name">{{ name }}</option>
-              <option v-if="form.weapon && !weaponNames.includes(form.weapon)" :value="form.weapon">
-                {{ form.weapon }} (not there)
+              <option v-for="card in weapons" :key="card.id" :value="card.id">{{ labelIn(card, weapons) }}</option>
+              <option v-if="isGone(form.weapon, weapons)" :value="form.weapon">
+                {{ nameOf('weapons', form.weapon) }} (not there)
               </option>
             </select>
           </label>
@@ -695,9 +891,9 @@ function moveAction(index: number, by: number) {
             Shield
             <select v-model="form.shield">
               <option value="">None</option>
-              <option v-for="name in shieldNames" :key="name" :value="name">{{ name }}</option>
-              <option v-if="form.shield && !shieldNames.includes(form.shield)" :value="form.shield">
-                {{ form.shield }} (not there)
+              <option v-for="card in shields" :key="card.id" :value="card.id">{{ labelIn(card, shields) }}</option>
+              <option v-if="isGone(form.shield, shields)" :value="form.shield">
+                {{ nameOf('weapons', form.shield) }} (not there)
               </option>
             </select>
           </label>
@@ -709,8 +905,8 @@ function moveAction(index: number, by: number) {
         <fieldset class="amounts-editor">
           <legend>Personalities it can draw (none ticked: all)</legend>
           <div class="personality-checks">
-            <label v-for="p in personalityChoices" :key="p.name" class="inline" :title="p.description">
-              <input v-model="form.personalities" type="checkbox" :value="p.name" />
+            <label v-for="p in personalityChoices" :key="p.id" class="inline" :title="p.description">
+              <input v-model="form.personalities" type="checkbox" :value="p.id" />
               <span :class="{ error: p.missing }">{{ p.name }}</span>
             </label>
           </div>
@@ -719,10 +915,16 @@ function moveAction(index: number, by: number) {
 
       <!-- Items -->
       <template v-else-if="kind === 'items'">
-        <label>
-          Weight in kg
-          <input v-model.number="form.weight" type="number" min="0" step="0.1" class="narrow" />
-        </label>
+        <div class="two-columns">
+          <label>
+            Weight
+            <input v-model.number="form.weight" type="number" min="0" step="any" />
+          </label>
+          <label>
+            Makes one Medicine check easier by
+            <input v-model="form.medicine" type="number" min="0" placeholder="Not a medical kit" />
+          </label>
+        </div>
         <label>
           What players read
           <textarea v-model="form.description" rows="2" placeholder="What it looks like" />
@@ -776,7 +978,8 @@ function moveAction(index: number, by: number) {
           <AmountsEditor v-model="form.studyExperience" :names="PROFICIENCY_NAMES" label="Experience it gives" />
           <NameChips
             v-model="form.studySpells"
-            :names="spellNames"
+            :names="spellIds"
+            :name-of="spellName"
             label="Spells they can learn from it"
             placeholder="Add a spell…"
           />
@@ -788,12 +991,12 @@ function moveAction(index: number, by: number) {
       </fieldset>
     </template>
 
-    <ul v-if="problems.length" class="small homebrew-problems" :class="{ blocking: leftOut }">
-      <li v-for="problem in problems" :key="problem">{{ problem }}</li>
+    <ul v-if="problems.length" class="small homebrew-problems">
+      <li v-for="problem in problems" :key="problem" :class="{ blocking: mustFix(problem) }">{{ problem }}</li>
     </ul>
 
     <div class="row">
-      <button type="submit" class="primary" :disabled="leftOut">Save</button>
+      <SaveButton :why="why" />
       <button type="button" @click="emit('cancel')">Cancel</button>
     </div>
   </form>

@@ -1,17 +1,21 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
+import HowLong from './HowLong.vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
 import { experienceForNextLevel, MAX_PROFICIENCY } from '@/data/rules'
 import { PROFICIENCY_GROUPS } from '@/data/proficiencies'
 import { findSpell, missingNeeds } from '@/data/spells'
-import { computeSheet, knownSpellNames } from '@/logic/character/character'
-import { cantTrain, trainingStats, tutorGap, valueOf, type TutorRequest } from '@/logic/downtime/downtime'
+import { computeSheet, knownSpells } from '@/logic/character/character'
+import KitPicker from '@/components/character/KitPicker.vue'
+import { describeThing, isTooHeavy, kitsOf } from '@/logic/character/inventory'
+import { cantTrain, thingOf, trainingStats, tutorGap, valueOf, type PlaceItem, type TutorRequest } from '@/logic/downtime/downtime'
 import {
   answerTutor,
   askTutor,
   cancelAsk,
   explore,
   heal,
+  isHealed,
   learn,
   learnableSpells,
   possibleTutors,
@@ -19,15 +23,18 @@ import {
   results,
   study,
   studentLeft,
+  take,
   train,
   treat,
   waiting,
 } from '@/logic/downtime/downtimePlayer'
+import { nameOf } from '@/logic/homebrew/homebrew'
 import { joined } from '@/logic/lobby/lobby'
 import { useCondition } from '@/logic/character/playState'
 import { useCharacters } from '@/logic/character/storage'
 import { describeClock } from '@/logic/shared/time'
 import type { Condition } from '@/logic/character/wounds'
+import type { EntryId } from '@/types'
 
 // Downtime, for a player in a lobby: the time units left for the character they brought, and what to spend them on.
 // Every action costs one time unit. The GM started the downtime, and sees what everyone does.
@@ -87,7 +94,13 @@ const trainable = computed(() =>
 )
 const toTrain = ref('')
 const trainStat = ref('')
-watch(toTrain, (name) => (trainStat.value = trainingStats(name)[0] ?? ''))
+watch(toTrain, (name) => (trainStat.value = bestStat(name)))
+/** The stat to check on that they're best at. */
+function bestStat(proficiency: string): string {
+  const s = sheet.value
+  const stats = trainingStats(proficiency)
+  return s ? stats.reduce((best, stat) => (valueOf(s, stat) > valueOf(s, best) ? stat : best), stats[0] ?? '') : ''
+}
 const trainProblem = computed(() => (toTrain.value && sheet.value ? cantTrain(toTrain.value, sheet.value) : null))
 const WEAPON_PROFICIENCIES = PROFICIENCY_GROUPS.find((g) => g.name === 'Weapons')?.proficiencies.map((p) => p.name) ?? []
 const needsWeapon = computed(() => WEAPON_PROFICIENCIES.includes(toTrain.value))
@@ -106,7 +119,7 @@ const tutorId = ref('')
 const tutorStat = ref('')
 const tutors = computed(() => (toLearn.value ? possibleTutors(toLearn.value) : []))
 watch(toLearn, (name) => {
-  tutorStat.value = trainingStats(name)[0] ?? ''
+  tutorStat.value = bestStat(name)
   tutorId.value = ''
 })
 watch(tutors, (list) => {
@@ -122,13 +135,29 @@ function ask() {
 const healTarget = ref('')
 const treatTarget = ref('')
 const medicine = computed(() => sheet.value?.proficiencies.Medicine ?? 0)
-const kit = computed(() => condition.value?.kit ?? 0)
+
+/** The medical kit for the checks to heal, and the ones to treat: none until you pick one, as every check uses one up. */
+const kits = computed(() => (character.value ? kitsOf(character.value) : []))
+const healKit = ref<EntryId<'items'> | null>(null)
+const treatKit = ref<EntryId<'items'> | null>(null)
+watch(kits, (list) => {
+  const left = (id: EntryId<'items'> | null) => (list.some(({ kit }) => kit.id === id) ? id : null)
+  healKit.value = left(healKit.value)
+  treatKit.value = left(treatKit.value)
+})
+
+/** Something found is too heavy to carry with everything else they have. */
+const tooHeavy = (item: PlaceItem) =>
+  sheet.value !== null && isTooHeavy(describeThing(thingOf(item)).weight, sheet.value.maxWeight - sheet.value.weight)
+/** Yourself, with nothing left to heal. */
+const healed = computed(() => !healTarget.value && !!condition.value && !!sheet.value && isHealed(condition.value, sheet.value.health))
+const treated = computed(() => !treatTarget.value && condition.value?.severe.length === 0)
 
 // ---------- Spells ----------
 
 const learnable = computed(() => (ready.value && character.value ? learnableSpells() : []))
-const knownNames = computed(() => (character.value ? knownSpellNames(character.value) : []))
-const prepared = ref<string[]>([])
+const known = computed(() => (character.value ? knownSpells(character.value) : []))
+const prepared = ref<EntryId<'spells'>[]>([])
 watch(
   () => character.value?.spells,
   (spells) => (prepared.value = [...(spells ?? [])]),
@@ -137,11 +166,11 @@ watch(
 const preparedChanged = computed(
   () => JSON.stringify([...prepared.value].sort()) !== JSON.stringify([...(character.value?.spells ?? [])].sort()),
 )
-function togglePrepared(name: string) {
-  prepared.value = prepared.value.includes(name) ? prepared.value.filter((n) => n !== name) : [...prepared.value, name]
+function togglePrepared(id: EntryId<'spells'>) {
+  prepared.value = prepared.value.includes(id) ? prepared.value.filter((n) => n !== id) : [...prepared.value, id]
 }
-function missingFor(name: string): string {
-  const spell = findSpell(name)
+function missingFor(id: EntryId<'spells'>): string {
+  const spell = findSpell(id)
   if (!spell || !sheet.value) return 'not in this campaign'
   const missing = missingNeeds(spell, sheet.value)
   return missing.length ? `needs ${missing.join(', ')}` : ''
@@ -149,7 +178,7 @@ function missingFor(name: string): string {
 const preparedProblem = computed(() => {
   if (!sheet.value) return ''
   if (prepared.value.length > sheet.value.spellSlots) return `You can prepare ${sheet.value.spellSlots}.`
-  const cant = prepared.value.filter((name) => missingFor(name))
+  const cant = prepared.value.filter((id) => missingFor(id)).map((id) => nameOf('spells', id))
   return cant.length ? `You can't prepare ${cant.join(', ')}: you don't have what it needs.` : ''
 })
 
@@ -169,13 +198,18 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
         <div class="panel-head">
           <h1>{{ info.name || 'Downtime' }}</h1>
           <span v-if="ready" class="downtime-units">
-            <strong>{{ left }}</strong> of {{ info.units }} time units left
+            <!-- The GM can give more than it started with -->
+            <strong>{{ left }}</strong><template v-if="left <= info.units"> of {{ info.units }}</template> time units left
           </span>
         </div>
         <HelpButton title="Downtime" wide>
           <p>
             You're safe, and have time to yourselves: one time unit per 15 minutes. Every action costs one time unit.
             Your dice are rolled here, and the GM sees what everyone did.
+          </p>
+          <p>
+            Most actions can go on for longer: pick how many time units after you click one. It stops by itself when
+            there's nothing left to do, e.g. you're at full health or found something, and you keep the time that's left.
           </p>
           <p>
             <strong>Explore:</strong> your roll, plus the best of the place's skills you have, is progress for the whole
@@ -198,6 +232,10 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
           <p>
             <strong>Treat severe wounds:</strong> pass a Medicine check, and that much severity is treated for good, the
             smallest wounds first.
+          </p>
+          <p>
+            <strong>Medical kits</strong> make a Medicine check easier. Each check uses one up, whether it passes or not. For
+            several time units, that's one for each, while they last.
           </p>
           <p>
             <strong>Learn a spell</strong> from something you studied, or from someone in the party who knows it. Each takes
@@ -263,10 +301,20 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
                 <li v-for="item in place.found" :key="item.id">
                   <strong>{{ item.name }}</strong><template v-if="item.description">: {{ item.description }}</template>
                   <span v-if="item.link && info.studies.some((s) => s.key === item.link)" class="muted"> · can be studied</span>
+                  <span v-if="item.takenBy" class="muted"> · {{ item.takenBy }} has it</span>
+                  <button
+                    v-else
+                    type="button"
+                    class="small found-take"
+                    :disabled="!ready || waiting || tooHeavy(item)"
+                    @click="take(place, item.id)"
+                  >
+                    {{ tooHeavy(item) ? 'Too heavy for you' : 'Take it' }}
+                  </button>
                 </li>
               </ul>
               <div class="row">
-                <button type="button" :disabled="!canAct || place.done" @click="explore(place)">Explore (1 time unit)</button>
+                <HowLong label="Explore" :max="left" :disabled="!canAct || place.done" @go="(units) => explore(place, units)" />
               </div>
             </div>
           </div>
@@ -287,7 +335,9 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
                 <p v-if="thing.unlocked.length" class="small">
                   Unlocked on the card: <strong>{{ thing.unlocked.join(', ') }}</strong>.
                 </p>
-                <p v-if="thing.spells.length" class="small">You can learn {{ thing.spells.join(', ') }} from it: see Spells.</p>
+                <p v-if="thing.spells.length" class="small">
+                  You can learn {{ thing.spells.map((id) => nameOf('spells', id)).join(', ') }} from it: see Spells.
+                </p>
               </template>
               <p v-else-if="thing.kind === 'weapon'" class="small more-to-learn">It looks like there is more to learn…</p>
               <div class="row">
@@ -328,9 +378,12 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
             <p v-if="trainProblem" class="small error">{{ trainProblem }}</p>
             <p v-else-if="needsWeapon" class="muted small">You need a weapon for it at hand.</p>
             <div class="row">
-              <button type="button" :disabled="!canAct || !toTrain || !trainStat || !!trainProblem" @click="train(toTrain, trainStat)">
-                Train (1 time unit)
-              </button>
+              <HowLong
+                label="Train"
+                :max="left"
+                :disabled="!canAct || !toTrain || !trainStat || !!trainProblem"
+                @go="(units) => train(toTrain, trainStat, units)"
+              />
             </div>
           </div>
 
@@ -380,7 +433,6 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
                 You: {{ condition.dead ? 'dead' : condition.down ? `down, wound ${condition.wound}` : `health ${condition.health} of ${sheet.health}` }}
               </span>
             </div>
-            <p v-if="kit" class="muted small">Medical kit: {{ kit }} easier</p>
             <div class="row wrap">
               <label class="grow">
                 Who
@@ -389,12 +441,16 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
                   <option v-for="member in info.party" :key="member.id" :value="member.id">{{ member.name }}</option>
                 </select>
               </label>
+              <KitPicker v-if="medicine > 0" v-model="healKit" :kits="kits" class="grow" />
             </div>
             <div class="row wrap">
-              <button type="button" :disabled="!canAct || medicine === 0" @click="heal(healTarget || null, 'medicine')">
-                With Medicine {{ medicine }} (1 time unit)
-              </button>
-              <button type="button" :disabled="!canAct || !!healTarget" @click="heal(null, 'rest')">Rest (1 time unit)</button>
+              <HowLong
+                :label="`Heal with Medicine ${medicine}`"
+                :max="healTarget ? 1 : left"
+                :disabled="!canAct || medicine === 0 || healed"
+                @go="(units) => heal(healTarget || null, 'medicine', units, healKit)"
+              />
+              <HowLong v-if="!healTarget" label="Rest" :max="left" :disabled="!canAct || healed" @go="(units) => heal(null, 'rest', units)" />
             </div>
           </div>
 
@@ -413,11 +469,15 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
                   <option v-for="member in info.party" :key="member.id" :value="member.id">{{ member.name }}'s</option>
                 </select>
               </label>
+              <KitPicker v-if="medicine > 0" v-model="treatKit" :kits="kits" class="grow" />
             </div>
             <div class="row">
-              <button type="button" :disabled="!canAct || medicine === 0" @click="treat(treatTarget || null)">
-                Treat (1 time unit)
-              </button>
+              <HowLong
+                label="Treat"
+                :max="treatTarget ? 1 : left"
+                :disabled="!canAct || medicine === 0 || treated"
+                @go="(units) => treat(treatTarget || null, units, treatKit)"
+              />
             </div>
             <p v-if="medicine === 0" class="muted small">With Medicine 0 you can't treat wounds.</p>
           </div>
@@ -428,7 +488,7 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
           <div class="panel stack">
             <h2>Learn a spell</h2>
             <p v-if="learnable.length === 0" class="muted">Nothing to learn here right now.</p>
-            <div v-for="spell in learnable" :key="spell.name" class="downtime-card stack">
+            <div v-for="spell in learnable" :key="spell.id" class="downtime-card stack">
               <div class="row between wrap">
                 <strong>{{ spell.name }}</strong>
                 <span class="muted small">{{ spell.progress }} of {{ spell.learnTime }} time units</span>
@@ -439,7 +499,13 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
                 <span v-if="spell.cant" class="error"> {{ spell.cant }}</span>
               </p>
               <div class="row">
-                <button type="button" :disabled="!canAct || !!spell.cant" @click="learn(spell.name)">Learn (1 time unit)</button>
+                <HowLong
+                  label="Learn"
+                  :max="Math.min(left, spell.learnTime - spell.progress)"
+                  :start="spell.learnTime - spell.progress"
+                  :disabled="!canAct || !!spell.cant"
+                  @go="(units) => learn(spell.id, units)"
+                />
               </div>
             </div>
           </div>
@@ -449,11 +515,11 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
               <h2>Prepared spells</h2>
               <span class="muted small">{{ prepared.length }} of {{ sheet.spellSlots }}</span>
             </div>
-            <p v-if="knownNames.length === 0" class="muted">You don't know any spells yet.</p>
-            <label v-for="name in knownNames" :key="name" class="inline">
-              <input type="checkbox" :checked="prepared.includes(name)" @change="togglePrepared(name)" />
-              {{ name }}
-              <span v-if="missingFor(name)" class="muted small">({{ missingFor(name) }})</span>
+            <p v-if="known.length === 0" class="muted">You don't know any spells yet.</p>
+            <label v-for="id in known" :key="id" class="inline">
+              <input type="checkbox" :checked="prepared.includes(id)" @change="togglePrepared(id)" />
+              {{ nameOf('spells', id) }}
+              <span v-if="missingFor(id)" class="muted small">({{ missingFor(id) }})</span>
             </label>
             <p v-if="preparedProblem" class="small error">{{ preparedProblem }}</p>
             <div class="row wrap">

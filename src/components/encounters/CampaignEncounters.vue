@@ -3,33 +3,34 @@ import { computed, ref } from 'vue'
 import CreatureCard from './CreatureCard.vue'
 import EncounterEditor from './EncounterEditor.vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
-import { CREATURES } from '@/data/creatures'
+import { creatureDiceProblem, creatureLevel, CREATURES } from '@/data/creatures'
 import { PERSONALITIES } from '@/data/personalities'
 import { useCampaigns, type Campaign } from '@/logic/campaign/campaigns'
 import { describeDice } from '@/logic/character/dice'
 import type { Encounter } from '@/logic/encounters/encounters'
-import { findHomebrew, useHomebrew, type HomebrewKind } from '@/logic/homebrew/homebrew'
+import { findHomebrew, nameOf, useHomebrew, type HomebrewKind } from '@/logic/homebrew/homebrew'
 
 // Encounters (draft): a campaign's encounters, and the creatures and personalities its enemies are made from, for the
 // GM. Kept in its own components (this one, EncounterEditor, CreatureCard and logic/encounters/encounters.ts) so it's easy to
-// change or remove. Creatures and personalities are data: the game's, with the campaign's homebrew on top.
+// change or remove. Creatures and personalities are data: the game's, and the campaign's homebrew.
 
 const props = defineProps<{ campaign: Campaign }>()
 const emit = defineEmits<{ homebrew: [datasetId: string, kind: HomebrewKind] }>()
 
-const { setSettings } = useCampaigns()
+const { setSettings, moveEncounter } = useCampaigns()
 const { create } = useHomebrew()
 
 /** What's open: the list, or one encounter (null id: a new one). */
 const open = ref<{ id: string | null } | null>(null)
 
-const encounters = computed(() => [...props.campaign.encounters].sort((a, b) => a.name.localeCompare(b.name)))
+/** In the GM's own order. */
+const encounters = computed(() => props.campaign.encounters)
 const creatures = computed(() => [...CREATURES].sort((a, b) => a.name.localeCompare(b.name)))
 const personalities = computed(() => [...PERSONALITIES].sort((a, b) => a.name.localeCompare(b.name)))
 
 const homebrew = computed(() => findHomebrew(props.campaign.settings.homebrew))
 /** Whether it comes from the campaign's homebrew, rather than the game. */
-const isHomebrew = (kind: HomebrewKind, name: string) => homebrew.value?.[kind].some((entry) => entry.name === name)
+const isHomebrew = (kind: HomebrewKind, id: string) => homebrew.value?.[kind].some((entry) => entry.id === id)
 
 /** Opens the campaign's homebrew to make or change some: a new dataset for it, if it has none. */
 function editHomebrew(kind: HomebrewKind) {
@@ -49,11 +50,11 @@ function locationName(encounter: Encounter): string {
 function describeLineup(encounter: Encounter): string {
   const counts = new Map<string, number>()
   for (const enemy of encounter.enemies) counts.set(enemy.creature, (counts.get(enemy.creature) ?? 0) + 1)
-  const parts = [...counts].map(([creature, count]) => `${count} × ${creature}`)
+  const parts = [...counts].map(([creature, count]) => `${count} × ${nameOf('creatures', creature)}`)
   return parts.length ? parts.join(', ') : 'No enemies'
 }
 
-/** The creature whose numbers are shown. */
+/** The creature whose numbers are shown, by id. */
 const shownCreature = ref<string | null>(null)
 </script>
 
@@ -80,7 +81,7 @@ const shownCreature = ref<string | null>(null)
       </HelpButton>
       <p v-if="encounters.length === 0" class="muted">None yet.</p>
       <ul class="character-list">
-        <li v-for="encounter in encounters" :key="encounter.id" class="copy-row">
+        <li v-for="(encounter, n) in encounters" :key="encounter.id" class="copy-row row between">
           <button class="character-link" @click="open = { id: encounter.id }">
             <strong>{{ encounter.name || 'Untitled' }}</strong>
             <span class="muted small">
@@ -88,6 +89,26 @@ const shownCreature = ref<string | null>(null)
               {{ describeLineup(encounter) }}
             </span>
           </button>
+          <span v-if="encounters.length > 1" class="row tight">
+            <button
+              type="button"
+              class="small"
+              :disabled="n === 0"
+              :aria-label="`Move ${encounter.name || 'Untitled'} up`"
+              @click="moveEncounter(campaign.id, encounter.id, -1)"
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              class="small"
+              :disabled="n === encounters.length - 1"
+              :aria-label="`Move ${encounter.name || 'Untitled'} down`"
+              @click="moveEncounter(campaign.id, encounter.id, 1)"
+            >
+              ↓
+            </button>
+          </span>
         </li>
       </ul>
       <div class="row">
@@ -109,21 +130,23 @@ const shownCreature = ref<string | null>(null)
       </HelpButton>
       <p v-if="creatures.length === 0" class="muted">None in the data.</p>
       <ul class="character-list">
-        <li v-for="creature in creatures" :key="creature.name" class="copy-row stack">
+        <li v-for="creature in creatures" :key="creature.id" class="copy-row stack">
           <button
             class="character-link"
-            :aria-expanded="shownCreature === creature.name"
-            @click="shownCreature = shownCreature === creature.name ? null : creature.name"
+            :aria-expanded="shownCreature === creature.id"
+            @click="shownCreature = shownCreature === creature.id ? null : creature.id"
           >
             <strong>
               {{ creature.name }}
-              <span v-if="isHomebrew('creatures', creature.name)" class="shared-tag">Homebrew</span>
+              <span v-if="isHomebrew('creatures', creature.id)" class="shared-tag">Homebrew</span>
             </strong>
             <span class="muted small">
-              Health {{ creature.health }} · {{ describeDice(creature.dice) }} · {{ creature.weapon ?? 'no weapon' }}
+              Level {{ creatureLevel(creature) }} · Health {{ creature.health }} · {{ describeDice(creature.dice) }} ·
+              {{ creature.weapon ? nameOf('weapons', creature.weapon) : 'no weapon' }}
             </span>
+            <span v-if="creatureDiceProblem(creature)" class="small error">{{ creatureDiceProblem(creature) }}</span>
           </button>
-          <CreatureCard v-if="shownCreature === creature.name" :creature="creature" />
+          <CreatureCard v-if="shownCreature === creature.id" :creature="creature" />
         </li>
       </ul>
       <div class="row">
@@ -147,10 +170,10 @@ const shownCreature = ref<string | null>(null)
       <details>
         <summary>All {{ personalities.length }}</summary>
         <dl class="personality-list small">
-          <template v-for="p in personalities" :key="p.name">
+          <template v-for="p in personalities" :key="p.id">
             <dt>
               <strong class="personality-name">{{ p.name }}</strong>
-              <span v-if="isHomebrew('personalities', p.name)" class="shared-tag">Homebrew</span>
+              <span v-if="isHomebrew('personalities', p.id)" class="shared-tag">Homebrew</span>
             </dt>
             <dd>{{ p.description }}</dd>
           </template>

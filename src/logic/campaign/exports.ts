@@ -1,6 +1,6 @@
 import { campaignRuleset, checkedSettings, type Campaign, type CampaignSettings } from './campaigns'
 import { fileNameFor, formatJson } from '@/logic/shared/files'
-import { findHomebrew, homebrewFields, toHomebrew, type Homebrew } from '@/logic/homebrew/homebrew'
+import { findHomebrew, homebrewFields, replacedKinds, toHomebrew, type Homebrew } from '@/logic/homebrew/homebrew'
 import { rulesetDataset, rulesetFor, type Ruleset } from '@/logic/rulesets/rulesets'
 
 // A campaign's three files:
@@ -93,11 +93,12 @@ export function readExport(text: string): ReadExport | { error: string } {
       : { error: "That isn't a ruleset, homebrew or campaign file." }
   }
   const given = (typeof file.settings === 'object' && file.settings !== null ? file.settings : {}) as Partial<CampaignSettings>
-  const settings = checkedSettings({ ...given, homebrew: null })
   const name = typeof file.name === 'string' && file.name.trim() ? file.name.trim() : 'Ruleset'
   const raw = typeof file.homebrew === 'object' && file.homebrew !== null ? (file.homebrew as Record<string, unknown>) : null
+  // A ruleset file, and an older homebrew or campaign file, says with the homebrew whether it's used instead of the game's.
+  const settings = checkedSettings({ ...given, homebrew: null, replaces: given.replaces ?? replacedKinds(raw) })
   let dataset = raw ? toHomebrew({ name, ...raw }) : null
-  const ruleset = rulesetFor(name, settings, dataset)
+  const ruleset = rulesetFor(name, settings, dataset && { ...dataset, replaces: settings.replaces })
   // A ruleset's homebrew is only part of a dataset: it gets an id of its own, the same for the same ruleset.
   if (kind === 'ruleset') dataset = rulesetDataset(ruleset)
   const campaign =

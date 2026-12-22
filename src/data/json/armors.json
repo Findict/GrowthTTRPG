@@ -1,0 +1,37 @@
+[
+  {
+    "id": "e06f864a-8636-8fdd-acd1-0bcdeb444b2e",
+    "name": "Padded armor",
+    "type": "light",
+    "weight": 1,
+    "description": "Thick layers of quilted cloth."
+  },
+  {
+    "id": "2b2a5fa4-da78-805c-aba6-01de5d89f420",
+    "name": "Leather armor",
+    "type": "light",
+    "weight": 1,
+    "description": "Boiled leather over the chest and shoulders."
+  },
+  {
+    "id": "471e6147-f1be-8f88-a758-b15c884285bd",
+    "name": "Chain armor",
+    "type": "medium",
+    "weight": 2,
+    "description": "A shirt of linked iron rings, down to the knees."
+  },
+  {
+    "id": "d8ba654c-3e41-8f8b-ad14-4dad4fb870a1",
+    "name": "Scale armor",
+    "type": "medium",
+    "weight": 3,
+    "description": "Overlapping metal scales, sewn onto leather."
+  },
+  {
+    "id": "7087f0ad-1377-89c8-a829-4382d6bf7209",
+    "name": "Plate armor",
+    "type": "heavy",
+    "weight": 4,
+    "description": "Fitted steel plates from neck to foot."
+  }
+]

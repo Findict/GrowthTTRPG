@@ -1,4 +1,5 @@
 import { computed, reactive, watch } from 'vue'
+import { toId } from '@/data/ids'
 import { freshMagic, type MagicState } from './magic'
 import { freshCondition, type Condition } from './wounds'
 
@@ -9,7 +10,7 @@ import { freshCondition, type Condition } from './wounds'
 const STORAGE_KEY = 'growth.play'
 const MAGIC_KEY = 'growth.play.magic'
 
-function load<T>(key: string): Record<string, T> {
+export function loadSaved<T>(key: string): Record<string, T> {
   try {
     const raw = localStorage.getItem(key)
     return raw ? (JSON.parse(raw) as Record<string, T>) : {}
@@ -18,23 +19,34 @@ function load<T>(key: string): Record<string, T> {
   }
 }
 
-const conditions = reactive<Record<string, Condition>>(load<Condition>(STORAGE_KEY))
-const magics = reactive<Record<string, MagicState>>(load<MagicState>(MAGIC_KEY))
+const conditions = reactive<Record<string, Condition>>(loadSaved<Condition>(STORAGE_KEY))
+const magics = reactive<Record<string, MagicState>>(loadSaved<MagicState>(MAGIC_KEY))
 
 watch(conditions, (all) => localStorage.setItem(STORAGE_KEY, JSON.stringify(all)), { deep: true })
 watch(magics, (all) => localStorage.setItem(MAGIC_KEY, JSON.stringify(all)), { deep: true })
 
+/** Made whole since the app opened. After that it's the same object every time: more than one screen holds on to it. */
+const wholeConditions = new Set<string>()
+const wholeMagics = new Set<string>()
+
 /** The character's condition. The first time, they start at full health. */
 export function useCondition(id: string, health: number): Condition {
-  conditions[id] = { ...freshCondition(health), ...conditions[id] }
+  if (!wholeConditions.has(id)) {
+    wholeConditions.add(id)
+    conditions[id] = { ...freshCondition(health), ...conditions[id] }
+  }
   return conditions[id]
 }
 
 /** The character's charge and held spells. The first time, nothing. */
 export function useMagic(id: string): MagicState {
-  const fresh = freshMagic()
-  const saved = magics[id]
-  magics[id] = { charge: { ...fresh.charge, ...saved?.charge }, held: saved?.held ?? [] }
+  if (!wholeMagics.has(id)) {
+    wholeMagics.add(id)
+    const saved = magics[id]
+    // Older saves have the spells by name.
+    const held = (saved?.held ?? []).map((one) => ({ ...one, spell: toId('spells', one.spell) }))
+    magics[id] = { charge: { ...freshMagic().charge, ...saved?.charge }, held }
+  }
   return magics[id]
 }
 
@@ -47,9 +59,9 @@ const WEAPON_KEY = 'growth.play.weapon'
 const DROPPED_KEY = 'growth.play.dropped'
 
 function loadWeapons(): Record<string, WeaponState> {
-  const states = load<WeaponState>(WEAPON_KEY)
+  const states = loadSaved<WeaponState>(WEAPON_KEY)
   if (localStorage.getItem(DROPPED_KEY) !== null) {
-    for (const [id, dropped] of Object.entries(load<boolean>(DROPPED_KEY))) if (dropped && !states[id]) states[id] = 'dropped'
+    for (const [id, dropped] of Object.entries(loadSaved<boolean>(DROPPED_KEY))) if (dropped && !states[id]) states[id] = 'dropped'
     localStorage.setItem(WEAPON_KEY, JSON.stringify(states))
     localStorage.removeItem(DROPPED_KEY)
   }

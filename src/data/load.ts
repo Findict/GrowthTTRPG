@@ -1,10 +1,12 @@
 import { MAGIC_NAMES } from './magic'
 import { ALL_PROFICIENCIES } from './proficiencies'
 import { STATS } from './stats'
+import { idFromName, isId } from './ids'
+import type { BackgroundKind, DataKind, EntryId } from '@/types'
 
 // The game data (weapons, spells, traits and backgrounds) lives in the JSON files in data/json.
 // This reads them and checks every entry. A mistake doesn't break the app: it's listed at the top of the page, and a
-// broken entry is left out.
+// broken entry is left out. Every entry has an "id", a GUID, and entries point to each other by it (data/ids).
 
 /** Mistakes found in the data files, e.g. 'weapons.json, Short sword: "hands" should be 1 or 2, not 3'. */
 export const DATA_PROBLEMS: string[] = []
@@ -64,6 +66,31 @@ export class Entry {
   raw(key: string): unknown {
     this.read.add(key)
     return this.fields[key]
+  }
+
+  /**
+   * The entry's own "id". Without one it still works, with the id that belongs to its name: but then a new name makes it
+   * another entry.
+   */
+  id<K extends DataKind>(kind: K, background?: BackgroundKind): EntryId<K> {
+    const value = this.raw('id')
+    if (value === undefined) {
+      const id = idFromName(kind, this.text('name'), background)
+      this.warn(`"id" is missing. Add "id": "${id}", or a renamed one isn't found again`)
+      return id
+    }
+    if (!isId(value)) this.fail(`"id" should be a GUID, not ${show(value)}`)
+    return value as EntryId<K>
+  }
+
+  /** The id of another entry, e.g. a creature's weapon, or null for none. Whether it's there is checked later. */
+  link<K extends DataKind>(key: string, _kind: K): EntryId<K> | null {
+    return this.textOrNull(key) as EntryId<K> | null
+  }
+
+  /** The ids of other entries, e.g. the spells something teaches. */
+  links<K extends DataKind>(key: string, _kind: K): EntryId<K>[] {
+    return this.texts(key) as EntryId<K>[]
   }
 
   text(key: string): string {
@@ -142,6 +169,17 @@ export class Entry {
     return amounts
   }
 
+  /** How many of other entries, by their ids: { "…": 20 }. */
+  counts<K extends DataKind>(key: string, _kind: K): { id: EntryId<K>; count: number }[] {
+    const value = this.raw(key)
+    if (!isFields(value)) this.fail(`"${key}" should be an object of ids and numbers, like { "…": 20 }`)
+    return Object.entries(value).map(([id, count]) => {
+      if (typeof count !== 'number' || !Number.isInteger(count) || count < 1)
+        this.fail(`"${key}" should have whole numbers of 1 or more, not ${show(count)}`)
+      return { id: id as EntryId<K>, count }
+    })
+  }
+
   /** A nested object, e.g. a roll. */
   object(key: string, label = key): Entry {
     const value = this.raw(key)
@@ -174,14 +212,13 @@ export class Entry {
 }
 
 /**
- * Reads a list of objects, each with a unique "name" (by `sameAs`, if given: backgrounds share names across kinds).
- * An entry with a mistake is left out, and the mistake is listed in `problems`.
+ * Reads a list of objects, each with its own "id". An entry with a mistake is left out, and the mistake is listed in
+ * `problems`.
  */
-export function readEntries<T extends { name: string }>(
+export function readEntries<T extends { id: string; name: string }>(
   file: string,
   data: unknown,
   readOne: (entry: Entry) => T,
-  sameAs: (a: T, b: T) => boolean = (a, b) => a.name === b.name,
 ): { list: T[]; problems: string[] } {
   if (!Array.isArray(data)) return { list: [], problems: [`${file}: should be a list: [ { … }, { … } ]`] }
   const list: T[] = []
@@ -196,7 +233,8 @@ export function readEntries<T extends { name: string }>(
     try {
       const entry = new Entry(where, value)
       const item = readOne(entry)
-      if (list.some((other) => sameAs(other, item))) entry.fail('another entry already has this name')
+      const twin = list.find((other) => other.id === item.id)
+      if (twin) entry.fail(`it has the same "id" as ${twin.name}: give it one of its own`)
       problems.push(...entry.problems())
       list.push(item)
     } catch (error) {
@@ -207,16 +245,28 @@ export function readEntries<T extends { name: string }>(
   return { list, problems }
 }
 
+/** The ids of everything in the game's own files. */
+const VANILLA = new Set<string>()
+
+/** Whether it's one of the game's own, or homebrew that takes the place of one. */
+export const isVanilla = (id: string) => VANILLA.has(id)
+
 /** Reads one of the game's data files. Mistakes go to DATA_PROBLEMS, shown at the top of the page. */
-export function readList<T extends { name: string }>(
+export function readList<T extends { id: string; name: string }>(
   file: string,
   data: unknown,
   readOne: (entry: Entry) => T,
-  sameAs?: (a: T, b: T) => boolean,
 ): T[] {
-  const { list, problems } = readEntries(file, data, readOne, sameAs)
+  const { list, problems } = readEntries(file, data, readOne)
   DATA_PROBLEMS.push(...problems)
+  for (const { id } of list) VANILLA.add(id)
   return list
+}
+
+/** An entry's name in a list to pick from: homebrew with the same name as another one says so. */
+export function labelIn(entry: { id: string; name: string }, list: readonly { id: string; name: string }[]): string {
+  const shared = list.some((other) => other.name === entry.name && other.id !== entry.id)
+  return shared && !isVanilla(entry.id) ? `${entry.name} (homebrew)` : entry.name
 }
 
 /**

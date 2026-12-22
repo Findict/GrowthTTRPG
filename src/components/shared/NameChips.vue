@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-// A list of names, like a place's skills: each one with a ✕ to take it off, and a list to add another.
+// A list of names, like a place's skills: each one with a ✕ to take it off, and a list to add another. For things that
+// go by id, `names` are ids, and `nameOf` says what each is called.
 
-const props = defineProps<{ names: readonly string[]; label: string; placeholder?: string }>()
+const props = withDefaults(
+  defineProps<{ names: readonly string[]; label: string; placeholder?: string; nameOf?: (id: string) => string }>(),
+  { placeholder: 'Add…', nameOf: (name: string) => name },
+)
 const picked = defineModel<string[]>({ required: true })
 
 const unused = computed(() => props.names.filter((name) => !picked.value.includes(name)))
@@ -27,13 +31,13 @@ function remove(name: string) {
     <legend>{{ label }}</legend>
     <div v-if="picked.length" class="row tight wrap">
       <span v-for="name in picked" :key="name" class="name-chip" :class="{ missing: isMissing(name) }">
-        {{ name }}<template v-if="isMissing(name)"> (not there)</template>
-        <button type="button" class="small" :aria-label="`Take ${name} off`" @click="remove(name)">✕</button>
+        {{ nameOf(name) }}<template v-if="isMissing(name)"> (not there)</template>
+        <button type="button" class="small" :aria-label="`Take ${nameOf(name)} off`" @click="remove(name)">✕</button>
       </span>
     </div>
     <select value="" :aria-label="`${label}: add`" @change="add">
-      <option value="">{{ placeholder ?? 'Add…' }}</option>
-      <option v-for="name in unused" :key="name" :value="name">{{ name }}</option>
+      <option value="">{{ placeholder }}</option>
+      <option v-for="name in unused" :key="name" :value="name">{{ nameOf(name) }}</option>
     </select>
   </fieldset>
 </template>

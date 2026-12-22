@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import CampaignEncyclopedia from '@/components/campaign/CampaignEncyclopedia.vue'
 import RulesetList from '@/components/rulesets/RulesetList.vue'
+import { tooManyDice } from '@/data/rules'
 import { isInPlay } from '@/logic/character/character'
 import { describeDice } from '@/logic/character/dice'
 import { askToBring, canBring, canCopy, joined, mustAsk } from '@/logic/lobby/lobby'
@@ -44,6 +45,9 @@ const inPlay = computed(() => {
 const drafts = computed(() =>
   props.characters.filter((c) => !isInPlay(c)).sort((a, b) => Number(canCopy(b)) - Number(canCopy(a))),
 )
+
+/** A draft with more dice than its level allows, e.g. from before there was a limit: it can't come into play. */
+const diceProblem = (character: Character) => tooManyDice(character.dice.length, character.levels)
 
 /** Why a character can't be brought as it is. */
 function whyAsk(character: Character): string {
@@ -155,11 +159,19 @@ function confirmRemove(character: Character) {
                 {{ character.species || 'No species' }} · {{ describeDice(character.dice) }}
               </span>
               <span class="muted small">Draft · {{ rulesName(character) }}</span>
+              <span v-if="diceProblem(character)" class="small error">{{ diceProblem(character) }}</span>
             </button>
             <div class="row wrap">
               <template v-if="inLobby">
                 <template v-if="canCopy(character)">
-                  <button class="small primary" @click="emit('bring-copy', character.id)">Bring a copy</button>
+                  <button
+                    class="small primary"
+                    :disabled="!!diceProblem(character)"
+                    :title="diceProblem(character) ? 'Change its dice first' : undefined"
+                    @click="emit('bring-copy', character.id)"
+                  >
+                    Bring a copy
+                  </button>
                   <button class="small" @click="emit('start-from', character.id)">Start from it</button>
                 </template>
                 <template v-else-if="mustAsk(character)">

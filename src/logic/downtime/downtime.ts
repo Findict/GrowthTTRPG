@@ -5,13 +5,17 @@ import {
   TUTOR_GAP,
   TUTOR_GAP_TRAITS,
 } from '@/data/rules'
+import { toId } from '@/data/ids'
+import { findArmor } from '@/data/armors'
 import { describeWeight, findItem, ITEMS } from '@/data/items'
 import { ALL_PROFICIENCIES, MAGIC_PROFICIENCIES } from '@/data/proficiencies'
 import { findSpell, missingNeeds } from '@/data/spells'
 import { findCard, WEAPONS } from '@/data/weapons'
 import { rollDie } from '@/logic/character/dice'
+import { inventoryOf, wornThings } from '@/logic/character/inventory'
 import { endCombat, healWound, type CheckResult, type Condition } from '@/logic/character/wounds'
-import type { Character, CharacterSheet, DieSize, Study } from '@/types'
+import { findName } from '@/logic/homebrew/homebrew'
+import type { Character, CharacterSheet, DieSize, EntryId, Study, Thing } from '@/types'
 
 // Downtime (Rules/World Systems/Down Time): time between adventures, in time units of 15 minutes. Every action costs
 // one time unit. The GM prepares places to explore and plans downtimes; in a lobby the GM starts one, and players spend
@@ -28,10 +32,12 @@ export interface PlaceItem {
   /** What players read once it's found. */
   description: string
   /**
-   * The item or weapon from the data it is (a study key: "item:Old locket", "weapon:Longsword"), or null for just a
-   * name and a text. Once found, one with a study can be studied, in that downtime and the ones after.
+   * What it is from the data ("item:", "weapon:" or "armor:" and its id: see `studyKey`), or null for just a name and a
+   * text. Once found, one with a study can be studied, in that downtime and the ones after.
    */
   link: string | null
+  /** The character who took it, by name: it's in their inventory. */
+  takenBy?: string
 }
 
 /** A place to explore. Its progress is kept, so the party can come back and explore further another time. */
@@ -53,9 +59,10 @@ export interface ExplorePlace {
 
 /** Something to study: an item or a weapon card from the data, with a study. */
 export interface StudyThing {
-  /** "item:Old locket", "weapon:Longsword" */
+  /** "item:" or "weapon:", and its id. */
   key: string
   kind: 'item' | 'weapon'
+  id: string
   name: string
   /** What players read before they study it. */
   description: string
@@ -64,32 +71,50 @@ export interface StudyThing {
   hidden: string[]
 }
 
-export const studyKey = (kind: 'item' | 'weapon', name: string) => `${kind}:${name}`
+export const studyKey = (kind: KeyParts['kind'], id: string) => `${kind}:${id}`
+
+/** What a study key is about. In an older save it has a name ("weapon:Longsword"): then the id that belongs to it. */
+type KeyParts =
+  | { kind: 'item'; id: EntryId<'items'> }
+  | { kind: 'weapon'; id: EntryId<'weapons'> }
+  | { kind: 'armor'; id: EntryId<'armors'> }
+function keyParts(key: string): KeyParts {
+  const [kind, ...rest] = key.split(':')
+  const value = rest.join(':')
+  if (kind === 'item') return { kind, id: toId('items', value) }
+  return kind === 'armor' ? { kind, id: toId('armors', value) } : { kind: 'weapon', id: toId('weapons', value) }
+}
+
+/** A study key from an older save, with an id instead of a name. */
+export function toStudyKey(key: string): string {
+  const { kind, id } = keyParts(key)
+  return studyKey(kind, id)
+}
 
 /** The item or weapon a study key is about, in the data in use. Null when it's not there, or has nothing to study. */
 export function findStudyThing(key: string): StudyThing | null {
-  const [kind, ...rest] = key.split(':')
-  const name = rest.join(':')
+  const { kind, id } = keyParts(key)
+  // There's nothing to learn from armor.
+  if (kind === 'armor') return null
   if (kind === 'item') {
-    const item = findItem(name)
+    const item = findItem(id)
     if (!item?.study) return null
-    return { key, kind, name, description: [item.description, describeWeight(item.weight)].filter(Boolean).join(' · '), study: item.study, hidden: [] }
+    const { name, study } = item
+    const weight = item.weight ? describeWeight(item.weight) : ''
+    return { key, kind, id, name, description: [item.description, weight].filter(Boolean).join(' · '), study, hidden: [] }
   }
-  if (kind === 'weapon') {
-    const card = findCard(name)
-    if (!card?.study) return null
-    const what = `${card.kind === 'shield' ? 'Shield' : 'Weapon'} card · ${card.proficiency}`
-    const hidden = card.actions.filter((action) => action.hidden).map((action) => action.name)
-    return { key, kind, name, description: what, study: card.study, hidden }
-  }
-  return null
+  const card = findCard(id)
+  if (!card?.study) return null
+  const what = `${card.kind === 'shield' ? 'Shield' : 'Weapon'} card · ${card.proficiency}`
+  const hidden = card.actions.filter((action) => action.hidden).map((action) => action.name)
+  return { key, kind, id, name: card.name, description: what, study: card.study, hidden }
 }
 
 /** Every item and weapon in the data in use that can be studied, by name. */
 export function studyableThings(): StudyThing[] {
   const keys = [
-    ...ITEMS.filter((item) => item.study).map((item) => studyKey('item', item.name)),
-    ...WEAPONS.filter((card) => card.study).map((card) => studyKey('weapon', card.name)),
+    ...ITEMS.filter((item) => item.study).map((item) => studyKey('item', item.id)),
+    ...WEAPONS.filter((card) => card.study).map((card) => studyKey('weapon', card.id)),
   ]
   return keys
     .map(findStudyThing)
@@ -97,13 +122,32 @@ export function studyableThings(): StudyThing[] {
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
-/** "Item", "Weapon": what a link or study key is, for the GM's lists. */
-export function describeLink(key: string | null): string {
-  if (!key) return ''
-  const [kind, ...rest] = key.split(':')
-  const name = rest.join(':')
-  const there = kind === 'item' ? findItem(name) : findCard(name)
-  return `${kind === 'item' ? 'item' : 'weapon'} ${name}${there ? '' : ' (not there)'}`
+/** What the item or weapon a link or study key is about is called. Undefined: it's nowhere (any more). */
+export function linkName(key: string): string | undefined {
+  const { kind, id } = keyParts(key)
+  return findName(`${kind}s`, id)
+}
+
+/** "item Old locket", "weapon Longsword (not there)", "deleted item": what a link or study key is, for the GM's lists. */
+export function describeLink(key: string): string {
+  const { kind, id } = keyParts(key)
+  const name = linkName(key)
+  if (name === undefined) return `deleted ${kind}`
+  const there = kind === 'item' ? findItem(id) : kind === 'armor' ? findArmor(id) : findCard(id)
+  return `${kind} ${name}${there ? '' : ' (not there)'}`
+}
+
+/** Something found, as it goes into an inventory. */
+export function thingOf(item: PlaceItem): Thing {
+  if (!item.link) return { kind: 'other', name: item.name || 'Something', description: item.description }
+  const { kind, id } = keyParts(item.link)
+  return { kind: `${kind}s`, id } as Thing
+}
+
+/** Something to find in a place, by id, as it goes into an inventory. */
+export function thingFound(downtime: CampaignDowntime, placeId: string, itemId: string): Thing | null {
+  const item = downtime.places.find((place) => place.id === placeId)?.items.find((other) => other.id === itemId)
+  return item ? thingOf(item) : null
 }
 
 /** A downtime planned ahead: how long, and what there is to explore and study. Started from the lobby. */
@@ -205,7 +249,7 @@ export function describeLength(units: number): string {
 /** "8 time units (2 hours)" */
 export const describeUnits = (units: number) => `${units} time ${units === 1 ? 'unit' : 'units'} (${describeLength(units)})`
 
-/** A campaign's downtime from storage: older saves have none, and parts may be missing. */
+/** A campaign's downtime from storage: older saves have none, parts may be missing, and study keys may have names. */
 export function toCampaignDowntime(value: unknown): CampaignDowntime {
   const raw = (value ?? {}) as Partial<CampaignDowntime>
   const list = <T>(items: unknown, fill: (item: Partial<T>) => T): T[] =>
@@ -215,13 +259,22 @@ export function toCampaignDowntime(value: unknown): CampaignDowntime {
     places: list<ExplorePlace>(raw.places, (p) => ({
       ...newPlace(String(p.id)),
       ...p,
-      items: (p.items ?? []).map((item) => ({ ...item, link: item.link ?? null })),
+      items: (p.items ?? []).map((item) => ({ ...item, link: item.link ? toStudyKey(item.link) : null })),
     })),
-    studied: Object.fromEntries(Object.entries(studied).filter(([, ids]) => Array.isArray(ids))),
-    plans: list<DowntimePlan>(raw.plans, (p) => ({ ...newPlan(String(p.id)), ...p })),
+    studied: Object.fromEntries(
+      Object.entries(studied)
+        .filter(([, ids]) => Array.isArray(ids))
+        .map(([key, ids]) => [toStudyKey(key), ids]),
+    ),
+    plans: list<DowntimePlan>(raw.plans, (p) => ({
+      ...newPlan(String(p.id)),
+      ...p,
+      studies: (p.studies ?? []).map(toStudyKey),
+    })),
     running: raw.running
       ? {
           ...raw.running,
+          studies: (raw.running.studies ?? []).map(toStudyKey),
           left: raw.running.left ?? {},
           log: raw.running.log ?? [],
           tutoring: raw.running.tutoring ?? [],
@@ -242,6 +295,18 @@ export function foundItems(place: ExplorePlace): PlaceItem[] {
 export function foundStudies(downtime: CampaignDowntime): string[] {
   const keys = downtime.places.flatMap((place) => foundItems(place).map((item) => item.link))
   return [...new Set(keys)].filter((key): key is string => key !== null && findStudyThing(key) !== null)
+}
+
+/** What these characters have on them that can be studied. */
+export function carriedStudies(characters: readonly Character[]): string[] {
+  const things = characters.flatMap((character) => [
+    ...inventoryOf(character),
+    ...wornThings(character).map(({ thing }) => thing),
+  ])
+  const keys = things.flatMap((thing) =>
+    thing.kind === 'items' ? [studyKey('item', thing.id)] : thing.kind === 'weapons' ? [studyKey('weapon', thing.id)] : [],
+  )
+  return [...new Set(keys)].filter((key) => findStudyThing(key) !== null)
 }
 
 /** Every item found: there's nothing more there. A place with no items is never done. */
@@ -330,10 +395,10 @@ export function tutorGap(character: Character): number {
 // ---------- Spells ----------
 
 /** Why the character can't learn a spell, or null when they can: they need what it needs, and not know it yet. */
-export function cantLearn(name: string, sheet: CharacterSheet): string | null {
-  const spell = findSpell(name)
-  if (!spell) return `There's no spell "${name}" in this campaign's data.`
-  if (sheet.known.some((known) => known.name === name)) return 'You know it already.'
+export function cantLearn(id: EntryId<'spells'>, sheet: CharacterSheet): string | null {
+  const spell = findSpell(id)
+  if (!spell) return "It isn't in this campaign's data."
+  if (sheet.known.some((known) => known.id === id)) return 'You know it already.'
   const missing = missingNeeds(spell, sheet)
   return missing.length ? `You need ${missing.join(', ')}.` : null
 }
@@ -405,9 +470,10 @@ export interface PlaceView {
 
 /** A thing to study, as one character sees it: what it gave, once they studied it. Never the GM's secret. */
 export interface StudyView {
-  /** The study key: "item:Old locket". */
+  /** The study key: "item:" or "weapon:", and its id. */
   key: string
   kind: 'item' | 'weapon'
+  id: string
   name: string
   description: string
   check: string
@@ -416,7 +482,7 @@ export interface StudyView {
   reward: string
   /** Experience it gave, by proficiency. */
   experience: Record<string, number>
-  spells: string[]
+  spells: EntryId<'spells'>[]
   /** A weapon's hidden actions it unlocked. */
   unlocked: string[]
 }
@@ -428,9 +494,9 @@ export interface PartyMember {
   left: number
   proficiencies: Record<string, number>
   /** Spells they know: others can learn them from them. */
-  known: string[]
+  known: EntryId<'spells'>[]
   /** Weapon cards they studied, in any campaign. */
-  studiedWeapons: string[]
+  studiedWeapons: EntryId<'weapons'>[]
 }
 
 /** The downtime, for one player: about the character they brought. */
@@ -452,10 +518,14 @@ export interface DowntimeInfo {
   log: DowntimeLogEntry[]
 }
 
-/** From a player, about the character they brought. Most cost a time unit: see `costsUnit`. */
+/** From a player, about the character they brought. Most cost time: see `unitsFor`. */
 export type DowntimeAct =
-  | { kind: 'spend'; downtimeId: string; text: string }
-  | { kind: 'explore'; downtimeId: string; placeId: string; points: number; text: string }
+  /** Left out, `units` is 1. */
+  | { kind: 'spend'; downtimeId: string; text: string; units?: number }
+  /** A roll for each time unit, and the skill of the place that adds to each. It stops once something is found. */
+  | { kind: 'explore'; downtimeId: string; placeId: string; rolls: number[]; skill: { name: string; level: number } | null }
+  /** Something found there goes into their inventory. */
+  | { kind: 'take'; downtimeId: string; placeId: string; itemId: string }
   | { kind: 'study'; downtimeId: string; studyKey: string; passed: boolean; text: string }
   | { kind: 'care'; downtimeId: string; targetId: string; care: 'heal' | 'treat'; amount: number; text: string }
   | { kind: 'cared'; downtimeId: string; careId: string }
@@ -464,10 +534,19 @@ export type DowntimeAct =
   | { kind: 'tutor-answer'; downtimeId: string; requestId: string; accepted: boolean; roll: number[] }
   | { kind: 'tutored'; downtimeId: string; requestId: string; text: string }
 
-/** Whether the act costs the character a time unit. Tutoring costs both when the tutor accepts. */
-export function costsUnit(act: DowntimeAct): boolean {
-  return act.kind === 'spend' || act.kind === 'explore' || act.kind === 'study' || act.kind === 'care'
+/** The time units an act can take from the character. Tutoring takes one from both when the tutor accepts. */
+export function unitsFor(act: DowntimeAct): number {
+  if (act.kind === 'spend') return Math.max(1, Math.round(Number(act.units ?? 1)) || 1)
+  if (act.kind === 'explore') return Math.max(1, Array.isArray(act.rolls) ? act.rolls.length : 0)
+  return act.kind === 'study' || act.kind === 'care' ? 1 : 0
 }
+
+/** " for 3 time units"; nothing for one. */
+export const forUnits = (units: number) => (units > 1 ? ` for ${units} time units` : '')
+
+/** "7", "7 and 5", "7, 5 and 6" */
+export const listRolls = (rolls: readonly number[]) =>
+  rolls.length < 2 ? `${rolls[0] ?? 0}` : `${rolls.slice(0, -1).join(', ')} and ${rolls.at(-1)}`
 
 /** At most this many log entries are kept. */
 const LOG_LENGTH = 200
@@ -483,7 +562,7 @@ export function partyMember(running: RunningDowntime, character: Character, shee
     name: character.name || 'Unnamed',
     left: unitsLeft(running, character.id),
     proficiencies: { ...sheet.proficiencies },
-    known: sheet.known.map((spell) => spell.name),
+    known: sheet.known.map((spell) => spell.id),
     studiedWeapons: [...(character.studiedWeapons ?? [])],
   }
 }
@@ -492,8 +571,8 @@ export function partyMember(running: RunningDowntime, character: Character, shee
 export function hasStudied(downtime: CampaignDowntime, key: string, member: PartyMember | undefined): boolean {
   if (!member) return false
   if (downtime.studied[key]?.includes(member.id)) return true
-  const thing = findStudyThing(key)
-  return thing?.kind === 'weapon' && member.studiedWeapons.includes(thing.name)
+  const { kind, id } = keyParts(key)
+  return kind === 'weapon' && member.studiedWeapons.includes(id)
 }
 
 /** What one player sees of the downtime going on, for the character they brought. */
@@ -525,6 +604,7 @@ export function downtimeInfo(
       return {
         key: thing.key,
         kind: thing.kind,
+        id: thing.id,
         name: thing.name,
         description: thing.description,
         check: thing.study.check,
@@ -570,24 +650,39 @@ export function applyAct(
     running.log.push({ id: newId(), at: new Date().toISOString(), characterId, characterName, text: text.slice(0, 500) })
     if (running.log.length > LOG_LENGTH) running.log.splice(0, running.log.length - LOG_LENGTH)
   }
-  const spendFrom = (id: string) => (running.left[id] = unitsLeft(running, id) - 1)
+  const spendFrom = (id: string, units = 1) => (running.left[id] = unitsLeft(running, id) - units)
   const nameOf = (id: string) => party.find((member) => member.id === id)?.name ?? 'Someone'
 
-  if (costsUnit(act) && unitsLeft(running, who.id) < 1) return false
+  if (unitsLeft(running, who.id) < unitsFor(act)) return false
 
   switch (act.kind) {
     case 'spend':
-      spendFrom(who.id)
+      spendFrom(who.id, unitsFor(act))
       log(who.id, who.name, act.text)
       return true
     case 'explore': {
       const place = downtime.places.find((p) => p.id === act.placeId)
-      if (!place || !running.places.includes(place.id)) return false
+      if (!place || !running.places.includes(place.id) || fullyExplored(place)) return false
+      const whole = (n: unknown) => Math.max(0, Math.round(Number(n) || 0))
+      const level = whole(act.skill?.level)
       const before = foundItems(place).length
-      place.progress += Math.max(0, Math.round(Number(act.points) || 0))
+      const from = place.progress
+      const used: number[] = []
+      for (const roll of Array.isArray(act.rolls) ? act.rolls : []) {
+        used.push(whole(roll))
+        place.progress += whole(roll) + level
+        // Something found: they can decide what to do now, with the time they have left.
+        if (foundItems(place).length > before) break
+      }
+      if (used.length === 0) return false
       const found = foundItems(place).slice(before)
-      spendFrom(who.id)
-      log(who.id, who.name, act.text)
+      spendFrom(who.id, used.length)
+      const skill = level ? `, + ${act.skill?.name} ${level}${used.length > 1 ? ' each' : ''}` : ''
+      log(
+        who.id,
+        who.name,
+        `Explored ${place.name}${forUnits(used.length)}: rolled ${listRolls(used)}${skill}: ${place.progress - from} progress.`,
+      )
       for (const item of found) {
         log(who.id, who.name, `Found in ${place.name}: ${item.name}`)
         // Something to study: the party can, from now on.
@@ -597,6 +692,14 @@ export function applyAct(
         }
       }
       if (found.length && fullyExplored(place)) log(who.id, who.name, `${place.name} is fully explored.`)
+      return true
+    }
+    case 'take': {
+      const place = downtime.places.find((p) => p.id === act.placeId && running.places.includes(p.id))
+      const item = place && foundItems(place).find((other) => other.id === act.itemId)
+      if (!item || item.takenBy) return false
+      item.takenBy = who.name
+      log(who.id, who.name, `Took ${item.name} from ${place.name}.`)
       return true
     }
     case 'study': {

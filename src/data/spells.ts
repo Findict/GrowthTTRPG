@@ -1,19 +1,22 @@
 import { shallowReactive } from 'vue'
 import spellsFile from './json/spells.json'
-import { MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, readList, replaceAll, type Entry } from './load'
-import { defaultLearnTime } from './rules'
-import { isMagicName, spellColor } from './magic'
+import { MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, readList, replaceAll, STAT_NAMES, type Entry } from './load'
+import { defaultLearnTime, saveDifficultyFor } from './rules'
+import { isMagicName, magicOf, spellColor } from './magic'
 import { MAGIC_PROFICIENCIES } from './proficiencies'
-import type { CharacterSheet, Spell } from '@/types'
+import type { CharacterSheet, EntryId, Spell, SpellSave, StatName } from '@/types'
 
 // Spells: data/json/spells.json, from Rules/World Lore/Magic/Spells. How casting works: Rules/Combat/Casting Spells.
-// "needs": the proficiencies or magic values you must have to hold the spell. "damage": a number, or null when it
-// doesn't deal damage. "cost" can be left out: then it's what the spell needs in magic, added up. "learnTime": the
+// "needs": the proficiencies or magic values you must have to hold the spell. (The magic value it's cast with has to be at
+// least its cost too: that doesn't have to be written.) "damage": a number, or null when it
+// doesn't deal damage. "save": the stat to resist it with, and "half": true when passing still takes half the damage.
+// Left out, it can't be resisted; its "difficulty" can be left out too: then it's worked out from the cost (data/rules).
+// "cost" can be left out: then it's what the spell needs in magic, added up. "learnTime": the
 // downtime time units it takes to learn; left out, it's worked out from the cost (data/rules). "start": false holds a
 // spell back at character creation: it can only be learned in play. Left out, it can be picked.
 
 /** What a spell needs in magic, added up: its cost unless the file says otherwise. Fireball needs Fire magic 4: 4 blue. */
-function magicNeeded(needs: Record<string, number>): number {
+export function magicNeeded(needs: Record<string, number>): number {
   return Object.entries(needs)
     .filter(([name]) => isMagicName(name) || MAGIC_PROFICIENCIES.includes(name))
     .reduce((sum, [, level]) => sum + level, 0)
@@ -21,17 +24,30 @@ function magicNeeded(needs: Record<string, number>): number {
 
 const NEEDABLE = [...PROFICIENCY_NAMES, ...MAGIC_VALUE_NAMES]
 
+function readSave(save: Entry, cost: number, damage: number | null): SpellSave {
+  const half = save.has('half') ? save.bool('half') : false
+  if (half && damage === null) save.warn('"half" does nothing: the spell deals no damage')
+  return {
+    stat: save.name('stat', STAT_NAMES, 'stat') as StatName,
+    difficulty: save.has('difficulty') ? save.number('difficulty') : saveDifficultyFor(cost),
+    half,
+  }
+}
+
 export function readSpell(spell: Entry): Spell {
   const name = spell.text('name')
   const group = spell.text('group')
   const needs = spell.amounts('needs', NEEDABLE, 'proficiency or magic value')
   const cost = spell.has('cost') ? spell.number('cost', { min: 0 }) : magicNeeded(needs)
+  const damage = spell.has('damage') ? spell.numberOrNull('damage', { min: 0 }) : null
   return {
+    id: spell.id('spells'),
     name,
     group,
     needs,
     cost,
-    damage: spell.has('damage') ? spell.numberOrNull('damage', { min: 0 }) : null,
+    damage,
+    save: spell.has('save') && spell.raw('save') !== null ? readSave(spell.object('save'), cost, damage) : null,
     concentration: spell.has('concentration') ? spell.bool('concentration') : false,
     learnTime: spell.has('learnTime') ? spell.number('learnTime', { min: 1 }) : defaultLearnTime(cost),
     start: spell.has('start') ? spell.bool('start') : true,
@@ -45,8 +61,8 @@ export const GAME_SPELLS: Spell[] = readList('spells.json', spellsFile, readSpel
 /** The spells in use: the game's, with homebrew on top when a campaign has some (logic/homebrew/homebrew). */
 export const SPELLS = shallowReactive<Spell[]>([])
 
-export function findSpell(name: string): Spell | undefined {
-  return SPELLS.find((spell) => spell.name === name)
+export function findSpell(id: EntryId<'spells'>): Spell | undefined {
+  return SPELLS.find((spell) => spell.id === id)
 }
 
 /** The spells in their groups, in the order they're listed. */
@@ -67,10 +83,19 @@ setSpells(GAME_SPELLS)
 /** Proficiencies and magic values together: what a spell's needs are checked against. */
 export type Holdings = Pick<CharacterSheet, 'proficiencies' | 'magic'>
 
+/**
+ * Everything a spell needs: what its entry says, and a magic value of at least its cost, or they could never hold the
+ * charge to cast it. Fireball needs Fire magic 4 and Blue magic 4.
+ */
+export function needsOf(spell: Spell): Record<string, number> {
+  const { name } = magicOf(spellColor(spell))
+  return { ...spell.needs, [name]: Math.max(spell.needs[name] ?? 0, spell.cost) }
+}
+
 /** What a character is missing to hold a spell, e.g. ["Fire magic 4 (you have 2)"]. Empty when they have it all. */
 export function missingNeeds(spell: Spell, holdings: Holdings): string[] {
   const have = (name: string) => (isMagicName(name) ? holdings.magic[name] : holdings.proficiencies[name]) ?? 0
-  return Object.entries(spell.needs)
+  return Object.entries(needsOf(spell))
     .filter(([name, level]) => have(name) < level)
     .map(([name, level]) => `${name} ${level} (you have ${have(name)})`)
 }
@@ -83,17 +108,29 @@ export function spellEdge(spell: Spell): string {
   return 'blue'
 }
 
-/** "Fire magic 4, Disguise 2" */
+/** "Illusion magic 4, Disguise 2, Blue magic 4" */
 export function describeNeeds(spell: Spell): string {
-  return Object.entries(spell.needs)
+  return Object.entries(needsOf(spell))
     .map(([name, level]) => `${name} ${level}`)
     .join(', ')
 }
 
-/** "4 blue · damage 5 · concentration" */
+/** With its sign: "−10", "+2", "0". */
+export const signed = (n: number) => (n < 0 ? `−${-n}` : n > 0 ? `+${n}` : '0')
+
+/** Everything that goes onto the d20 of a saving throw against it: its difficulty, and the charge it uses. */
+export const saveModifier = (spell: Pick<Spell, 'cost'>, save: SpellSave) => save.difficulty + spell.cost
+
+/** "Dexterity save −6 for half" */
+export function describeSave(spell: Pick<Spell, 'cost'>, save: SpellSave): string {
+  return `${save.stat} save ${signed(saveModifier(spell, save))}${save.half ? ' for half' : ''}`
+}
+
+/** "4 blue · damage 5 · Dexterity save −6 for half · concentration" */
 export function describeCasting(spell: Spell): string {
   const parts = [`${spell.cost} ${spellColor(spell)}`]
   if (spell.damage !== null) parts.push(`damage ${spell.damage}`)
+  if (spell.save) parts.push(describeSave(spell, spell.save))
   if (spell.concentration) parts.push('concentration')
   return parts.join(' · ')
 }

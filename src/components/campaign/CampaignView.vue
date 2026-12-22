@@ -10,9 +10,9 @@ import { campaignFile, campaignFileName, EXPORTS, readExport, type ExportKind } 
 import { download } from '@/logic/shared/files'
 import { isStandard, shortHash } from '@/logic/rulesets/rulesets'
 import { DEFAULT_TRAIT_RULES } from '@/logic/rulesets/traitRules'
-import ImportChoice from '@/components/homebrew/ImportChoice.vue'
+import HelpButton from '@/components/shared/HelpButton.vue'
 import TraitRulesEditor from '@/components/rulesets/TraitRulesEditor.vue'
-import { findHomebrew, readImport, useHomebrew, type HomebrewKind, type ImportedData } from '@/logic/homebrew/homebrew'
+import { findHomebrew, HOMEBREW_KINDS, readImport, useHomebrew, type HomebrewKind } from '@/logic/homebrew/homebrew'
 import { closeLobby, hosted, hostLobby } from '@/logic/lobby/lobby'
 import type { TraitRules } from '@/logic/rulesets/traitRules'
 
@@ -86,11 +86,19 @@ const { datasets, importAsDataset } = useHomebrew()
 const homebrew = computed(() => findHomebrew(campaign.value?.settings.homebrew))
 const fileInput = ref<HTMLInputElement | null>(null)
 const importError = ref('')
-/** A file read, waiting for the GM to say whether it goes on top of the game's data or instead of it. */
-const pendingImport = ref<{ fileName: string; imported: ImportedData } | null>(null)
 
 function setHomebrew(event: Event) {
   setSettings(props.id, { homebrew: (event.target as HTMLSelectElement).value || null })
+}
+
+/** The kinds the dataset has something of: for the others, there's only the game's own data. */
+const homebrewKinds = computed(() => HOMEBREW_KINDS.filter(({ kind }) => homebrew.value?.[kind].length))
+
+/** Whether the game's own data of a kind is there next to the dataset's. */
+function setKeep(kind: HomebrewKind, event: Event) {
+  if (!campaign.value) return
+  const others = campaign.value.settings.replaces.filter((other) => other !== kind)
+  setSettings(props.id, { replaces: (event.target as HTMLInputElement).checked ? others : [...others, kind] })
 }
 
 /** A dataset file, imported into your homebrew and used for this campaign. */
@@ -105,14 +113,9 @@ async function onImport(event: Event) {
     return
   }
   importError.value = ''
-  pendingImport.value = { fileName: file.name, imported }
-}
-
-function finishImport(replace: boolean) {
-  if (!pendingImport.value) return
-  const dataset = importAsDataset(pendingImport.value.imported, pendingImport.value.fileName, replace)
-  pendingImport.value = null
-  setSettings(props.id, { homebrew: dataset.id })
+  const dataset = importAsDataset(imported, file.name)
+  // From another campaign's file: used as it was there.
+  setSettings(props.id, { homebrew: dataset.id, replaces: 'replaces' in imported ? imported.replaces : [] })
 }
 
 // ---------- The ruleset, files, and loading rules ----------
@@ -152,8 +155,8 @@ async function onLoadRules(event: Event) {
   }
   if (!confirm(`Use the rules from ${read.name}? ${REPLACE_RULES}`)) return
   const dataset = read.dataset ? adopt(read.dataset) : null
-  const { startingLevels, traits } = read.settings
-  setSettings(props.id, { startingLevels, traits, homebrew: dataset?.id ?? null })
+  const { startingLevels, traits, replaces } = read.settings
+  setSettings(props.id, { startingLevels, traits, homebrew: dataset?.id ?? null, replaces })
   rulesError.value = ''
   const brew = dataset ? ` Its homebrew is in Homebrew as ${dataset.name}: add your creatures and the like there.` : ''
   const changed = read.changed ? ' The file was changed by hand: these are the rules it has now.' : ''
@@ -261,14 +264,21 @@ function deleteCampaign() {
               Edit {{ homebrew.name }}
             </button>
           </div>
-          <ImportChoice
-            v-if="pendingImport"
-            :file-name="pendingImport.fileName"
-            :imported="pendingImport.imported"
-            @choose="finishImport"
-            @cancel="pendingImport = null"
-          />
           <p v-if="importError" class="small error">{{ importError }}</p>
+          <fieldset v-if="homebrewKinds.length" class="keep-vanilla">
+            <legend>Keep vanilla data</legend>
+            <HelpButton title="Keep vanilla data">
+              <p>
+                On: the game's own come next to the ones in your dataset. Off: this campaign only has the ones in your
+                dataset.
+              </p>
+              <p>Fists are always there: they're what you fight with without a weapon.</p>
+            </HelpButton>
+            <label v-for="k in homebrewKinds" :key="k.kind" class="inline">
+              <input type="checkbox" :checked="!campaign.settings.replaces.includes(k.kind)" @change="setKeep(k.kind, $event)" />
+              {{ k.label }}
+            </label>
+          </fieldset>
 
           <h3>Ruleset</h3>
           <p v-if="ruleset">

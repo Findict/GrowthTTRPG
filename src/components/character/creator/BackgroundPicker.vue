@@ -2,11 +2,12 @@
 import { computed } from 'vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
 import InfoTip from '@/components/shared/InfoTip.vue'
-import { BACKGROUND_KINDS, BACKGROUNDS } from '@/data/backgrounds'
-import type { BackgroundKind } from '@/types'
+import { BACKGROUND_KINDS, BACKGROUNDS, findBackground } from '@/data/backgrounds'
+import { labelIn } from '@/data/load'
+import type { BackgroundKind, EntryId } from '@/types'
 
 const props = defineProps<{ kind: BackgroundKind }>()
-const picked = defineModel<string>({ required: true })
+const picked = defineModel<EntryId<'backgrounds'> | ''>({ required: true })
 
 const info = computed(() => BACKGROUND_KINDS.find((k) => k.kind === props.kind) ?? BACKGROUND_KINDS[0])
 
@@ -20,7 +21,7 @@ const choices = computed(() =>
   <div class="panel stack">
     <div class="panel-head">
       <h2>{{ info.label }}</h2>
-      <span class="muted small">{{ picked || 'None picked yet' }}</span>
+      <span class="muted small">{{ findBackground(picked)?.name ?? 'None picked yet' }}</span>
     </div>
     <HelpButton :title="info.label">
       <template v-if="kind === 'childhood'">
@@ -41,14 +42,14 @@ const choices = computed(() =>
     </HelpButton>
 
     <ul class="name-grid">
-      <InfoTip v-for="background in choices" :key="background.name" as="li" :focusable="false">
+      <InfoTip v-for="background in choices" :key="background.id" as="li" :focusable="false">
         <button
           class="name-pick"
-          :class="{ selected: picked === background.name }"
-          :aria-pressed="picked === background.name"
-          @click="picked = picked === background.name ? '' : background.name"
+          :class="{ selected: picked === background.id }"
+          :aria-pressed="picked === background.id"
+          @click="picked = picked === background.id ? '' : background.id"
         >
-          {{ background.name }}
+          {{ labelIn(background, choices) }}
         </button>
         <template #tip>
           <p class="tip-title">{{ background.name }}</p>

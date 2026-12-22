@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
 import InfoTip from '@/components/shared/InfoTip.vue'
+import ArmorCard from './ArmorCard.vue'
+import InventoryTab from './InventoryTab.vue'
 import PlayTab from './play/PlayTab.vue' // Play tab (draft)
 import ProficiencyBlock from './ProficiencyBlock.vue'
 import SpellCard from './SpellCard.vue'
@@ -9,10 +11,15 @@ import MagicDiamond from './MagicDiamond.vue'
 import StatRow from './StatRow.vue'
 import TraitChips from './TraitChips.vue'
 import WeaponCard from './WeaponCard.vue'
+import { showWeight } from '@/data/items'
 import { findSpell, missingNeeds } from '@/data/spells'
 import { computeSheet } from '@/logic/character/character'
-import { describeDice, rollDie } from '@/logic/character/dice'
-import type { Character, RolledDie } from '@/types'
+import { describeDice } from '@/logic/character/dice'
+import { countOf } from '@/logic/character/inventory'
+import { freshTurn, rollEnergyDice, useTurn } from '@/logic/character/play'
+import { nameOf } from '@/logic/homebrew/homebrew'
+import { rollTurn } from '@/logic/lobby/lobby'
+import type { Character, EntryId } from '@/types'
 
 const props = defineProps<{
   character: Character
@@ -20,14 +27,16 @@ const props = defineProps<{
   viewOnly?: boolean
   /** No Play tab, e.g. for a GM's ready-to-go character, or a player's draft. */
   noPlay?: boolean
-  /** In play: only its name can change. Rename takes the place of Edit. */
+  /** Opens on the Play tab. */
+  startOnPlay?: boolean
+  /** In play: only its name and what it has with it can change. Rename takes the place of Edit. */
   renameOnly?: boolean
   /** The back button's text. */
   backLabel?: string
   /** Shown above the sheet, e.g. whose copy it is. */
   note?: string
 }>()
-const emit = defineEmits<{ edit: []; rename: [name: string]; back: [] }>()
+const emit = defineEmits<{ edit: []; rename: [name: string]; change: [character: Character]; back: [] }>()
 
 /** The new name, while renaming. Null: not renaming. */
 const newName = ref<string | null>(null)
@@ -39,27 +48,29 @@ function saveName() {
 
 const sheet = computed(() => computeSheet(props.character))
 
-type Tab = 'basics' | 'equipment' | 'magic' | 'play'
+type Tab = 'basics' | 'equipment' | 'inventory' | 'magic' | 'play'
 const ALL_TABS: { id: Tab; label: string }[] = [
   { id: 'basics', label: 'Basics' },
   { id: 'equipment', label: 'Equipment' },
+  { id: 'inventory', label: 'Inventory' },
   { id: 'magic', label: 'Magic' },
   { id: 'play', label: 'Play' }, // Play tab (draft)
 ]
 const showPlay = computed(() => !props.viewOnly && !props.noPlay)
 const TABS = computed(() => (showPlay.value ? ALL_TABS : ALL_TABS.filter((t) => t.id !== 'play')))
-const tab = ref<Tab>('basics')
+const tab = ref<Tab>(props.startOnPlay && showPlay.value ? 'play' : 'basics')
 
-// Kept when switching tabs, so a turn isn't lost. The Play tab uses the same dice.
-const rolled = ref<RolledDie[]>([])
-const opponentRoll = ref<number | null>(null)
+// This turn: the same as on the Play tab, and kept when leaving the character (logic/character/play). Without a Play
+// tab it's only here, to try the dice out.
+const ownTurn = reactive(freshTurn())
+const turn = computed(() => (showPlay.value ? useTurn(props.character.id) : ownTurn))
+const rolled = computed(() => turn.value.rolled)
+const opponentRoll = computed(() => turn.value.theirRoll)
 
 /** Start of a turn: roll all energy dice. */
 function rollEnergy() {
-  rolled.value = [
-    ...props.character.dice.map((size) => ({ size, value: rollDie(size), spent: false, bonus: false })),
-    ...sheet.value.bonusDice.map((size) => ({ size, value: rollDie(size), spent: false, bonus: true })),
-  ]
+  if (showPlay.value) rollTurn(props.character, sheet.value)
+  else ownTurn.rolled = rollEnergyDice(props.character.dice, sheet.value.bonusDice)
 }
 
 const unspent = computed(() => rolled.value.filter((die) => !die.spent).map((die) => die.value))
@@ -71,7 +82,7 @@ const needsOpponentRoll = computed(() =>
 
 function onOpponentInput(event: Event) {
   const value = Number((event.target as HTMLInputElement).value)
-  opponentRoll.value = Number.isFinite(value) && value > 0 ? value : null
+  turn.value.theirRoll = Number.isFinite(value) && value > 0 ? value : null
 }
 
 const emptySpellSlots = computed(() => Math.max(0, sheet.value.spellSlots - sheet.value.spells.length))
@@ -80,10 +91,10 @@ const unprepared = computed(() =>
   sheet.value.known.filter((spell) => !sheet.value.spells.includes(spell)).map((spell) => spell.name),
 )
 const learning = computed(() =>
-  Object.entries(props.character.learning ?? {}).map(([name, progress]) => ({
-    name,
+  (Object.entries(props.character.learning ?? {}) as [EntryId<'spells'>, number][]).map(([id, progress]) => ({
+    name: nameOf('spells', id),
     progress,
-    time: findSpell(name)?.learnTime ?? '?',
+    time: findSpell(id)?.learnTime ?? '?',
   })),
 )
 
@@ -162,6 +173,9 @@ const heldSpells = computed(() =>
         @click="tab = t.id"
       >
         {{ t.label }}
+        <span v-if="t.id === 'inventory'" class="tab-count" :class="{ over: sheet.weight > sheet.maxWeight }" title="Weight">
+          {{ showWeight(sheet.weight) }}/{{ sheet.maxWeight }}
+        </span>
         <span v-if="t.id === 'magic' && sheet.spellSlots > 0" class="tab-count">
           {{ sheet.spells.length }}/{{ sheet.spellSlots }}
         </span>
@@ -171,15 +185,7 @@ const heldSpells = computed(() =>
 
     <!-- Play tab (draft): everything for live play on one page. Kept alive, so health and this turn's uses survive switching tabs. -->
     <KeepAlive>
-      <PlayTab
-        v-if="tab === 'play' && showPlay"
-        :character="character"
-        :sheet="sheet"
-        :rolled="rolled"
-        :opponent-roll="opponentRoll"
-        @roll="rollEnergy"
-        @update:opponent-roll="opponentRoll = $event"
-      />
+      <PlayTab v-if="tab === 'play' && showPlay" :key="character.id" :character="character" :sheet="sheet" />
     </KeepAlive>
 
     <!-- Basics: proficiencies -->
@@ -230,9 +236,9 @@ const heldSpells = computed(() =>
         </div>
         <HelpButton title="Equipment" wide>
           <p>
-            <strong>What goes here:</strong> one weapon card, plus a shield if the weapon takes 1 hand. Armor will go
-            here too, once it's written.
-            <template v-if="renameOnly">They're fixed while it's in play, for now.</template>
+            <strong>What goes here:</strong> one weapon card, a shield if the weapon takes 1 hand, and armor. Armor
+            doesn't do anything yet.
+            <template v-if="renameOnly">Change them in the inventory.</template>
             <template v-else-if="!viewOnly">Change them with Edit.</template>
           </p>
           <p><strong>How weapons work:</strong></p>
@@ -261,16 +267,28 @@ const heldSpells = computed(() =>
         <div class="card-stack">
           <WeaponCard
             v-for="{ card, level, moreToLearn } in sheet.cards"
-            :key="card.name"
+            :key="card.id"
             :weapon="card"
             :level="level"
             :more-to-learn="moreToLearn"
             :unspent="rolled.length ? unspent : undefined"
+            :ammo-left="card.ammo ? countOf(character, { kind: 'items', id: card.ammo }) : undefined"
             :opponent-roll="opponentRoll"
           />
+          <ArmorCard v-if="sheet.armor" :armor="sheet.armor" />
         </div>
       </div>
     </div>
+
+    <!-- Inventory: everything they have with them -->
+    <InventoryTab
+      v-else-if="tab === 'inventory'"
+      role="tabpanel"
+      :character="character"
+      :sheet="sheet"
+      :editable="renameOnly && !viewOnly"
+      @change="(changed) => emit('change', changed)"
+    />
 
     <!-- Magic: the spells they've prepared, and the others they know -->
     <div v-else-if="tab === 'magic'" class="stack" role="tabpanel">
@@ -285,12 +303,16 @@ const heldSpells = computed(() =>
             {{ character.levels === 1 ? 'level prepares' : 'levels prepare' }} {{ sheet.spellSlots }}. Prepared
             spells are the ones you can cast; you may know more.
           </p>
-          <p>Each spell needs certain proficiencies, e.g. Fireball needs Fire magic 4. A spell you're missing something for is marked.</p>
+          <p>Each spell needs certain proficiencies and a magic value, e.g. Fireball needs Fire magic 4 and Blue magic 4. A spell you're missing something for is marked.</p>
           <p>
             In the rules you change your prepared spells once a day, at the end of the day, or in downtime for a time
             unit. New spells are learned in downtime.
           </p>
-          <p>What a spell does in a fight isn't decided yet.</p>
+          <p>
+            Casting takes charge, which you build up with energy dice, up to your magic value in that colour. Each spell
+            can be cast once per turn. A save, e.g. "Dexterity save −6", is how a target resists it: a d20 with that on
+            it, equal to or under the stat.
+          </p>
         </HelpButton>
         <p v-if="sheet.spellSlots === 0" class="muted">You need 2 levels to prepare a spell.</p>
         <p v-if="sheet.spells.length > sheet.spellSlots" class="error">
@@ -298,7 +320,7 @@ const heldSpells = computed(() =>
           {{ renameOnly ? 'Change your prepared spells in downtime.' : viewOnly ? '' : 'Take some off with Edit.' }}
         </p>
         <ul class="spell-grid">
-          <li v-for="{ spell, missing } in heldSpells" :key="spell.name">
+          <li v-for="{ spell, missing } in heldSpells" :key="spell.id">
             <SpellCard :spell="spell" :missing="missing" />
           </li>
           <li v-for="n in emptySpellSlots" :key="`empty-${n}`" class="spell-slot">Empty slot</li>

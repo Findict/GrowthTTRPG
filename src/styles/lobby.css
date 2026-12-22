@@ -12,6 +12,10 @@
   padding: 0.2rem 0 0.2rem 0.8rem;
 }
 
+.give-menu label {
+  white-space: nowrap;
+}
+
 ul.give-held li {
   align-items: center;
 }

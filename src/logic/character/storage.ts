@@ -1,8 +1,10 @@
 import { ref, watch } from 'vue'
 import { DEFAULT_LEVELS } from '@/data/rules'
-import { findBackground, RENAMED_CHILDHOODS } from '@/data/backgrounds'
+import { GAME_BACKGROUNDS, RENAMED_CHILDHOODS } from '@/data/backgrounds'
+import { idFromName } from '@/data/ids'
 import { RENAMED_SPECIES } from '@/data/species'
 import { isUnarmed } from '@/data/weapons'
+import { copyCharacter, withIds } from '@/logic/character/character'
 import { STANDARD_RULESET } from '@/logic/rulesets/rulesets'
 import type { Character } from '@/types'
 
@@ -38,14 +40,16 @@ function migrate(character: Character): Character {
   if (childhood === undefined || youngAdult === undefined) {
     const before = old.background ?? old.culture ?? ''
     const renamed = RENAMED_CHILDHOODS[before]
-    childhood ??= renamed ?? ''
-    youngAdult ??= renamed ? '' : (findBackground(before, 'young adult')?.name ?? '')
+    const asAdult = idFromName('backgrounds', before, 'young adult')
+    childhood ??= renamed ? idFromName('backgrounds', renamed, 'childhood') : ''
+    youngAdult ??= !renamed && GAME_BACKGROUNDS.some((background) => background.id === asAdult) ? asAdult : ''
   }
-  // Fists used to be a weapon you picked. Now no weapon means your fists.
-  const weapon = isUnarmed(character.weapon) ? null : character.weapon
   // Made before there were rulesets: the Standard one (the app wasn't in use yet then).
   const ruleset = character.ruleset ?? STANDARD_RULESET.hash
-  const updated: typeof old = { ...character, species, experience, levels, childhood, youngAdult, weapon, ruleset }
+  // Traits, weapons, spells and backgrounds went by name.
+  const updated: typeof old = withIds({ ...character, species, experience, levels, childhood, youngAdult, ruleset })
+  // Fists used to be a weapon you picked. Now no weapon means your fists.
+  if (isUnarmed(updated.weapon)) updated.weapon = null
   delete updated.levelPoints
   delete updated.culture
   delete updated.background
@@ -63,6 +67,16 @@ watch(characters, (list) => localStorage.setItem(STORAGE_KEY, JSON.stringify(lis
 window.addEventListener('storage', (event) => {
   if (event.key === STORAGE_KEY) characters.value = load()
 })
+
+/** Changes a saved character. In a lobby, the GM sees it too. */
+export function changeCharacter(id: string, apply: (character: Character) => void) {
+  const { find, save } = useCharacters()
+  const saved = find(id)
+  if (!saved) return
+  const copy = copyCharacter(saved)
+  apply(copy)
+  save(copy)
+}
 
 export function useCharacters() {
   function save(character: Character) {

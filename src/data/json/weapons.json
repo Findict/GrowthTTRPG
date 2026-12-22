@@ -1,30 +1,90 @@
 [
   {
+    "id": "134eff7c-1a24-8ef5-a221-2b448bb1361a",
     "name": "Short sword",
     "kind": "weapon",
     "proficiency": "Swords",
     "hands": 1,
     "range": "close",
+    "weight": 1,
     "actions": [
       { "type": "action", "name": "Attack", "unlock": 1, "roll": { "dice": "single", "min": 2 }, "perTurn": "unlimited", "damage": 3, "effect": "Hit" },
-      { "type": "reaction", "name": "Parry", "unlock": 2, "roll": { "dice": "combined", "opponentPlus": 1 }, "perTurn": "unlimited", "damage": null, "effect": "Blocks a melee attack" },
-      { "type": "action", "name": "Heavy attack", "unlock": 4, "roll": { "dice": "combined", "min": 4 }, "perTurn": 1, "damage": 4, "effect": "Hit, ignores 1 armor" },
-      { "type": "action", "name": "Feint", "unlock": 7, "roll": { "dice": "combined", "min": 5 }, "perTurn": 1, "damage": null, "effect": "They can't parry or block your next attack this turn" },
-      { "type": "reaction", "name": "Riposte", "unlock": 10, "roll": { "dice": "combined", "opponentPlus": 3 }, "perTurn": 1, "damage": 3, "effect": "Blocks a melee attack and hits them back" },
+      {
+        "type": "reaction",
+        "name": "Parry",
+        "unlock": 2,
+        "roll": { "dice": "combined", "opponentPlus": 1 },
+        "perTurn": "unlimited",
+        "damage": null,
+        "effect": "Blocks a melee attack"
+      },
+      {
+        "type": "action",
+        "name": "Heavy attack",
+        "unlock": 4,
+        "roll": { "dice": "combined", "min": 4 },
+        "perTurn": 1,
+        "damage": 4,
+        "effect": "Hit, ignores 1 armor"
+      },
+      {
+        "type": "action",
+        "name": "Feint",
+        "unlock": 7,
+        "roll": { "dice": "combined", "min": 5 },
+        "perTurn": 1,
+        "damage": null,
+        "effect": "They can't parry or block your next attack this turn"
+      },
+      {
+        "type": "reaction",
+        "name": "Riposte",
+        "unlock": 10,
+        "roll": { "dice": "combined", "opponentPlus": 3 },
+        "perTurn": 1,
+        "damage": 3,
+        "effect": "Blocks a melee attack and hits them back"
+      },
       { "type": "action", "name": "Flurry", "unlock": 14, "roll": { "dice": "combined", "min": 9 }, "perTurn": 1, "damage": 3, "effect": "Hit three times" }
     ]
   },
   {
+    "id": "0f65bd07-5ff4-8ac9-ae82-0091ab1c0215",
     "name": "Longsword",
     "kind": "weapon",
     "proficiency": "Swords",
     "hands": 1,
     "range": "close",
+    "weight": 1,
     "actions": [
       { "type": "action", "name": "Attack", "unlock": 1, "roll": { "dice": "single", "min": 3 }, "perTurn": "unlimited", "damage": 4, "effect": "Hit" },
-      { "type": "reaction", "name": "Parry", "unlock": 2, "roll": { "dice": "combined", "opponentPlus": 1 }, "perTurn": "unlimited", "damage": null, "effect": "Blocks a melee attack" },
-      { "type": "reaction", "name": "Riposte", "unlock": 4, "roll": { "dice": "combined", "opponentPlus": 3 }, "perTurn": 1, "damage": 4, "effect": "Blocks a melee attack and hits them back" },
-      { "type": "action", "name": "Heavy attack", "unlock": 7, "roll": { "dice": "combined", "min": 6 }, "perTurn": 1, "damage": 5, "effect": "Hit, ignores 1 armor" },
+      {
+        "type": "reaction",
+        "name": "Parry",
+        "unlock": 2,
+        "roll": { "dice": "combined", "opponentPlus": 1 },
+        "perTurn": "unlimited",
+        "damage": null,
+        "effect": "Blocks a melee attack"
+      },
+      {
+        "type": "reaction",
+        "name": "Riposte",
+        "unlock": 4,
+        "roll": { "dice": "combined", "opponentPlus": 3 },
+        "perTurn": 1,
+        "damage": 4,
+        "effect": "Blocks a melee attack and hits them back"
+      },
+      {
+        "type": "action",
+        "name": "Heavy attack",
+        "unlock": 7,
+        "roll": { "dice": "combined", "min": 6 },
+        "perTurn": 1,
+        "damage": 5,
+        "effect": "Hit, ignores 1 armor"
+      },
       {
         "type": "action",
         "name": "Half-sword",
@@ -43,21 +103,71 @@
         "damage": null,
         "effect": "Blocks a melee attack and ties up their weapon: they can't use it for the rest of the turn"
       },
-      { "type": "action", "name": "Master strike", "unlock": 18, "roll": { "dice": "single", "min": 10 }, "perTurn": 1, "damage": 8, "effect": "Hit. It can't be parried" }
+      {
+        "type": "action",
+        "name": "Master strike",
+        "unlock": 18,
+        "roll": { "dice": "single", "min": 10 },
+        "perTurn": 1,
+        "damage": 8,
+        "effect": "Hit. It can't be parried"
+      }
     ]
   },
   {
+    "id": "4e7fe834-0786-841c-acf0-3963bc92e9a7",
     "name": "Greatsword",
     "kind": "weapon",
     "proficiency": "Swords",
     "hands": 2,
     "range": "close",
+    "weight": 2,
     "actions": [
-      { "type": "action", "name": "Attack", "unlock": 1, "roll": { "dice": "combined", "min": 4 }, "perTurn": "unlimited", "damage": 5, "effect": "Hit, ignores 1 armor" },
-      { "type": "reaction", "name": "Parry", "unlock": 2, "roll": { "dice": "combined", "opponentPlus": 1 }, "perTurn": "unlimited", "damage": null, "effect": "Blocks a melee attack" },
-      { "type": "action", "name": "Pommel strike", "unlock": 4, "roll": { "dice": "single", "min": 3 }, "perTurn": 1, "damage": 2, "effect": "Hit, and pushes them a step back" },
-      { "type": "action", "name": "Sweep", "unlock": 7, "roll": { "dice": "combined", "min": 7 }, "perTurn": 1, "damage": 5, "effect": "Hit every enemy next to you" },
-      { "type": "action", "name": "Overhead strike", "unlock": 10, "roll": { "dice": "combined", "min": 9 }, "perTurn": 1, "damage": 8, "effect": "Hit, ignores 2 armor" },
+      {
+        "type": "action",
+        "name": "Attack",
+        "unlock": 1,
+        "roll": { "dice": "combined", "min": 4 },
+        "perTurn": "unlimited",
+        "damage": 5,
+        "effect": "Hit, ignores 1 armor"
+      },
+      {
+        "type": "reaction",
+        "name": "Parry",
+        "unlock": 2,
+        "roll": { "dice": "combined", "opponentPlus": 1 },
+        "perTurn": "unlimited",
+        "damage": null,
+        "effect": "Blocks a melee attack"
+      },
+      {
+        "type": "action",
+        "name": "Pommel strike",
+        "unlock": 4,
+        "roll": { "dice": "single", "min": 3 },
+        "perTurn": 1,
+        "damage": 2,
+        "effect": "Hit, and pushes them a step back"
+      },
+      {
+        "type": "action",
+        "name": "Sweep",
+        "unlock": 7,
+        "roll": { "dice": "combined", "min": 7 },
+        "perTurn": 1,
+        "damage": 5,
+        "effect": "Hit every enemy next to you"
+      },
+      {
+        "type": "action",
+        "name": "Overhead strike",
+        "unlock": 10,
+        "roll": { "dice": "combined", "min": 9 },
+        "perTurn": 1,
+        "damage": 8,
+        "effect": "Hit, ignores 2 armor"
+      },
       {
         "type": "reaction",
         "name": "Wide guard",
@@ -67,18 +177,36 @@
         "damage": null,
         "effect": "Blocks an attack on you or someone next to you"
       },
-      { "type": "action", "name": "Whirlwind", "unlock": 18, "roll": { "dice": "combined", "min": 12 }, "perTurn": 1, "damage": 6, "effect": "Hit every enemy within reach, ignores 1 armor" }
+      {
+        "type": "action",
+        "name": "Whirlwind",
+        "unlock": 18,
+        "roll": { "dice": "combined", "min": 12 },
+        "perTurn": 1,
+        "damage": 6,
+        "effect": "Hit every enemy within reach, ignores 1 armor"
+      }
     ]
   },
   {
+    "id": "a3d2726c-551b-8af3-a734-b6bf6a150670",
     "name": "Dagger",
     "kind": "weapon",
     "proficiency": "Daggers",
     "hands": 1,
     "range": "close",
+    "weight": 0,
     "actions": [
       { "type": "action", "name": "Stab", "unlock": 1, "roll": { "dice": "single", "min": 2 }, "perTurn": "unlimited", "damage": 2, "effect": "Hit" },
-      { "type": "reaction", "name": "Parry", "unlock": 2, "roll": { "dice": "combined", "opponentPlus": 2 }, "perTurn": "unlimited", "damage": null, "effect": "Blocks a melee attack" },
+      {
+        "type": "reaction",
+        "name": "Parry",
+        "unlock": 2,
+        "roll": { "dice": "combined", "opponentPlus": 2 },
+        "perTurn": "unlimited",
+        "damage": null,
+        "effect": "Blocks a melee attack"
+      },
       {
         "type": "action",
         "name": "Backstab",
@@ -88,7 +216,15 @@
         "damage": 3,
         "effect": "Hit twice. Only against someone who hasn't seen you, or is fighting someone else"
       },
-      { "type": "action", "name": "Throw", "unlock": 7, "roll": { "dice": "single", "min": 3 }, "perTurn": 1, "damage": 2, "effect": "Hit someone at short range. The dagger lands where they are" },
+      {
+        "type": "action",
+        "name": "Throw",
+        "unlock": 7,
+        "roll": { "dice": "single", "min": 3 },
+        "perTurn": 1,
+        "damage": 2,
+        "effect": "Hit someone at short range. The dagger lands where they are"
+      },
       {
         "type": "action",
         "name": "Hamstring",
@@ -98,16 +234,26 @@
         "damage": 2,
         "effect": "Hit, and they can't spend dice on moving for the rest of the turn"
       },
-      { "type": "action", "name": "Assassinate", "unlock": 14, "roll": { "dice": "combined", "min": 10 }, "perTurn": 1, "damage": 10, "effect": "Hit. Only against someone who hasn't seen you" }
+      {
+        "type": "action",
+        "name": "Assassinate",
+        "unlock": 14,
+        "roll": { "dice": "combined", "min": 10 },
+        "perTurn": 1,
+        "damage": 10,
+        "effect": "Hit. Only against someone who hasn't seen you"
+      }
     ],
     "notes": ["Easy to hide: checks to find it on you are 5 harder."]
   },
   {
+    "id": "0b50d6e4-a871-8f8c-a7d6-dd7385dc75c4",
     "name": "Hand axe",
     "kind": "weapon",
     "proficiency": "Axes",
     "hands": 1,
     "range": "close",
+    "weight": 1,
     "actions": [
       { "type": "action", "name": "Chop", "unlock": 1, "roll": { "dice": "single", "min": 2 }, "perTurn": "unlimited", "damage": 3, "effect": "Hit" },
       {
@@ -128,8 +274,24 @@
         "damage": null,
         "effect": "Catches a melee attack on the axe's beard: blocks it"
       },
-      { "type": "action", "name": "Throw", "unlock": 7, "roll": { "dice": "single", "min": 4 }, "perTurn": 1, "damage": 4, "effect": "Hit someone at short range. The axe lands where they are" },
-      { "type": "action", "name": "Cleave", "unlock": 10, "roll": { "dice": "combined", "min": 7 }, "perTurn": 1, "damage": 5, "effect": "Hit, ignores 1 armor" },
+      {
+        "type": "action",
+        "name": "Throw",
+        "unlock": 7,
+        "roll": { "dice": "single", "min": 4 },
+        "perTurn": 1,
+        "damage": 4,
+        "effect": "Hit someone at short range. The axe lands where they are"
+      },
+      {
+        "type": "action",
+        "name": "Cleave",
+        "unlock": 10,
+        "roll": { "dice": "combined", "min": 7 },
+        "perTurn": 1,
+        "damage": 5,
+        "effect": "Hit, ignores 1 armor"
+      },
       {
         "type": "action",
         "name": "Splinter",
@@ -142,11 +304,13 @@
     ]
   },
   {
+    "id": "bf05b640-6c77-8607-a8eb-e5ef3a480ce1",
     "name": "Battle axe",
     "kind": "weapon",
     "proficiency": "Axes",
     "hands": 2,
     "range": "close",
+    "weight": 2,
     "actions": [
       { "type": "action", "name": "Chop", "unlock": 1, "roll": { "dice": "combined", "min": 4 }, "perTurn": "unlimited", "damage": 5, "effect": "Hit" },
       {
@@ -158,9 +322,33 @@
         "damage": null,
         "effect": "Pulls their shield aside: they can't use it for the rest of the turn"
       },
-      { "type": "action", "name": "Heavy chop", "unlock": 4, "roll": { "dice": "combined", "min": 7 }, "perTurn": 1, "damage": 6, "effect": "Hit, ignores 2 armor" },
-      { "type": "action", "name": "Charge", "unlock": 7, "roll": { "dice": "combined", "min": 6 }, "perTurn": 1, "damage": 5, "effect": "Move up to your movement, and hit at the end of it" },
-      { "type": "action", "name": "Cleave through", "unlock": 10, "roll": { "dice": "combined", "min": 8 }, "perTurn": 1, "damage": 6, "effect": "Hit someone, and someone next to them" },
+      {
+        "type": "action",
+        "name": "Heavy chop",
+        "unlock": 4,
+        "roll": { "dice": "combined", "min": 7 },
+        "perTurn": 1,
+        "damage": 6,
+        "effect": "Hit, ignores 2 armor"
+      },
+      {
+        "type": "action",
+        "name": "Charge",
+        "unlock": 7,
+        "roll": { "dice": "combined", "min": 6 },
+        "perTurn": 1,
+        "damage": 5,
+        "effect": "Move up to your movement, and hit at the end of it"
+      },
+      {
+        "type": "action",
+        "name": "Cleave through",
+        "unlock": 10,
+        "roll": { "dice": "combined", "min": 8 },
+        "perTurn": 1,
+        "damage": 6,
+        "effect": "Hit someone, and someone next to them"
+      },
       {
         "type": "action",
         "name": "Sunder",
@@ -170,34 +358,102 @@
         "damage": 4,
         "effect": "Hit, and their armor counts 2 less for the rest of the fight"
       },
-      { "type": "action", "name": "Executioner", "unlock": 18, "roll": { "dice": "single", "min": 10 }, "perTurn": 1, "damage": 10, "effect": "Hit, ignores 2 armor" }
+      {
+        "type": "action",
+        "name": "Executioner",
+        "unlock": 18,
+        "roll": { "dice": "single", "min": 10 },
+        "perTurn": 1,
+        "damage": 10,
+        "effect": "Hit, ignores 2 armor"
+      }
     ]
   },
   {
+    "id": "e1de815f-f8d7-83f5-a007-f7a09baabbe1",
     "name": "Mace",
     "kind": "weapon",
     "proficiency": "Blunt weapons",
     "hands": 1,
     "range": "close",
+    "weight": 1,
     "actions": [
-      { "type": "action", "name": "Strike", "unlock": 1, "roll": { "dice": "single", "min": 2 }, "perTurn": "unlimited", "damage": 3, "effect": "Hit, ignores 1 armor" },
-      { "type": "reaction", "name": "Parry", "unlock": 2, "roll": { "dice": "combined", "opponentPlus": 2 }, "perTurn": "unlimited", "damage": null, "effect": "Blocks a melee attack" },
+      {
+        "type": "action",
+        "name": "Strike",
+        "unlock": 1,
+        "roll": { "dice": "single", "min": 2 },
+        "perTurn": "unlimited",
+        "damage": 3,
+        "effect": "Hit, ignores 1 armor"
+      },
+      {
+        "type": "reaction",
+        "name": "Parry",
+        "unlock": 2,
+        "roll": { "dice": "combined", "opponentPlus": 2 },
+        "perTurn": "unlimited",
+        "damage": null,
+        "effect": "Blocks a melee attack"
+      },
       { "type": "action", "name": "Crush", "unlock": 4, "roll": { "dice": "combined", "min": 6 }, "perTurn": 1, "damage": 4, "effect": "Hit, ignores 3 armor" },
-      { "type": "action", "name": "Dent", "unlock": 7, "roll": { "dice": "combined", "min": 6 }, "perTurn": 1, "damage": 2, "effect": "Hit, and their armor counts 1 less for the rest of the fight" },
-      { "type": "action", "name": "Knock down", "unlock": 10, "roll": { "dice": "combined", "min": 8 }, "perTurn": 1, "damage": 3, "effect": "Hit, and they fall: getting up costs them a die" },
-      { "type": "action", "name": "Shatter", "unlock": 14, "roll": { "dice": "combined", "min": 10 }, "perTurn": 1, "damage": 6, "effect": "Hit, ignores all armor" }
+      {
+        "type": "action",
+        "name": "Dent",
+        "unlock": 7,
+        "roll": { "dice": "combined", "min": 6 },
+        "perTurn": 1,
+        "damage": 2,
+        "effect": "Hit, and their armor counts 1 less for the rest of the fight"
+      },
+      {
+        "type": "action",
+        "name": "Knock down",
+        "unlock": 10,
+        "roll": { "dice": "combined", "min": 8 },
+        "perTurn": 1,
+        "damage": 3,
+        "effect": "Hit, and they fall: getting up costs them a die"
+      },
+      {
+        "type": "action",
+        "name": "Shatter",
+        "unlock": 14,
+        "roll": { "dice": "combined", "min": 10 },
+        "perTurn": 1,
+        "damage": 6,
+        "effect": "Hit, ignores all armor"
+      }
     ]
   },
   {
+    "id": "08dc5dc9-e157-8843-abbb-118840df5bbe",
     "name": "Hammer",
     "kind": "weapon",
     "proficiency": "Blunt weapons",
     "hands": 1,
     "range": "close",
+    "weight": 1,
     "actions": [
       { "type": "action", "name": "Strike", "unlock": 1, "roll": { "dice": "single", "min": 3 }, "perTurn": "unlimited", "damage": 3, "effect": "Hit" },
-      { "type": "reaction", "name": "Parry", "unlock": 2, "roll": { "dice": "combined", "opponentPlus": 2 }, "perTurn": "unlimited", "damage": null, "effect": "Blocks a melee attack" },
-      { "type": "action", "name": "Daze", "unlock": 4, "roll": { "dice": "combined", "min": 5 }, "perTurn": 1, "damage": 3, "effect": "Hit, and they lose their lowest unspent die" },
+      {
+        "type": "reaction",
+        "name": "Parry",
+        "unlock": 2,
+        "roll": { "dice": "combined", "opponentPlus": 2 },
+        "perTurn": "unlimited",
+        "damage": null,
+        "effect": "Blocks a melee attack"
+      },
+      {
+        "type": "action",
+        "name": "Daze",
+        "unlock": 4,
+        "roll": { "dice": "combined", "min": 5 },
+        "perTurn": 1,
+        "damage": 3,
+        "effect": "Hit, and they lose their lowest unspent die"
+      },
       {
         "type": "action",
         "name": "Knee breaker",
@@ -207,21 +463,71 @@
         "damage": 2,
         "effect": "Hit, and they can't spend dice on moving for the rest of the turn"
       },
-      { "type": "action", "name": "Ring their bell", "unlock": 10, "roll": { "dice": "combined", "min": 8 }, "perTurn": 1, "damage": 4, "effect": "Hit, and they lose their highest unspent die" },
-      { "type": "action", "name": "Stun", "unlock": 14, "roll": { "dice": "combined", "min": 11 }, "perTurn": 1, "damage": 5, "effect": "Hit, and they lose all their unspent dice but one" }
+      {
+        "type": "action",
+        "name": "Ring their bell",
+        "unlock": 10,
+        "roll": { "dice": "combined", "min": 8 },
+        "perTurn": 1,
+        "damage": 4,
+        "effect": "Hit, and they lose their highest unspent die"
+      },
+      {
+        "type": "action",
+        "name": "Stun",
+        "unlock": 14,
+        "roll": { "dice": "combined", "min": 11 },
+        "perTurn": 1,
+        "damage": 5,
+        "effect": "Hit, and they lose all their unspent dice but one"
+      }
     ]
   },
   {
+    "id": "c9bef912-9ed3-84e4-a491-f92131f7b38c",
     "name": "War hammer",
     "kind": "weapon",
     "proficiency": "Blunt weapons",
     "hands": 2,
     "range": "close",
+    "weight": 3,
     "actions": [
-      { "type": "action", "name": "Strike", "unlock": 1, "roll": { "dice": "combined", "min": 4 }, "perTurn": "unlimited", "damage": 5, "effect": "Hit, ignores 1 armor" },
-      { "type": "reaction", "name": "Haft parry", "unlock": 2, "roll": { "dice": "combined", "opponentPlus": 2 }, "perTurn": "unlimited", "damage": null, "effect": "Blocks a melee attack" },
-      { "type": "action", "name": "Beak", "unlock": 4, "roll": { "dice": "combined", "min": 6 }, "perTurn": 1, "damage": 4, "effect": "Hit with the spike, ignores 3 armor" },
-      { "type": "action", "name": "Smash", "unlock": 7, "roll": { "dice": "combined", "min": 8 }, "perTurn": 1, "damage": 6, "effect": "Hit, ignores 2 armor, and they lose their highest unspent die" },
+      {
+        "type": "action",
+        "name": "Strike",
+        "unlock": 1,
+        "roll": { "dice": "combined", "min": 4 },
+        "perTurn": "unlimited",
+        "damage": 5,
+        "effect": "Hit, ignores 1 armor"
+      },
+      {
+        "type": "reaction",
+        "name": "Haft parry",
+        "unlock": 2,
+        "roll": { "dice": "combined", "opponentPlus": 2 },
+        "perTurn": "unlimited",
+        "damage": null,
+        "effect": "Blocks a melee attack"
+      },
+      {
+        "type": "action",
+        "name": "Beak",
+        "unlock": 4,
+        "roll": { "dice": "combined", "min": 6 },
+        "perTurn": 1,
+        "damage": 4,
+        "effect": "Hit with the spike, ignores 3 armor"
+      },
+      {
+        "type": "action",
+        "name": "Smash",
+        "unlock": 7,
+        "roll": { "dice": "combined", "min": 8 },
+        "perTurn": 1,
+        "damage": 6,
+        "effect": "Hit, ignores 2 armor, and they lose their highest unspent die"
+      },
       {
         "type": "action",
         "name": "Ground pound",
@@ -231,7 +537,15 @@
         "damage": 3,
         "effect": "Hit every enemy next to you, and they lose their lowest unspent die"
       },
-      { "type": "action", "name": "Crater", "unlock": 14, "roll": { "dice": "combined", "min": 11 }, "perTurn": 1, "damage": 8, "effect": "Hit, ignores all armor" },
+      {
+        "type": "action",
+        "name": "Crater",
+        "unlock": 14,
+        "roll": { "dice": "combined", "min": 11 },
+        "perTurn": 1,
+        "damage": 8,
+        "effect": "Hit, ignores all armor"
+      },
       {
         "type": "action",
         "name": "Earthshaker",
@@ -244,17 +558,51 @@
     ]
   },
   {
+    "id": "2e4d3a6b-0b1d-832b-a579-fdb86c4c93f9",
     "name": "Spear",
     "kind": "weapon",
     "proficiency": "Polearms",
     "hands": 1,
     "range": "reach",
+    "weight": 1,
     "actions": [
       { "type": "action", "name": "Thrust", "unlock": 1, "roll": { "dice": "single", "min": 2 }, "perTurn": "unlimited", "damage": 3, "effect": "Hit" },
-      { "type": "reaction", "name": "Brace", "unlock": 2, "roll": { "dice": "single", "min": 3 }, "perTurn": 1, "damage": 3, "effect": "Someone moves in to attack you: hit them first" },
-      { "type": "reaction", "name": "Parry", "unlock": 4, "roll": { "dice": "combined", "opponentPlus": 2 }, "perTurn": "unlimited", "damage": null, "effect": "Blocks a melee attack" },
-      { "type": "action", "name": "Throw", "unlock": 7, "roll": { "dice": "combined", "min": 5 }, "perTurn": 1, "damage": 4, "effect": "Hit someone at short range. The spear lands where they are" },
-      { "type": "action", "name": "Skewer", "unlock": 10, "roll": { "dice": "combined", "min": 8 }, "perTurn": 1, "damage": 5, "effect": "Hit two enemies in a line" },
+      {
+        "type": "reaction",
+        "name": "Brace",
+        "unlock": 2,
+        "roll": { "dice": "single", "min": 3 },
+        "perTurn": 1,
+        "damage": 3,
+        "effect": "Someone moves in to attack you: hit them first"
+      },
+      {
+        "type": "reaction",
+        "name": "Parry",
+        "unlock": 4,
+        "roll": { "dice": "combined", "opponentPlus": 2 },
+        "perTurn": "unlimited",
+        "damage": null,
+        "effect": "Blocks a melee attack"
+      },
+      {
+        "type": "action",
+        "name": "Throw",
+        "unlock": 7,
+        "roll": { "dice": "combined", "min": 5 },
+        "perTurn": 1,
+        "damage": 4,
+        "effect": "Hit someone at short range. The spear lands where they are"
+      },
+      {
+        "type": "action",
+        "name": "Skewer",
+        "unlock": 10,
+        "roll": { "dice": "combined", "min": 8 },
+        "perTurn": 1,
+        "damage": 5,
+        "effect": "Hit two enemies in a line"
+      },
       {
         "type": "action",
         "name": "Vault",
@@ -267,14 +615,24 @@
     ]
   },
   {
+    "id": "092510e0-e358-8a83-a713-e557d462d017",
     "name": "Polearm",
     "kind": "weapon",
     "proficiency": "Polearms",
     "hands": 2,
     "range": "reach",
+    "weight": 2,
     "actions": [
       { "type": "action", "name": "Thrust", "unlock": 1, "roll": { "dice": "combined", "min": 3 }, "perTurn": "unlimited", "damage": 4, "effect": "Hit" },
-      { "type": "reaction", "name": "Brace", "unlock": 2, "roll": { "dice": "single", "min": 3 }, "perTurn": 1, "damage": 4, "effect": "Someone moves in to attack you: hit them first" },
+      {
+        "type": "reaction",
+        "name": "Brace",
+        "unlock": 2,
+        "roll": { "dice": "single", "min": 3 },
+        "perTurn": 1,
+        "damage": 4,
+        "effect": "Someone moves in to attack you: hit them first"
+      },
       {
         "type": "action",
         "name": "Hook",
@@ -303,18 +661,36 @@
         "damage": 3,
         "effect": "Hit every enemy within reach in front of you: they fall"
       },
-      { "type": "action", "name": "Impale", "unlock": 18, "roll": { "dice": "combined", "min": 12 }, "perTurn": 1, "damage": 9, "effect": "Hit, ignores 2 armor, and they can't move away" }
+      {
+        "type": "action",
+        "name": "Impale",
+        "unlock": 18,
+        "roll": { "dice": "combined", "min": 12 },
+        "perTurn": 1,
+        "damage": 9,
+        "effect": "Hit, ignores 2 armor, and they can't move away"
+      }
     ]
   },
   {
+    "id": "4ed9ae39-18de-8143-ae65-a2a2dd0fc9a7",
     "name": "Fists",
     "kind": "weapon",
     "proficiency": "Unarmed",
     "hands": 1,
     "range": "close",
+    "weight": 0,
     "actions": [
       { "type": "action", "name": "Punch", "unlock": 1, "roll": { "dice": "single", "min": 2 }, "perTurn": "unlimited", "damage": 1, "effect": "Hit" },
-      { "type": "reaction", "name": "Block", "unlock": 2, "roll": { "dice": "combined", "opponentPlus": 2 }, "perTurn": "unlimited", "damage": null, "effect": "Blocks an unarmed attack" },
+      {
+        "type": "reaction",
+        "name": "Block",
+        "unlock": 2,
+        "roll": { "dice": "combined", "opponentPlus": 2 },
+        "perTurn": "unlimited",
+        "damage": null,
+        "effect": "Blocks an unarmed attack"
+      },
       {
         "type": "action",
         "name": "Grab",
@@ -324,55 +700,206 @@
         "damage": null,
         "effect": "Holds them: they can't move away until they spend 🎲🎲 5+ to break free"
       },
-      { "type": "action", "name": "Kick", "unlock": 7, "roll": { "dice": "single", "min": 4 }, "perTurn": 1, "damage": 2, "effect": "Hit, and pushes them a step back" },
-      { "type": "action", "name": "Throw", "unlock": 10, "roll": { "dice": "combined", "min": 8 }, "perTurn": 1, "damage": 2, "effect": "Throws someone you're holding a few steps: they fall" },
+      {
+        "type": "action",
+        "name": "Kick",
+        "unlock": 7,
+        "roll": { "dice": "single", "min": 4 },
+        "perTurn": 1,
+        "damage": 2,
+        "effect": "Hit, and pushes them a step back"
+      },
+      {
+        "type": "action",
+        "name": "Throw",
+        "unlock": 10,
+        "roll": { "dice": "combined", "min": 8 },
+        "perTurn": 1,
+        "damage": 2,
+        "effect": "Throws someone you're holding a few steps: they fall"
+      },
       { "type": "action", "name": "Combo", "unlock": 14, "roll": { "dice": "combined", "min": 10 }, "perTurn": 1, "damage": 2, "effect": "Hit three times" }
     ]
   },
   {
+    "id": "4244dfe3-7875-8fda-a9b0-5bcc17f99e8b",
     "name": "Short bow",
     "kind": "weapon",
     "proficiency": "Bows",
     "hands": 2,
     "range": "short",
+    "weight": 1,
+    "bundle": { "5362afad-fb13-82eb-a005-fbfdbacd32b2": 20 },
+    "ammo": "5362afad-fb13-82eb-a005-fbfdbacd32b2",
     "actions": [
       { "type": "action", "name": "Shoot", "unlock": 1, "roll": { "dice": "single", "min": 2 }, "perTurn": "unlimited", "damage": 3, "effect": "Hit" },
-      { "type": "action", "name": "Running shot", "unlock": 2, "roll": { "dice": "combined", "min": 5 }, "perTurn": 1, "damage": 3, "effect": "Move and shoot in one go" },
-      { "type": "action", "name": "Aimed shot", "unlock": 4, "roll": { "dice": "combined", "min": 6 }, "perTurn": 1, "damage": 4, "effect": "Hit, ignores 1 armor" },
-      { "type": "action", "name": "Double shot", "unlock": 7, "roll": { "dice": "single", "min": 5 }, "perTurn": 1, "damage": 3, "effect": "Two arrows with one die: hit twice, the same enemy or two" },
-      { "type": "action", "name": "Pin", "unlock": 10, "roll": { "dice": "combined", "min": 8 }, "perTurn": 1, "damage": 2, "effect": "Hit, and they can't move until they spend a die to pull free" },
-      { "type": "action", "name": "Volley", "unlock": 14, "roll": { "dice": "combined", "min": 9 }, "perTurn": 1, "damage": 3, "effect": "Hit up to four enemies" }
+      {
+        "type": "action",
+        "name": "Running shot",
+        "unlock": 2,
+        "roll": { "dice": "combined", "min": 5 },
+        "perTurn": 1,
+        "damage": 3,
+        "effect": "Move and shoot in one go"
+      },
+      {
+        "type": "action",
+        "name": "Aimed shot",
+        "unlock": 4,
+        "roll": { "dice": "combined", "min": 6 },
+        "perTurn": 1,
+        "damage": 4,
+        "effect": "Hit, ignores 1 armor"
+      },
+      {
+        "type": "action",
+        "name": "Double shot",
+        "unlock": 7,
+        "roll": { "dice": "single", "min": 5 },
+        "perTurn": 1,
+        "damage": 3,
+        "ammo": 2,
+        "effect": "Two arrows with one die: hit twice, the same enemy or two"
+      },
+      {
+        "type": "action",
+        "name": "Pin",
+        "unlock": 10,
+        "roll": { "dice": "combined", "min": 8 },
+        "perTurn": 1,
+        "damage": 2,
+        "effect": "Hit, and they can't move until they spend a die to pull free"
+      },
+      {
+        "type": "action",
+        "name": "Volley",
+        "unlock": 14,
+        "roll": { "dice": "combined", "min": 9 },
+        "perTurn": 1,
+        "damage": 3,
+        "ammo": 4,
+        "effect": "Hit up to four enemies"
+      }
     ],
     "notes": ["Up close: shooting someone right next to you needs 2 more."]
   },
   {
+    "id": "d4d46202-c037-8500-ac36-35388921eb26",
     "name": "Longbow",
     "kind": "weapon",
     "proficiency": "Bows",
     "hands": 2,
     "range": "long",
+    "weight": 1,
+    "bundle": { "5362afad-fb13-82eb-a005-fbfdbacd32b2": 20 },
+    "ammo": "5362afad-fb13-82eb-a005-fbfdbacd32b2",
     "actions": [
       { "type": "action", "name": "Shoot", "unlock": 1, "roll": { "dice": "single", "min": 3 }, "perTurn": "unlimited", "damage": 4, "effect": "Hit" },
-      { "type": "action", "name": "Aimed shot", "unlock": 2, "roll": { "dice": "combined", "min": 7 }, "perTurn": 1, "damage": 5, "effect": "Hit, ignores 2 armor" },
-      { "type": "reaction", "name": "Snap shot", "unlock": 4, "roll": { "dice": "single", "min": 4 }, "perTurn": 1, "damage": 3, "effect": "Someone steps into the open: shoot them as they do" },
-      { "type": "action", "name": "Arc shot", "unlock": 7, "roll": { "dice": "combined", "min": 6 }, "perTurn": 1, "damage": 4, "effect": "Shoot high, and hit someone behind cover" },
-      { "type": "action", "name": "Piercing shot", "unlock": 10, "roll": { "dice": "combined", "min": 8 }, "perTurn": 1, "damage": 5, "effect": "Hit two enemies in a line" },
-      { "type": "action", "name": "Rain of arrows", "unlock": 14, "roll": { "dice": "combined", "min": 12 }, "perTurn": 1, "damage": 4, "effect": "Hit every enemy in an area" },
-      { "type": "action", "name": "Eagle eye", "unlock": 18, "roll": { "dice": "single", "min": 10 }, "perTurn": 1, "damage": 10, "effect": "Hit, ignores all armor" }
+      {
+        "type": "action",
+        "name": "Aimed shot",
+        "unlock": 2,
+        "roll": { "dice": "combined", "min": 7 },
+        "perTurn": 1,
+        "damage": 5,
+        "effect": "Hit, ignores 2 armor"
+      },
+      {
+        "type": "reaction",
+        "name": "Snap shot",
+        "unlock": 4,
+        "roll": { "dice": "single", "min": 4 },
+        "perTurn": 1,
+        "damage": 3,
+        "effect": "Someone steps into the open: shoot them as they do"
+      },
+      {
+        "type": "action",
+        "name": "Arc shot",
+        "unlock": 7,
+        "roll": { "dice": "combined", "min": 6 },
+        "perTurn": 1,
+        "damage": 4,
+        "effect": "Shoot high, and hit someone behind cover"
+      },
+      {
+        "type": "action",
+        "name": "Piercing shot",
+        "unlock": 10,
+        "roll": { "dice": "combined", "min": 8 },
+        "perTurn": 1,
+        "damage": 5,
+        "effect": "Hit two enemies in a line"
+      },
+      {
+        "type": "action",
+        "name": "Rain of arrows",
+        "unlock": 14,
+        "roll": { "dice": "combined", "min": 12 },
+        "perTurn": 1,
+        "damage": 4,
+        "ammo": 5,
+        "effect": "Hit every enemy in an area"
+      },
+      {
+        "type": "action",
+        "name": "Eagle eye",
+        "unlock": 18,
+        "roll": { "dice": "single", "min": 10 },
+        "perTurn": 1,
+        "damage": 10,
+        "effect": "Hit, ignores all armor"
+      }
     ],
     "notes": ["Up close: you can't shoot someone right next to you."]
   },
   {
+    "id": "102a5b5c-0c78-8287-a513-eb1fffebec09",
     "name": "Crossbow",
     "kind": "weapon",
     "proficiency": "Crossbows",
     "hands": 2,
     "range": "long",
+    "weight": 2,
+    "bundle": { "24da85c8-ef9b-8ad6-a74d-5ea2ba5f9d41": 20 },
+    "ammo": "24da85c8-ef9b-8ad6-a74d-5ea2ba5f9d41",
     "actions": [
-      { "type": "action", "name": "Shoot", "unlock": 1, "roll": { "dice": "single", "min": 2 }, "perTurn": "unlimited", "damage": 5, "effect": "Hit, ignores 2 armor. Needs a loaded bolt" },
-      { "type": "action", "name": "Reload", "unlock": 2, "roll": { "dice": "combined", "min": 5 }, "perTurn": "unlimited", "damage": null, "effect": "Loads a bolt" },
-      { "type": "action", "name": "Quick reload", "unlock": 4, "roll": { "dice": "combined", "min": 3 }, "perTurn": 1, "damage": null, "effect": "Loads a bolt" },
-      { "type": "action", "name": "Steady aim", "unlock": 7, "roll": { "dice": "combined", "min": 7 }, "perTurn": 1, "damage": 6, "effect": "Hit, ignores 3 armor. Needs a loaded bolt" },
+      {
+        "type": "action",
+        "name": "Shoot",
+        "unlock": 1,
+        "roll": { "dice": "single", "min": 2 },
+        "perTurn": "unlimited",
+        "damage": 5,
+        "effect": "Hit, ignores 2 armor. Needs a loaded bolt"
+      },
+      {
+        "type": "action",
+        "name": "Reload",
+        "unlock": 2,
+        "roll": { "dice": "combined", "min": 5 },
+        "perTurn": "unlimited",
+        "damage": null,
+        "effect": "Loads a bolt"
+      },
+      {
+        "type": "action",
+        "name": "Quick reload",
+        "unlock": 4,
+        "roll": { "dice": "combined", "min": 3 },
+        "perTurn": 1,
+        "damage": null,
+        "effect": "Loads a bolt"
+      },
+      {
+        "type": "action",
+        "name": "Steady aim",
+        "unlock": 7,
+        "roll": { "dice": "combined", "min": 7 },
+        "perTurn": 1,
+        "damage": 6,
+        "effect": "Hit, ignores 3 armor. Needs a loaded bolt"
+      },
       {
         "type": "reaction",
         "name": "Ambush shot",
@@ -391,18 +918,36 @@
         "damage": 6,
         "effect": "Hit two enemies in a line, ignores 2 armor. Needs a loaded bolt"
       },
-      { "type": "action", "name": "Heavy bolt", "unlock": 18, "roll": { "dice": "single", "min": 10 }, "perTurn": 1, "damage": 10, "effect": "Hit, ignores all armor. Needs a loaded bolt" }
+      {
+        "type": "action",
+        "name": "Heavy bolt",
+        "unlock": 18,
+        "roll": { "dice": "single", "min": 10 },
+        "perTurn": 1,
+        "damage": 10,
+        "effect": "Hit, ignores all armor. Needs a loaded bolt"
+      }
     ],
     "notes": ["Starts every fight loaded. With Crossbows 1 you can't reload yet: one shot per fight."]
   },
   {
+    "id": "1e0fd3c8-4c95-8fac-a051-6678f7d5dff7",
     "name": "Throwing knives",
     "kind": "weapon",
     "proficiency": "Thrown weapons",
     "hands": 1,
     "range": "short",
+    "weight": 0,
     "actions": [
-      { "type": "action", "name": "Throw", "unlock": 1, "roll": { "dice": "single", "min": 2 }, "perTurn": "unlimited", "damage": 2, "effect": "Hit. Uses up a knife" },
+      {
+        "type": "action",
+        "name": "Throw",
+        "unlock": 1,
+        "roll": { "dice": "single", "min": 2 },
+        "perTurn": "unlimited",
+        "damage": 2,
+        "effect": "Hit. Uses up a knife"
+      },
       {
         "type": "reaction",
         "name": "Quick draw",
@@ -412,7 +957,15 @@
         "damage": 2,
         "effect": "Someone moves in to attack you: throw first. Uses up a knife"
       },
-      { "type": "action", "name": "Double throw", "unlock": 4, "roll": { "dice": "single", "min": 4 }, "perTurn": 1, "damage": 2, "effect": "Two knives with one die: hit twice, the same enemy or two. Uses up two knives" },
+      {
+        "type": "action",
+        "name": "Double throw",
+        "unlock": 4,
+        "roll": { "dice": "single", "min": 4 },
+        "perTurn": 1,
+        "damage": 2,
+        "effect": "Two knives with one die: hit twice, the same enemy or two. Uses up two knives"
+      },
       {
         "type": "action",
         "name": "Pin",
@@ -422,17 +975,35 @@
         "damage": 1,
         "effect": "Pins a sleeve or a hand: they can't move or use their weapon until they spend a die to pull free. Uses up a knife"
       },
-      { "type": "action", "name": "Fan of knives", "unlock": 10, "roll": { "dice": "combined", "min": 9 }, "perTurn": 1, "damage": 3, "effect": "Hit up to four enemies. Uses up four knives" },
-      { "type": "action", "name": "Bullseye", "unlock": 14, "roll": { "dice": "combined", "min": 11 }, "perTurn": 1, "damage": 6, "effect": "Hit, ignores 2 armor. Uses up a knife" }
+      {
+        "type": "action",
+        "name": "Fan of knives",
+        "unlock": 10,
+        "roll": { "dice": "combined", "min": 9 },
+        "perTurn": 1,
+        "damage": 3,
+        "effect": "Hit up to four enemies. Uses up four knives"
+      },
+      {
+        "type": "action",
+        "name": "Bullseye",
+        "unlock": 14,
+        "roll": { "dice": "combined", "min": 11 },
+        "perTurn": 1,
+        "damage": 6,
+        "effect": "Hit, ignores 2 armor. Uses up a knife"
+      }
     ],
     "notes": ["A belt of four knives. Thrown knives can be picked up again after the fight."]
   },
   {
+    "id": "07496bdc-45d5-80fd-a501-65e8a611c737",
     "name": "Basic shield",
     "kind": "shield",
     "proficiency": "Shields",
     "hands": 1,
     "range": "close",
+    "weight": 1,
     "actions": [
       {
         "type": "reaction",
@@ -443,9 +1014,33 @@
         "damage": null,
         "effect": "Blocks the attack, arrows and bolts too"
       },
-      { "type": "reaction", "name": "Cover", "unlock": 2, "roll": { "dice": "combined", "opponentPlus": 1 }, "perTurn": 1, "damage": null, "effect": "Blocks an attack on someone next to you" },
-      { "type": "action", "name": "Bash", "unlock": 4, "roll": { "dice": "single", "min": 3 }, "perTurn": 1, "damage": 2, "effect": "Hit, and pushes them a step back" },
-      { "type": "action", "name": "Shove", "unlock": 7, "roll": { "dice": "combined", "min": 5 }, "perTurn": 1, "damage": null, "effect": "Pushes them two steps back" },
+      {
+        "type": "reaction",
+        "name": "Cover",
+        "unlock": 2,
+        "roll": { "dice": "combined", "opponentPlus": 1 },
+        "perTurn": 1,
+        "damage": null,
+        "effect": "Blocks an attack on someone next to you"
+      },
+      {
+        "type": "action",
+        "name": "Bash",
+        "unlock": 4,
+        "roll": { "dice": "single", "min": 3 },
+        "perTurn": 1,
+        "damage": 2,
+        "effect": "Hit, and pushes them a step back"
+      },
+      {
+        "type": "action",
+        "name": "Shove",
+        "unlock": 7,
+        "roll": { "dice": "combined", "min": 5 },
+        "perTurn": 1,
+        "damage": null,
+        "effect": "Pushes them two steps back"
+      },
       {
         "type": "action",
         "name": "Shield charge",
@@ -458,11 +1053,13 @@
     ]
   },
   {
+    "id": "da87ba88-345e-896a-a509-9ad068b7d598",
     "name": "Sturdy shield",
     "kind": "shield",
     "proficiency": "Shields",
     "hands": 1,
     "range": "close",
+    "weight": 2,
     "actions": [
       {
         "type": "reaction",
@@ -482,7 +1079,15 @@
         "damage": null,
         "effect": "Blocks an attack on someone next to you"
       },
-      { "type": "action", "name": "Bash", "unlock": 4, "roll": { "dice": "single", "min": 4 }, "perTurn": 1, "damage": 2, "effect": "Hit, and they lose their lowest unspent die" },
+      {
+        "type": "action",
+        "name": "Bash",
+        "unlock": 4,
+        "roll": { "dice": "single", "min": 4 },
+        "perTurn": 1,
+        "damage": 2,
+        "effect": "Hit, and they lose their lowest unspent die"
+      },
       {
         "type": "reaction",
         "name": "Shield wall",
@@ -501,7 +1106,15 @@
         "damage": null,
         "effect": "Nobody can push, pull or knock you down for the rest of the turn"
       },
-      { "type": "reaction", "name": "Bulwark", "unlock": 14, "roll": { "dice": "combined", "min": 10 }, "perTurn": 1, "damage": null, "effect": "Blocks every attack on you for the rest of the turn" }
+      {
+        "type": "reaction",
+        "name": "Bulwark",
+        "unlock": 14,
+        "roll": { "dice": "combined", "min": 10 },
+        "perTurn": 1,
+        "damage": null,
+        "effect": "Blocks every attack on you for the rest of the turn"
+      }
     ],
     "notes": ["Heavy: Sneaking and Sprinting checks are 2 harder while you carry it."]
   }

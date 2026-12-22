@@ -2,15 +2,16 @@ Creating a character should be simple. Make a few choices:
 1. **Species**: sets everything you start with: health, [[Stats|stats]], [[Stats#Magic values|magic values]] and [[Proficiencies|proficiencies]]. Everything else starts at 0. See [[_Humanoid Species|Humanoid Species]].
 2. **Background**: where you grew up (your childhood), and what you did as a young adult. Both add to your [[Proficiencies|proficiencies]]. See [[Backgrounds]].
 3. **Traits**: raise or lower your starting [[Stats|stats]], magic values and [[Proficiencies|proficiencies]]. See the [[Traits|list of traits]].
-4. **Extra points**, last, once you know your weapon and spells: a few points to put where you like. See [[#Extra points]].
+4. **Extra points**: a few points to put where you like. See [[#Extra points]].
+5. **Equipment and magic**, last, as your proficiencies decide which ones you can use: a [[Weapons|weapon]], a shield, [[Equipment/Armor|armor]] and [[_Magic#Spells|spells]]. Your equipment can't weigh more than your Strength: see [[Inventory#Weight]].
 
-That gives you your stats, and you're ready to play.
+You also start with two primitive [[Medical Kits|medical kits]] and a professional one, and with 20 arrows or bolts if you picked a bow or crossbow. That's all: you're ready to play.
 
 In a normal campaign you start with 2 [[Levels|levels]]: 2d4 or 1d6 [[_Combat#Energy dice|energy dice]]. Some campaigns may start at 3.
 # Starting stats
 New characters are fairly weak: stats start very low. Simple tasks are checks at d20 − 10, which keeps them very doable. See [[Checks#Simple tasks|Simple tasks]].
 # Extra points
-The last thing you do, on top of everything else. Spend:
+On top of your species, background and traits, and before you pick your equipment and spells: a point can be just what a weapon or a spell needs. Spend:
 - **3 stat points** on your five [[Stats|stats]]: Strength, Dexterity, Intelligence, Charisma and Constitution. Spread them however you like, all three in one stat if you want.
 - **3 proficiency points** on any [[Proficiencies|proficiencies]], the kinds of blue magic included. Spread them however you like too.
 - [[Stats#Magic values|Magic values]] can't be raised with points.
@@ -36,4 +37,4 @@ The GM can also hand traits out any other way they like, e.g. a few they picked 
 > [!question] Not decided yet
 > - What a species gives you besides health, stats and proficiencies.
 > - Health and stats per species: for now every species starts with the same.
-> - Which weapons and spells can't be picked when making a character, and are only found or learned in play. For now, all of them can.
+> - Which weapons, armor and spells can't be picked when making a character, and are only found or learned in play. For now, all of them can.

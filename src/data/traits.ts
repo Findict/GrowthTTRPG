@@ -2,7 +2,7 @@ import { shallowReactive } from 'vue'
 import traitsFile from './json/traits.json'
 import { MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, readList, replaceAll, STAT_NAMES, type Entry } from './load'
 import { DIE_SIZES, RARITIES } from './rules'
-import type { Character, Trait, TraitFlag, TraitRarity } from '@/types'
+import type { Character, EntryId, Trait, TraitFlag, TraitRarity } from '@/types'
 
 // Traits: data/json/traits.json, from Rules/Characters/Character Creation/Traits.
 // "effects" is the text shown to players. "mods" changes numbers by name, e.g. { "Strength": 2 }; "fixed" holds one
@@ -53,6 +53,7 @@ export function readTrait(entry: Entry): Trait {
   if (!oldCurse && !RARITY_NAMES.includes(rawRarity as string))
     entry.fail(`"rarity" should be "${RARITY_NAMES.join('", "')}", not ${JSON.stringify(rawRarity)}`)
   const trait: Trait = {
+    id: entry.id('traits'),
     name,
     rarity: oldCurse ? 'common' : (rawRarity as TraitRarity),
     description: entry.text('description'),
@@ -88,17 +89,17 @@ export function setTraits(list: readonly Trait[]) {
 }
 setTraits(GAME_TRAITS)
 
-export function findTrait(name: string): Trait | undefined {
-  return TRAITS.find((trait) => trait.name === name)
+export function findTrait(id: EntryId<'traits'>): Trait | undefined {
+  return TRAITS.find((trait) => trait.id === id)
 }
 
 /**
- * The traits a character got at character creation, by name: their Draft traits, but not one the GM gave in play.
- * These count towards the traits picked.
+ * The traits a character got at character creation: their Draft traits, but not one the GM gave in play. These count
+ * towards the traits picked.
  */
-export function creationTraits(character: Pick<Character, 'traits' | 'givenTraits'>): string[] {
+export function creationTraits(character: Pick<Character, 'traits' | 'givenTraits'>): EntryId<'traits'>[] {
   const given = character.givenTraits ?? []
-  return character.traits.filter((name) => !given.includes(name) && DRAFT_TRAITS.some((trait) => trait.name === name))
+  return character.traits.filter((id) => !given.includes(id) && DRAFT_TRAITS.some((trait) => trait.id === id))
 }
 
 /** "Rare curse", "Common". */

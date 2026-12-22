@@ -41,6 +41,10 @@
   padding-left: 1.2rem;
 }
 
+.found-items .found-take {
+  margin-left: 0.5rem;
+}
+
 .downtime-ask {
   border-left: 4px solid var(--oxblood);
 }
@@ -125,4 +129,15 @@ ul.study-list summary {
 .more-to-learn {
   font-style: italic;
   color: var(--oxblood);
+}
+
+/* An action that can go on for longer: for how many time units */
+.how-long {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.7rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
 }

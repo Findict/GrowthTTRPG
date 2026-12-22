@@ -1,11 +1,11 @@
-import type { DieSize, MagicColor } from '@/types'
+import type { DieSize, EntryId, MagicColor } from '@/types'
 
 // Charging and concentration (Rules/Combat/Casting Spells).
 
 /** A concentration spell being held. Its locked die keeps its number from turn to turn. */
 export interface HeldSpell {
   id: number
-  spell: string
+  spell: EntryId<'spells'>
   /** What the locked die shows now: it goes down 1 with each hit that doesn't break the spell. */
   value: number
   size: DieSize

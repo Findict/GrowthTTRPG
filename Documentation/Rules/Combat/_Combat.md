@@ -1,13 +1,26 @@
 Quick reference for how a fight runs. Attacking and defending have their own pages: [[_Attacking|Attacking]] and [[_Defending|Defending]].
 # Energy dice
 - Every creature, players and enemies alike, has **energy dice**: their energy and actions for the turn.
-- Your [[Levels|levels]] decide your dice: anything from 1d4 up to 6d12. A normal campaign starts at 2 levels: **2d4 or 1d6**.
+- Your [[Levels|levels]] decide your dice: anything from 1d4 up to 6d12. A normal campaign starts at 2 levels: **2d4 or 1d6**. They also limit how many you can have: a third die from level 5. See [[Levels#How many dice|How many dice]].
 - Actions cost dice. Each die can be used once per turn: once it's spent, it's gone.
 # A turn
 A turn is one unit of combat: everyone rolls their energy dice once and uses each die once.
 1. Everyone, enemies included, rolls their energy dice at the same time.
-2. There is no turn order. The players work together and say what they do, spending dice as they go.
-3. The DM can interrupt at any point with an enemy action.
+2. The side with the [[#Initiative|initiative]] acts, spending dice as it goes. There is no order within a side: the players work together and say what they do.
+3. The other side reacts, attacks back, or takes the initiative over.
+4. The turn ends when neither side has anything left to do: everyone is out of dice, or both sides pass.
+# Initiative
+Either the players or the enemies have the **initiative**. That side makes the next move, with anyone on it.
+- **At the start of a fight** the DM decides which side has it, e.g. the one that ambushed the other.
+- **Stopping an attack** wins it: block, parry or [[Dodging|dodge]], and your side has the initiative. If your side had it already, it stays there. Resisting a spell with a [[Magical Defense|saving throw]] doesn't win it.
+- **Attacking back** doesn't win it, but it does give you an attack: see [[#Attacking back]].
+- **Out of dice**: when everyone on the side with the initiative is out of dice, it goes to the other side, if they have dice left.
+- **Passing**: a side can hand it over while it still has dice, to keep those for defending. When both sides pass, one after the other, the turn ends.
+- **At the end of a turn** it stays where it is.
+
+Without the initiative you wait: no moving, charging or treating wounds. You can only use ↩️ reactions, or attack back.
+
+> **Example**: The players have the initiative. Ada attacks a goblin with a 2. The goblin parries with a 3, so now the enemies have it. It attacks Ada with its other die, a 4. Ada can't stop that one, and takes the damage. She has a die left, so she attacks back. The enemies still have the initiative, but the goblin is out of dice. It goes to the players: Bram has two left.
 # Cards define actions
 What a roll lets you do is written on cards, e.g. a [[Weapons|weapon card]]. The card decides:
 - whether it's an action or a reaction
@@ -26,17 +39,15 @@ Actions include:
 - [[Dodging|dodge]]: a ↩️ reaction anyone can use, no card needed
 - [[Casting Spells|charge and cast spells]]
 # Actions and reactions
-- ➡️ **Action**: something you do. Any action can also be used as a counteraction (see below).
-- ↩️ **Reaction**: interferes with someone else's action as it happens, e.g. parrying or shielding. A normal action can't be used as a reaction.
-# DM interruptions
-When a player declares an action, the DM can interrupt with an enemy:
-- **Reaction**: a ↩️ reaction that interferes with the action itself, e.g. parrying the attack.
-- **Counteraction**: any ➡️ action that answers it, e.g. "you attack me, I attack you" or "you attack me, I run away". Much like an action right after.
-- **Any other action.**
+- ➡️ **Action**: something you do while your side has the [[#Initiative|initiative]]. Any action can also be used as a counteraction (see below).
+- ↩️ **Reaction**: interferes with someone else's action as it happens, e.g. parrying or shielding. It doesn't need the initiative. A normal action can't be used as a reaction.
+# Attacking back
+When you're attacked, you can let it land and answer with a **counteraction** instead of stopping it: one ➡️ action, e.g. "you attack me, I attack you" or "you attack me, I run away".
+- The attack happens first, with everything it does. You have to still be standing after it, with dice left.
+- It's one action for each time you're attacked, by a weapon or a spell.
+- It doesn't win you the initiative.
 
-> **Example**: A player spends a 2 to attack a goblin. The DM interrupts: the attack goes through, then the goblin spends a die to strike back. To stop the attack instead, the goblin could have parried with 3 or more (the player's 2, + 1).
-
-The DM can hold an interruption as long as they like, but should aim for an engaging fight.
+> **Example**: A player spends a 2 to attack a goblin. It lets the attack go through, then spends a die to strike back. To stop the attack instead, and win the initiative, it could have parried with 3 or more (the player's 2, + 1).
 # Movement
 - Every turn you can move as far as your **movement**, in meters, without spending dice. Your [[_Humanoid Species|species]] sets it: **4 meters** is the standard, e.g. for [[Orian]] humans.
 - To go further, spend [[#Energy dice|energy dice]] on it: each die adds what it shows, in meters. Spend a 3 and you move 3 meters further.
@@ -48,7 +59,7 @@ The DM can hold an interruption as long as they like, but should aim for an enga
 - Your [[_Humanoid Species|species]] sets your starting health, e.g. humans start with **12 health**.
 - **Damage** is on the card: each attack has its own number, e.g. a short sword's Attack deals 3. There is no damage roll.
 - Aim: a [[Goblin]] takes a human down in 3 to 4 hits.
-- At 0 health you're **down**: you get a wound and can only move, recover and keep severe wounds closed. See [[Health and Wounds]].
+- At 0 health you're **down**: you get a wound and can only move, recover and keep severe wounds closed. The same goes for enemies. See [[Health and Wounds]].
 
 > [!question] Not decided yet
 > - What happens to unspent dice at the end of a turn.

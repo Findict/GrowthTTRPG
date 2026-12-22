@@ -1,0 +1,226 @@
+/* Running a fight (draft): the GM's cards for enemies and characters, attacks on a player, and saving throws */
+
+ul.fight-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 0.8rem;
+  align-items: start;
+}
+
+.fight-card {
+  padding: 0.7rem 0.9rem;
+  gap: 0.55rem;
+}
+
+.fight-card h3,
+.fight-card p {
+  margin: 0;
+}
+
+.fight-card.gone,
+.enemy-card.at-zero {
+  opacity: 0.6;
+}
+
+.fight-health {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.fight-health strong {
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-size: 1.4rem;
+}
+
+.fight-health.zero strong {
+  color: var(--bad);
+}
+
+.fight-state {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  background: #fbf0d8;
+  color: var(--warn);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.fight-state.is-incapacitated,
+.fight-state.is-dead {
+  border-color: var(--bad);
+  background: var(--bad);
+  color: #fff;
+}
+
+ul.fight-dice {
+  gap: 0.3rem;
+}
+
+.fight-dice .die-face {
+  min-width: 2.3rem;
+  height: 2.5rem;
+  font-size: 1rem;
+  line-height: 1.1;
+}
+
+.fight-dice button.die-face {
+  cursor: pointer;
+}
+
+.fight-form,
+.saving-throw {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+}
+
+.fight-form select {
+  max-width: 100%;
+  width: 100%;
+}
+
+.fight-form label,
+.saving-throw label {
+  white-space: nowrap;
+}
+
+.saving-throw select {
+  width: auto;
+}
+
+.fight-magic {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.9rem;
+}
+
+ul.enemy-abilities,
+ul.fight-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+/* An ability it can pay for now is green, like on the Play tab */
+ul.enemy-abilities li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem 0.6rem;
+  padding: 0.2rem 0.5rem;
+  border-left: 4px solid var(--parchment-edge);
+  border-radius: 4px;
+}
+
+ul.enemy-abilities li.ready {
+  border-left-color: #3f8a3a;
+  background: rgba(63, 138, 58, 0.1);
+}
+
+ul.enemy-abilities strong {
+  margin: 0 0.35rem 0 0.15rem;
+}
+
+.enemy-options,
+.fight-aim {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+ul.fight-log {
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--parchment-line);
+}
+
+.fight-answer {
+  margin-left: 0.3rem;
+  font-weight: 600;
+}
+
+.fight-answer.is-hit {
+  color: var(--bad);
+}
+
+.fight-answer.is-defended {
+  color: #2f6b2a;
+}
+
+.fight-text {
+  white-space: pre-wrap;
+}
+
+.check-result {
+  font-weight: 600;
+}
+
+.check-result.passed {
+  color: #2f6b2a;
+}
+
+.check-result.failed {
+  color: var(--bad);
+}
+
+/* An enemy's attack on a player's character: defend, or take the hit */
+.incoming-attack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--bad);
+  border-left-width: 5px;
+  border-radius: 6px;
+  background: #fbe9e3;
+  color: var(--parchment-ink);
+}
+
+/* A player's attack, still to be aimed at an enemy */
+.incoming-attack.outgoing-attack {
+  border-color: #3f8a3a;
+  background: #eef6e6;
+}
+
+/* Starting a fight: who's in it, and who has the initiative */
+.fight-choice {
+  margin: 0;
+  padding: 0.4rem 0.8rem 0.6rem;
+  border: 1px solid var(--parchment-line);
+  border-radius: 6px;
+}
+
+.initiative button.active {
+  border-color: #2f6b2a;
+  background: #2f6b2a;
+  color: #fff;
+  font-weight: 700;
+}
+
+/* Damage that's coming when the turn ends */
+.fight-due {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.incoming-effect {
+  display: block;
+}
+
+.incoming-answers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}

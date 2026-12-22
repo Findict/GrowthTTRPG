@@ -1,7 +1,7 @@
 import { shallowReactive } from 'vue'
 import backgroundsFile from './json/backgrounds.json'
 import { describeAmounts, MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, readList, replaceAll, type Entry } from './load'
-import type { Background, BackgroundKind } from '@/types'
+import type { Background, BackgroundKind, EntryId } from '@/types'
 
 // Backgrounds: data/json/backgrounds.json, from Rules/Characters/Character Creation/Backgrounds.
 // Every character has two: a childhood (8 points, +1 or +2 at a time) and a young adult background (10 points, one
@@ -14,23 +14,22 @@ export const BACKGROUND_KINDS: { kind: BackgroundKind; label: string; points: nu
 
 export function readBackground(entry: Entry): Background {
   const mods = entry.amounts('mods', [...PROFICIENCY_NAMES, ...MAGIC_VALUE_NAMES], 'proficiency or magic value')
+  const kind = entry.oneOf(
+    'kind',
+    BACKGROUND_KINDS.map((k) => k.kind),
+  )
   return {
+    id: entry.id('backgrounds', kind),
     name: entry.text('name'),
-    kind: entry.oneOf(
-      'kind',
-      BACKGROUND_KINDS.map((k) => k.kind),
-    ),
+    kind,
     description: entry.text('description'),
     effects: describeAmounts(mods),
     mods,
   }
 }
 
-/** Two backgrounds are the same when they have the same name and kind: a childhood and a young adult one can share it. */
-export const sameBackground = (a: Background, b: Background) => a.name === b.name && a.kind === b.kind
-
 /** The game's own backgrounds. */
-export const GAME_BACKGROUNDS: Background[] = readList('backgrounds.json', backgroundsFile, readBackground, sameBackground)
+export const GAME_BACKGROUNDS: Background[] = readList('backgrounds.json', backgroundsFile, readBackground)
 
 /** The backgrounds in use: the game's, with homebrew on top when a campaign has some (logic/homebrew/homebrew). */
 export const BACKGROUNDS = shallowReactive<Background[]>([...GAME_BACKGROUNDS])
@@ -39,11 +38,11 @@ export function setBackgrounds(list: readonly Background[]) {
   replaceAll(BACKGROUNDS, list)
 }
 
-export function findBackground(name: string | undefined, kind?: BackgroundKind): Background | undefined {
-  return BACKGROUNDS.find((background) => background.name === name && (kind === undefined || background.kind === kind))
+export function findBackground(id: EntryId<'backgrounds'> | '' | undefined): Background | undefined {
+  return id ? BACKGROUNDS.find((background) => background.id === id) : undefined
 }
 
-/** Older saves had one background: these were childhoods, and are now called this. */
+/** Older saves had one background: these were childhoods, and were called this after. */
 export const RENAMED_CHILDHOODS: Record<string, string> = {
   'Street urchin': 'City streets',
   'Noble-born': 'Noble house',

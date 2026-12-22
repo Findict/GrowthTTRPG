@@ -4,7 +4,7 @@ import { rollD20 } from './dice'
 // Health and wounds, from Rules/Combat/Health and Wounds.
 
 /**
- * Left by a hit that takes you down, or hits you while you're down. At the start of each turn it deals damage, unless
+ * Left by a hit that takes you down, or hits you while you're down. At the end of each turn it deals damage, unless
  * it's kept closed with dice adding up to at least its severity. It stays until it's treated in downtime.
  */
 export interface SevereWound {
@@ -12,7 +12,7 @@ export interface SevereWound {
   severity: number
 }
 
-/** How a character is doing: health, wounds, and what they heal with. */
+/** How a character is doing: health and wounds. */
 export interface Condition {
   health: number
   /** Only while down: 3 + overkill + their roll, plus the damage of every hit after that. */
@@ -23,8 +23,6 @@ export interface Condition {
   out: boolean
   dead: boolean
   severe: SevereWound[]
-  /** How much easier your medical kit makes Medicine checks. 0 without one. */
-  kit: number
   /** Bleeding, poisoned or the like. How these work isn't decided yet. */
   hurting: boolean
   /** Someone actively tends to you: the Constitution check is this much easier. How much isn't decided yet: the GM says. */
@@ -34,7 +32,7 @@ export interface Condition {
 export type ConditionState = 'up' | 'down' | 'incapacitated' | 'dead'
 
 export function freshCondition(health: number): Condition {
-  return { health, wound: 0, down: false, out: false, dead: false, severe: [], kit: 0, hurting: false, tended: 0 }
+  return { health, wound: 0, down: false, out: false, dead: false, severe: [], hurting: false, tended: 0 }
 }
 
 export function stateOf(condition: Condition): ConditionState {
@@ -206,7 +204,7 @@ function getUp(condition: Condition, backUpWith: number): boolean {
   return true
 }
 
-/** A check: roll a d20, equal to or under the number passes. `easier` comes off the roll. With 0 you can't. */
+/** A check: roll a d20, equal to or under the number passes. `easier` comes off the roll (below 0: goes on it). */
 export interface CheckResult {
   roll: number
   easier: number
@@ -214,14 +212,25 @@ export interface CheckResult {
   passed: boolean
 }
 
+/** With 0 in it, you can't pass. */
 export function rollCheck(against: number, easier = 0): CheckResult {
   const roll = rollD20()
   return { roll, easier, against, passed: against > 0 && roll - easier <= against }
 }
 
+/**
+ * A saving throw against a spell: a check on a stat, with the spell's difficulty and roll (`modifier`) on the d20. Even
+ * with a stat of 0 you can pass: anyone can throw themselves out of the way.
+ */
+export function rollSavingThrow(stat: number, modifier: number): CheckResult {
+  const roll = rollD20()
+  return { roll, easier: -modifier, against: stat, passed: roll + modifier <= stat }
+}
+
 /** E.g. "d20 5 − 3 = 2 vs Medicine 2: passed". */
 export function describeCheck(check: CheckResult, name: string): string {
   const eased = check.roll - check.easier
-  const rolled = check.easier ? `d20 ${check.roll} − ${check.easier} = ${eased < 0 ? `−${-eased}` : eased}` : `d20 ${check.roll}`
+  const by = `${check.easier < 0 ? '+' : '−'} ${Math.abs(check.easier)}`
+  const rolled = check.easier ? `d20 ${check.roll} ${by} = ${eased < 0 ? `−${-eased}` : eased}` : `d20 ${check.roll}`
   return `${rolled} vs ${name} ${check.against}: ${check.passed ? 'passed' : 'failed'}`
 }

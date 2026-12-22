@@ -3,6 +3,9 @@
 //   moved to "growth.…".
 // - Campaigns used to have their own enemies. Now enemies are made from creatures, which are data: a campaign's own
 //   enemies move into its homebrew dataset as creatures, and its encounters name them.
+// - A homebrew dataset used to say itself whether it's used instead of the game's data. Now each campaign does, in its
+//   settings: they start with what their dataset said.
+// (Names that became ids are brought up to date by whatever reads them: see data/ids.)
 
 const OLD_PREFIX = 'tomes-and-homes.'
 const NEW_PREFIX = 'growth.'
@@ -78,6 +81,7 @@ function moveEnemies() {
           description: `The enemies made in ${campaignName}, from before creatures were data.`,
           replaces: [],
           weapons: [],
+          armors: [],
           spells: [],
           traits: [],
           backgrounds: [],
@@ -117,6 +121,26 @@ function moveEnemies() {
   localStorage.setItem(CAMPAIGNS_KEY, JSON.stringify(campaigns))
 }
 
+// ---------- "Instead of the game's", from datasets to campaigns ----------
+
+function moveReplaces() {
+  const raw = localStorage.getItem(CAMPAIGNS_KEY)
+  if (!raw) return
+  const campaigns = listOf(JSON.parse(raw))
+  const datasets = listOf(JSON.parse(localStorage.getItem(HOMEBREW_KEY) ?? '[]'))
+  let changed = false
+  for (const { settings } of campaigns) {
+    if (!isFields(settings) || !settings.homebrew || 'replaces' in settings) continue
+    const dataset = datasets.find((d) => d.id === settings.homebrew)
+    // Even older: one "replacesGame" for every kind.
+    if (Array.isArray(dataset?.replaces)) settings.replaces = dataset.replaces
+    else if (dataset?.replacesGame === true) settings.replacesGame = true
+    else continue
+    changed = true
+  }
+  if (changed) localStorage.setItem(CAMPAIGNS_KEY, JSON.stringify(campaigns))
+}
+
 try {
   moveKeys(localStorage)
   moveKeys(sessionStorage)
@@ -124,8 +148,10 @@ try {
   // Storage that can't be read (private mode, blocked): there's nothing to move.
 }
 
-try {
-  moveEnemies()
-} catch {
-  // A save that can't be read: left as it is.
+for (const move of [moveEnemies, moveReplaces]) {
+  try {
+    move()
+  } catch {
+    // A save that can't be read: left as it is.
+  }
 }

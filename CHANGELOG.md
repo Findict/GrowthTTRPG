@@ -6,10 +6,63 @@ Versions are `major.minor.build`. For a new version, add a section at the top wi
 
 ## 0.1.13 - 2026-12-22
 
+### Added
+- **Running a fight** (a draft): the GM starts one of the campaign's encounters from the lobby.
+  - Each enemy has a card with its health, its dice and what it can do with them. An attack can be aimed at a character: the player gets it with the reactions that can stop it, and uses one or takes the hit.
+  - Players aim their attacks and spells at an enemy themselves, and see what came of it. When the enemy can still parry or dodge, the GM chooses; otherwise the damage comes off by itself. A spell's saving throw is rolled by itself.
+  - The GM sees every character's health, wounds, dice, charge and what they used, as it happens, and can change their health and wounds, with or without a fight going on.
+  - "New turn" rolls for all the enemies, and tells the players to roll. It says which attacks nobody has answered yet.
+  - What still needs an answer stands on top of the fight: attacks an enemy can stop, and the players who have to react.
+  - A player who's on another screen gets a "Fight" button in the lobby bar, straight to their Play tab.
+  - The GM picks which of the encounter's enemies are in the fight when it starts, and can bring the others in later. An enemy can leave the fight too.
+- **Initiative**: the players or the enemies have it, and only that side acts. The other side can react, or attack back with one action when it doesn't stop an attack. Stopping an attack with a parry, block or dodge wins it, a side that passes or runs out of dice loses it, and it stays where it is when a turn ends. The GM decides who has it first. In a lobby the app keeps track, and the GM can always change it. The rules note *Combat* has the rules.
+- **Enemies at 0 health** are down with a wound, just like characters: they can recover, get severe wounds, and be incapacitated. When every enemy is down, the GM can end the fight there.
+- **Inventory**: a tab on the character sheet with everything a character has. Every character starts with two primitive medical kits and a professional one.
+  - **Weight**: a character can carry as much as their Strength. Weapons, shields, armor and items have a weight, and most small things weigh 0. What they hold and wear counts too.
+  - In play, equip something you carry or put it away, drop it, or hand it to someone else in the lobby. Not during a fight, for what you hold and wear.
+  - What the party finds in downtime can be taken: "Take it" puts it in your inventory, and everyone sees who has it.
+  - The GM gives and takes weapons, shields, armor and items in the same menu as traits, or anything else by typing its name, like "12 silver coins".
+- **Armor**: padded, leather, chain, scale and plate. It can be worn, and picked in the creator. It has a weight, but doesn't do anything yet. Homebrew datasets can have their own.
+- **Arrows and bolts**: start with a bow and you get 20 arrows, with a crossbow 20 bolts. Every attack with one uses them up from the inventory (Double shot 2, Volley 4, Rain of arrows 5), and can't be used without enough of them. The card says how many, the Play tab how many are left, and "Undo last" gives them back.
+- **Homebrew weapons can come with items**: any items, and how many of each, for whoever starts with the weapon. A weapon can also use up an item with its attacks, like a bow does with arrows.
+- The GM can give **several of the same thing** at once, and a weapon with or without what comes with it.
+- **Advanced and professional medical kits** as items.
+- **How long in downtime**: after clicking an action, pick how many time units to spend on it. Exploring stops when something is found, and healing when there's nothing left to heal: the rest of the time is kept.
+- **Your own order for encounters**: move them up and down in the campaign. The lobby uses the same order.
+- A form that can't be saved says why, next to Save.
+- **Treat someone's wound**: in a lobby, pick whose wound to treat on the Play tab. When the Medicine check passes, it comes off on their device.
+- **Saving throws**: a check on one of your stats to resist a spell, at a d20 − 10 + the spell's roll (−8 for spells that cost 5 or more, −6 from 9). The charge a spell uses is its roll. Passing means nothing happens, or half the damage for spells like Fireball. 16 of the 33 spells have one. The rules notes *Magical Defense* and *Checks* have the rules, and homebrew spells can have one too.
+- **Joining again by itself**: a player whose connection drops, or whose GM reloads, gets back in the lobby without doing anything. It keeps trying for 15 minutes, and right away when a phone is unlocked.
+- **Dice limits by level**: a second energy die from level 2, a third from 5, then from 9, 14 and 20. The creator follows it.
+- **A creature's level**: what its energy dice cost, shown in homebrew and in encounters. One with more dice than its level allows is listed under the dataset's mistakes, and can still be used.
+- **"Keep vanilla data" per campaign**: a campaign's settings say for each kind of data in its homebrew dataset whether the game's own stays next to it, or only the dataset's is used. Two campaigns can use the same dataset in different ways.
+- **Copy a homebrew entry**: every entry in a dataset has a Copy button, e.g. to make a better goblin from a goblin. The copy opens in the form under a free name, and the original stays as it was. That goes for copies of the game's own too: a copied Goblin comes next to the game's, also with the same name.
+- **Names for enemies**: give an enemy in an encounter a name when you add it, or later. Several added at once are numbered ("Guard 1", "Guard 2"). Without a name, an enemy goes by its number, like "Goblin 2".
+
 ### Changed
+- **Attack spells deal more damage**, as they have to beat a simple weapon attack: Static 3 (was 1), Water whip 5 (2), Frost shard 6 (3), Fireball 7 (5), Lightning 9 (6), Chain lightning 8 (5), Wall of flame 5 (3), Steam cloud 4 (2) and Storm 8 (4).
+- **A spell also needs a magic value of at least its cost**, to be picked, learned or prepared: Fireball needs Fire magic 4 and Blue magic 4. Before, you could have a spell you could never cast.
+- **A medical kit is used up by one Medicine check**, whether it passes or not. Pick which kit to use, or none, from the ones in the inventory: on the Play tab the weakest one is picked already, in downtime none. "Undo last" gives a kit back. Before, you could pick any kit on the Play tab, whether you had it or not.
+- Items no longer weigh in kilograms, but on the same scale as weapons and armor. **Homebrew items keep the number they had**: check them, as 2 kg is now a weight of 2, and most things should be 0.
+- **Extra points come before equipment and magic** in the creator, so a point can unlock a weapon or a spell in the next steps.
+- **Each spell can be cast once per turn.** Casting takes charge and no dice, as before.
+- **Severe wounds deal their damage at the end of a turn**, by themselves, unless they were kept closed. Before, it was at the start of a turn, with a button. A Constitution check that wasn't rolled by then is rolled too.
+- This turn's dice and what was used are kept after a reload.
+- Tutoring suggests the best tutor in the party, and training and tutoring the stat you're best at.
+- "Undo last" on the Play tab also takes back what it did to someone else: a hit on an enemy, a wound treated, or an enemy's attack that was stopped.
+- A draft with more dice than its level allows, like 3d4 at level 3, has to change them before a copy can come into play. Characters already in play keep theirs.
+- **Everything in the data goes by GUID instead of by name**: weapons, spells, traits, backgrounds, items, creatures and enemy personalities, in the game's files, homebrew, characters, encounters and downtime. Names can change and can be the same. Older saves and files are brought over by themselves.
+- Whether homebrew is used instead of the game's data moved from the dataset to the campaign. Campaigns keep what their dataset said. Importing a file doesn't ask about it any more.
+- An entry with the same name as one of the game's doesn't take its place by itself any more, unless it did already. To change the game's own, start a dataset from a copy of all its data.
+- The GM and the players in a lobby need the same version: everyone reloads. A ruleset with a homebrew weapon that teaches spells when it's studied gets another hash, so drafts made with it need the GM's yes.
 - Rules that stood under a downtime action or on the Play tab (training, tutoring, healing, wounds, the killing blow, letting go of a spell) are in that box's "?" now.
 - Short labels say what a line of text did before: how long the time units take, the +2 Unarmed for no weapon, "none ticked: all" for a creature's personalities, and what each campaign file is for.
 - What a trait's flags mean, and why a character needs the GM's yes, show when you hover them.
+- The homebrew list shows what's in each dataset with an icon and a number per kind of data, instead of a long line of text. Hover one for its name. A dataset's tabs have the same icons.
+
+### Fixed
+- Renaming a homebrew weapon, trait, spell, creature or personality broke whatever used it: characters lost it, and encounters and creatures couldn't find it.
+- Saving a homebrew entry under a name the dataset already has replaced the other entry without a word. Now both stay, and the form says there's another one with that name.
 
 ### Removed
 - Lines of explanation all over the app that said no more than the title or button next to them. Warnings, mistakes, results and live numbers are still there.

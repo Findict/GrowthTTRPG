@@ -17,8 +17,8 @@ import PlayerHome, { type PlayerTab } from './components/home/PlayerHome.vue'
 import PlayerLobbyBar from './components/lobby/PlayerLobbyBar.vue'
 import StartScreen from './components/home/StartScreen.vue'
 import { DATA_PROBLEMS } from './data/load'
-import { campaignRuleset, useCampaigns, type CreationRules } from './logic/campaign/campaigns'
-import { applyHomebrew, findHomebrew, type HomebrewKind } from './logic/homebrew/homebrew'
+import { campaignHomebrew, campaignRuleset, useCampaigns, type CreationRules } from './logic/campaign/campaigns'
+import { applyHomebrew, findReceived, type HomebrewKind, type UsedHomebrew } from './logic/homebrew/homebrew'
 import { isInPlay } from './logic/character/character'
 import { bringCharacter, bringCopy, canBring, hosted, joined, keepDraft, normalizeCode, resumeLobby } from './logic/lobby/lobby'
 import { findRuleset, rulesetDatasetId, STANDARD_RULESET } from './logic/rulesets/rulesets'
@@ -43,7 +43,8 @@ type View =
    * character outside a campaign, by hash: the Standard one if none. `from`: a draft a new one starts from, in a lobby.
    */
   | { name: 'create'; editing?: Character; readyFor?: string; ruleset?: string; from?: Character }
-  | { name: 'sheet'; id: string }
+  /** `play`: on the Play tab. */
+  | { name: 'sheet'; id: string; play?: boolean }
   /** A player in a lobby, while the GM has a downtime going on. */
   | { name: 'downtime' }
   | { name: 'gm' }
@@ -239,32 +240,33 @@ function backFromHomebrew() {
 // ---------- Homebrew in use ----------
 
 /**
- * Whose data is on screen: a character's homebrew (the campaign's it was made for), or the campaign's being changed.
- * Everywhere else, the game's own.
+ * Whose data is on screen: that of a player's character (the campaign's or ruleset's it was made for), or of the GM's
+ * campaign, for its characters too. Everywhere else, the game's own.
  */
-const homebrewInUse = computed<string | null>(() => {
+const homebrewInUse = computed<UsedHomebrew | null>(() => {
   const v = view.value
-  const campaignHomebrew = (id: string) => campaigns.find(id)?.settings.homebrew ?? null
+  const ofCampaign = (id: string) => {
+    const campaign = campaigns.find(id)
+    return campaign ? campaignHomebrew(campaign) : null
+  }
   switch (v.name) {
     case 'create':
-      return v.editing?.homebrew ?? creationRules.value.homebrew
+      return v.readyFor ? ofCampaign(v.readyFor) : findReceived(v.editing?.homebrew ?? creationRules.value.homebrew)
     case 'sheet':
-      return current.value?.homebrew ?? null
+      return findReceived(current.value?.homebrew)
     case 'campaign':
-      return campaignHomebrew(v.id)
+      return ofCampaign(v.id)
     case 'copy':
-      return copy.value?.character.homebrew ?? campaignHomebrew(v.campaignId)
     case 'ready':
-      return ready.value?.homebrew ?? campaignHomebrew(v.campaignId)
+      return ofCampaign(v.campaignId)
     default:
       // In a lobby, its campaign's: so the GM and the players work out the characters' numbers the same way.
-      if (hosted.value) return campaignHomebrew(hosted.value.campaignId)
-      return joined.value?.campaign.homebrew?.id ?? null
+      return hosted.value ? ofCampaign(hosted.value.campaignId) : (joined.value?.campaign.homebrew ?? null)
   }
 })
 
 // Before anything on screen is drawn with it, and again whenever the dataset changes.
-watchEffect(() => applyHomebrew(findHomebrew(homebrewInUse.value)))
+watchEffect(() => applyHomebrew(homebrewInUse.value))
 
 // ---------- The rules: over whatever's on screen, which stays as it was ----------
 
@@ -335,6 +337,7 @@ function goToStart() {
         @pick="showHome('characters')"
         @encyclopedia="showHome('encyclopedia')"
         @downtime="view = { name: 'downtime' }"
+        @fight="(id) => (view = { name: 'sheet', id, play: true })"
         @left="showHome()"
       />
 
@@ -368,12 +371,15 @@ function goToStart() {
       />
       <CharacterSheet
         v-else-if="view.name === 'sheet' && current"
+        :key="`${current.id}/${view.play}`"
         :character="current"
+        :start-on-play="view.play"
         :no-play="!isInPlay(current)"
         :rename-only="isInPlay(current)"
         :note="sheetNote(current)"
         @edit="startEdit(current)"
         @rename="(name) => current && rename(current, name)"
+        @change="save"
         @back="showHome()"
       />
 

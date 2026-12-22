@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { canAddDie, canUpgrade, describeDice, diceCost, stepDown, stepUp } from '@/logic/character/dice'
+import { DICE_FROM_LEVEL, diceCost, maxDiceFor, tooManyDice } from '@/data/rules'
+import { canAddDie, canUpgrade, describeDice, stepDown, stepUp } from '@/logic/character/dice'
 import type { DieSize } from '@/types'
 
-defineProps<{ levels: number }>()
+const props = defineProps<{ levels: number }>()
 const dice = defineModel<DieSize[]>({ required: true })
 
 const used = computed(() => diceCost(dice.value))
+const max = computed(() => maxDiceFor(props.levels))
+const tooMany = computed(() => tooManyDice(dice.value.length, props.levels))
+/** The level the next die can be had from, when this level's are all there. */
+const nextFrom = computed(() => (dice.value.length >= max.value ? DICE_FROM_LEVEL[max.value] : undefined))
 
 function addDie() {
   dice.value = [...dice.value, 4]
@@ -29,6 +34,7 @@ function downgrade(index: number) {
   <div class="stack">
     <p>
       <strong>{{ used }}</strong> of <strong>{{ levels }}</strong> levels spent ·
+      <strong>{{ dice.length }}</strong> of <strong>{{ max }}</strong> dice ·
       {{ describeDice(dice) }}
     </p>
 
@@ -48,9 +54,16 @@ function downgrade(index: number) {
     </ul>
 
     <div>
-      <button :disabled="!canAddDie(dice, levels)" @click="addDie">Add a d4 (1 level)</button>
+      <button
+        :disabled="!canAddDie(dice, levels)"
+        :title="nextFrom ? `One more die from level ${nextFrom}` : undefined"
+        @click="addDie"
+      >
+        Add a d4 (1 level)
+      </button>
     </div>
 
     <p v-if="used > levels" class="error">These dice cost more levels than you have.</p>
+    <p v-if="tooMany" class="error">{{ tooMany }}.</p>
   </div>
 </template>

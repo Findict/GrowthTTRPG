@@ -15,7 +15,7 @@ import {
   type ExplorePlace,
   type StudyThing,
 } from '@/logic/downtime/downtime'
-import { findHomebrew, useHomebrew, type HomebrewKind } from '@/logic/homebrew/homebrew'
+import { findHomebrew, nameOf, useHomebrew, type HomebrewKind } from '@/logic/homebrew/homebrew'
 
 // Downtime, for the GM: planned downtimes, the places to explore they're made of, and what there is to study: the
 // items and weapons with a study, from the game's data and the campaign's homebrew. A downtime is started from the
@@ -181,7 +181,9 @@ function describePlace(place: ExplorePlace): string {
               <p v-if="Object.keys(thing.study.experience).length">
                 <strong>Experience:</strong> {{ describeAmounts(thing.study.experience) }}
               </p>
-              <p v-if="thing.study.spells.length"><strong>Spells to learn:</strong> {{ thing.study.spells.join(', ') }}</p>
+              <p v-if="thing.study.spells.length">
+                <strong>Spells to learn:</strong> {{ thing.study.spells.map((id) => nameOf('spells', id)).join(', ') }}
+              </p>
               <p v-if="thing.hidden.length"><strong>Unlocks:</strong> {{ thing.hidden.join(', ') }}</p>
               <p v-if="thing.study.secret"><strong>Only for you:</strong> {{ thing.study.secret }}</p>
               <div v-if="studiedBy(thing).length && thing.kind === 'item'">

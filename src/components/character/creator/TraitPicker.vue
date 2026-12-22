@@ -14,19 +14,21 @@ import {
   pickCount,
   type TraitRules,
 } from '@/logic/rulesets/traitRules'
-import type { Trait } from '@/types'
+import type { EntryId, Trait } from '@/types'
+
+type TraitId = EntryId<'traits'>
 
 /**
  * Traits at character creation, the way `rules` says (logic/rulesets/traitRules): the ruleset's, called `rulesName`. `maker`:
  * who makes the character, which says whether they can draw again (see CreationRules). `given`: traits the GM gave
  * in play: left alone here.
  */
-const props = defineProps<{ rules: TraitRules; rulesName: string; maker: CreationRules['maker']; given: string[] }>()
+const props = defineProps<{ rules: TraitRules; rulesName: string; maker: CreationRules['maker']; given: TraitId[] }>()
 
 /** All the character's traits: the ones from character creation, and any the GM gave. */
-const traits = defineModel<string[]>({ required: true })
-/** The traits drawn, by name. Null: not drawn yet. Kept by the creator, so it stays while moving between steps. */
-const drawn = defineModel<string[] | null>('drawn', { required: true })
+const traits = defineModel<TraitId[]>({ required: true })
+/** The traits drawn. Null: not drawn yet. Kept by the creator, so it stays while moving between steps. */
+const drawn = defineModel<TraitId[] | null>('drawn', { required: true })
 
 const rules = computed<TraitRules>(() => props.rules)
 const mode = computed(() => rules.value.mode)
@@ -35,8 +37,8 @@ const random = computed(() => isDrawn(mode.value))
 const pick = computed(() => pickCount(rules.value))
 
 const picked = computed(() => creationTraits({ traits: traits.value, givenTraits: props.given }))
-const isGiven = (name: string) => props.given.includes(name)
-const has = (name: string) => picked.value.includes(name)
+const isGiven = (id: TraitId) => props.given.includes(id)
+const has = (id: TraitId) => picked.value.includes(id)
 
 /** A player in a lobby asks the GM for a new draw; anyone else can draw again as often as they like. */
 const reroll = computed(() => (props.maker === 'player' ? joined.value?.reroll ?? null : null))
@@ -45,18 +47,18 @@ const connected = computed(() => joined.value?.status === 'joined')
 
 function draw() {
   if (!canDraw.value) return
-  const names = drawTraits(rules.value, DRAFT_TRAITS).map((trait) => trait.name)
-  drawn.value = names
+  const ids = drawTraits(rules.value, DRAFT_TRAITS).map((trait) => trait.id)
+  drawn.value = ids
   // Traits from an earlier draw go, but not the ones the GM gave. With a choice, picks drawn again stay picked.
-  const kept = traits.value.filter((name) => !picked.value.includes(name) || (choice.value && names.includes(name)))
-  traits.value = choice.value ? kept : [...kept, ...names.filter((name) => !kept.includes(name))]
+  const kept = traits.value.filter((id) => !picked.value.includes(id) || (choice.value && ids.includes(id)))
+  traits.value = choice.value ? kept : [...kept, ...ids.filter((id) => !kept.includes(id))]
   if (reroll.value === 'allowed') clearReroll()
 }
 
 function toggle(trait: Trait) {
-  if (!choice.value || isGiven(trait.name)) return
-  if (has(trait.name)) traits.value = traits.value.filter((name) => name !== trait.name)
-  else if (pick.value !== null && picked.value.length < pick.value) traits.value = [...traits.value, trait.name]
+  if (!choice.value || isGiven(trait.id)) return
+  if (has(trait.id)) traits.value = traits.value.filter((id) => id !== trait.id)
+  else if (pick.value !== null && picked.value.length < pick.value) traits.value = [...traits.value, trait.id]
 }
 
 /** Grouped by rarity (common first), and by name within each. */
@@ -69,12 +71,12 @@ function byRarity(list: readonly Trait[]) {
 
 const shownGroups = computed(() => {
   if (!random.value) return byRarity(DRAFT_TRAITS)
-  const names = drawn.value ?? []
-  return byRarity(DRAFT_TRAITS.filter((trait) => names.includes(trait.name)))
+  const ids = drawn.value ?? []
+  return byRarity(DRAFT_TRAITS.filter((trait) => ids.includes(trait.id)))
 })
 
 /** Traits the character has that aren't from character creation: the GM gave them in play, e.g. a curse. */
-const others = computed(() => TRAITS.filter((trait) => traits.value.includes(trait.name) && !picked.value.includes(trait.name)))
+const others = computed(() => TRAITS.filter((trait) => traits.value.includes(trait.id) && !picked.value.includes(trait.id)))
 
 const drawLabel = computed(() => {
   if (drawn.value !== null) return 'Draw again'
@@ -144,13 +146,13 @@ function ask() {
     <div v-for="group in shownGroups" :key="group.label">
       <h3>{{ group.label }}</h3>
       <ul class="trait-grid">
-        <li v-for="trait in group.traits" :key="trait.name">
+        <li v-for="trait in group.traits" :key="trait.id">
           <button
             v-if="choice"
             type="button"
             class="trait"
-            :class="[trait.rarity, { selected: has(trait.name), curse: isCurse(trait) }]"
-            :disabled="isGiven(trait.name) || (!has(trait.name) && pick !== null && picked.length >= pick)"
+            :class="[trait.rarity, { selected: has(trait.id), curse: isCurse(trait) }]"
+            :disabled="isGiven(trait.id) || (!has(trait.id) && pick !== null && picked.length >= pick)"
             @click="toggle(trait)"
           >
             <span class="row between">
@@ -159,7 +161,7 @@ function ask() {
             </span>
             <em>{{ trait.description }}</em>
             <span class="small">{{ trait.effects }}</span>
-            <span v-if="isGiven(trait.name)" class="muted small">Given in play</span>
+            <span v-if="isGiven(trait.id)" class="muted small">Given in play</span>
           </button>
           <div v-else class="trait selected" :class="[trait.rarity, { curse: isCurse(trait) }]">
             <span class="row between">

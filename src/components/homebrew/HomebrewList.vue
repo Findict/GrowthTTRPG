@@ -4,8 +4,7 @@ import HelpButton from '@/components/shared/HelpButton.vue'
 import { useCampaigns } from '@/logic/campaign/campaigns'
 import { describeTime } from '@/logic/shared/time'
 import { download, fileNameFor } from '@/logic/shared/files'
-import ImportChoice from './ImportChoice.vue'
-import { HOMEBREW_KINDS, homebrewFile, readImport, useHomebrew, type Homebrew, type ImportedData } from '@/logic/homebrew/homebrew'
+import { HOMEBREW_KINDS, homebrewFile, readImport, useHomebrew, type Homebrew } from '@/logic/homebrew/homebrew'
 
 // The GM's homebrew datasets: make one, import one, export one. Each is opened in the editor.
 
@@ -17,13 +16,9 @@ const { campaigns, setSettings } = useCampaigns()
 /** Most recently changed first. */
 const sorted = computed(() => [...datasets.value].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
 
-/** "3 weapons and shields, 2 traits" */
-function contents(dataset: Homebrew): string {
-  const parts = HOMEBREW_KINDS.filter(({ kind }) => dataset[kind].length > 0).map(
-    ({ kind, label }) => `${dataset[kind].length} ${label.toLowerCase()}`,
-  )
-  return parts.length ? parts.join(', ') : 'Empty'
-}
+/** How many it has of each kind, for the kinds it has any of. */
+const contents = (dataset: Homebrew) =>
+  HOMEBREW_KINDS.map((k) => ({ ...k, count: dataset[k.kind].length })).filter(({ count }) => count > 0)
 
 const usedBy = (id: string) => campaigns.value.filter((campaign) => campaign.settings.homebrew === id)
 
@@ -40,10 +35,9 @@ function make() {
   emit('open', dataset.id)
 }
 
-// Importing a file as a new dataset: once the GM says whether it goes on top of the game's data or instead of it.
+// Importing a file as a new dataset.
 const fileInput = ref<HTMLInputElement | null>(null)
 const importError = ref('')
-const pending = ref<{ fileName: string; imported: ImportedData } | null>(null)
 
 async function onImport(event: Event) {
   const input = event.target as HTMLInputElement
@@ -56,14 +50,7 @@ async function onImport(event: Event) {
     return
   }
   importError.value = ''
-  pending.value = { fileName: file.name, imported }
-}
-
-function finishImport(replace: boolean) {
-  if (!pending.value) return
-  const dataset = importAsDataset(pending.value.imported, pending.value.fileName, replace)
-  pending.value = null
-  emit('open', dataset.id)
+  emit('open', importAsDataset(imported, file.name).id)
 }
 
 function onRemove(dataset: Homebrew) {
@@ -105,8 +92,20 @@ function onRemove(dataset: Homebrew) {
           <button class="character-link grow" @click="emit('open', dataset.id)">
             <strong>{{ dataset.name }}</strong>
             <span v-if="dataset.description" class="muted small campaign-blurb">{{ dataset.description }}</span>
+            <span v-if="contents(dataset).length" class="homebrew-counts small">
+              <span
+                v-for="{ kind, icon, label, count } in contents(dataset)"
+                :key="kind"
+                role="img"
+                :title="`${label}: ${count}`"
+                :aria-label="`${label}: ${count}`"
+              >
+                {{ icon }} {{ count }}
+              </span>
+            </span>
+            <span v-else class="muted small">Empty</span>
             <span class="muted small">
-              {{ contents(dataset) }} · changed {{ describeTime(dataset.updatedAt) }}
+              Changed {{ describeTime(dataset.updatedAt) }}
               <template v-if="usedBy(dataset.id).length">
                 · used by {{ usedBy(dataset.id).map((c) => c.name).join(', ') }}
               </template>
@@ -143,13 +142,6 @@ function onRemove(dataset: Homebrew) {
         <button type="button" @click="fileInput?.click()">Import a file</button>
         <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onImport" />
       </div>
-      <ImportChoice
-        v-if="pending"
-        :file-name="pending.fileName"
-        :imported="pending.imported"
-        @choose="finishImport"
-        @cancel="pending = null"
-      />
       <p v-if="importError" class="small error">{{ importError }}</p>
     </form>
   </section>

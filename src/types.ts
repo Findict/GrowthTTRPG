@@ -1,3 +1,14 @@
+/** The kinds of things in the data, each with a file in data/json. */
+export type DataKind = 'weapons' | 'armors' | 'spells' | 'traits' | 'backgrounds' | 'items' | 'creatures' | 'personalities'
+
+declare const kindOfId: unique symbol
+
+/**
+ * What a thing in the data is known by: its GUID (data/ids). Text, but marked with its kind, so that a trait's can't be
+ * used for a spell, or a name for either.
+ */
+export type EntryId<K extends DataKind> = string & { readonly [kindOfId]: K }
+
 export type StatName = 'Strength' | 'Dexterity' | 'Intelligence' | 'Charisma' | 'Constitution'
 
 /** The four magic values: like stats, next to them. Each is the most charge you can hold in that colour. */
@@ -17,6 +28,7 @@ export type TraitRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 export type TraitFlag = 'draft' | 'obtainable' | 'curse'
 
 export interface Trait {
+  id: EntryId<'traits'>
   name: string
   description: string
   /** The effects as written in the rules. */
@@ -37,6 +49,7 @@ export type BackgroundKind = 'childhood' | 'young adult'
 
 /** What you did before the adventure. Every character has one of each kind. Adds to proficiencies. */
 export interface Background {
+  id: EntryId<'backgrounds'>
   name: string
   kind: BackgroundKind
   description: string
@@ -99,6 +112,8 @@ export interface WeaponAction {
   perTurn: number | 'unlimited'
   /** What it deals when it hits. Null: it doesn't deal damage, e.g. a parry. */
   damage: number | null
+  /** How much of the card's `ammo` it uses up. In the files, left out means one when it deals damage, or else none. */
+  ammo: number
   effect: string
   /**
    * Hidden until studied: only a character who studied the card in downtime sees it, and can use it. Others see "it
@@ -109,8 +124,15 @@ export interface WeaponAction {
 
 export type WeaponRange = 'close' | 'reach' | 'short' | 'long'
 
+/** An item, and how many of it. */
+export interface ItemCount {
+  id: EntryId<'items'>
+  count: number
+}
+
 /** A weapon or shield card. */
 export interface Weapon {
+  id: EntryId<'weapons'>
   name: string
   kind: 'weapon' | 'shield'
   /** The proficiency it uses: it unlocks the actions. */
@@ -118,6 +140,12 @@ export interface Weapon {
   /** A 2-hand weapon can't be used with a shield. */
   hands: 1 | 2
   range: WeaponRange
+  /** Towards what someone can carry (Rules/Equipment/Inventory#Weight). */
+  weight: number
+  /** Items that come with it when it's picked at character creation, e.g. 20 arrows. */
+  bundle: ItemCount[]
+  /** The item its attacks use up, e.g. arrows. Null: none. */
+  ammo: EntryId<'items'> | null
   actions: WeaponAction[]
   /** Can be picked at character creation. In the files, left out means yes: `"start": false` holds it back. */
   start: boolean
@@ -125,6 +153,19 @@ export interface Weapon {
   notes?: string[]
   /** Some weapons can be studied in downtime: it unlocks their hidden actions, and may give more. */
   study?: Study
+}
+
+export type ArmorType = 'light' | 'medium' | 'heavy'
+
+/** Armor to wear (Rules/Equipment/Armor). What it does isn't decided yet: for now it only weighs something. */
+export interface Armor {
+  id: EntryId<'armors'>
+  name: string
+  type: ArmorType
+  weight: number
+  description: string
+  /** Can be picked at character creation. In the files, left out means yes: `"start": false` holds it back. */
+  start: boolean
 }
 
 /**
@@ -141,33 +182,48 @@ export interface Study {
   /** Experience it gives, by proficiency: also how a proficiency at 0 can be learned. */
   experience: Record<string, number>
   /** Spells it lets a character learn, once they've studied it. */
-  spells: string[]
+  spells: EntryId<'spells'>[]
   /** For the GM only, e.g. what happens to someone who spends too long with it. Players don't get it. */
   secret: string
 }
 
 /** An item (Rules/Equipment/Items): something to carry, find, and maybe study. */
 export interface Item {
+  id: EntryId<'items'>
   name: string
-  /** In kilograms. */
+  /** Towards what someone can carry (Rules/Equipment/Inventory#Weight). Most things weigh nothing: 0. */
   weight: number
   /** What it looks like: what players read. */
   description: string
+  /** A medical kit: how much easier it makes the Medicine check it's used up for (Rules/Equipment/Medical Kits). 0: it isn't one. */
+  medicine: number
   /** Null: there's nothing to learn from it. */
   study: Study | null
 }
 
-/** A spell (Rules/World Lore/Magic/Spells). Cast with charge: see Rules/Combat/Casting Spells. */
+/** How whoever a spell is aimed at resists it: a saving throw (Rules/Characters/Checks#Saving throws). */
+export interface SpellSave {
+  stat: StatName
+  /** Goes onto their d20 together with the spell's roll, e.g. -10. Closer to 0 is harder to resist. */
+  difficulty: number
+  /** Passing it still takes half the damage, rounded down. Otherwise passing it means nothing happens. */
+  half: boolean
+}
+
+/** A spell (Rules/World Lore/Magic/Spells). Cast with dice and charge: see Rules/Combat/Casting Spells. */
 export interface Spell {
+  id: EntryId<'spells'>
   name: string
   /** Where it's listed: its kind of magic, or "Mixed" when it needs more than one. */
   group: string
   /** Proficiencies or magic values needed to hold it, e.g. { "Fire magic": 4 }. */
   needs: Record<string, number>
-  /** The charge it takes to cast, in its colour. */
+  /** What it takes to cast, in its colour: the dice it's cast with, and charge for the rest. */
   cost: number
   /** What it deals when it hits. Null: it doesn't deal damage. */
   damage: number | null
+  /** Null: it can't be resisted, or isn't aimed at anyone. */
+  save: SpellSave | null
   /** Lasts while you hold it, with a locked die. */
   concentration: boolean
   /** How many downtime time units it takes to learn. */
@@ -182,6 +238,7 @@ export interface Spell {
  * Rules/World Systems/Encounters/Enemy Personalities.
  */
 export interface Personality {
+  id: EntryId<'personalities'>
   name: string
   description: string
 }
@@ -191,6 +248,7 @@ export interface Personality {
  * backgrounds, traits or levels. From Rules/World Lore/Other Creatures.
  */
 export interface Creature {
+  id: EntryId<'creatures'>
   name: string
   /** What it is, how it looks, how it lives. */
   description: string
@@ -200,12 +258,29 @@ export interface Creature {
   stats: Record<string, number>
   /** Only the proficiencies it has. */
   proficiencies: Record<string, number>
-  /** A weapon card's name. Null: it fights with its fists (or claws). */
-  weapon: string | null
-  shield: string | null
+  /** A weapon card. Null: it fights with its fists (or claws). */
+  weapon: EntryId<'weapons'> | null
+  shield: EntryId<'weapons'> | null
   notes: string[]
-  /** The personalities it can draw at random, by name. None: it draws from all of them. */
-  personalities: string[]
+  /** The personalities it can draw at random. None: it draws from all of them. */
+  personalities: EntryId<'personalities'>[]
+}
+
+/** Something a character can have: from the data, by its id, or only a name and a text, e.g. a letter or some coins. */
+export type Thing =
+  | { kind: 'items'; id: EntryId<'items'> }
+  | { kind: 'weapons'; id: EntryId<'weapons'> }
+  | { kind: 'armors'; id: EntryId<'armors'> }
+  | { kind: 'other'; name: string; description: string }
+
+/** Something in an inventory, and how many of it. */
+export type Carried = Thing & { count: number }
+
+/** What a character wears and holds. */
+export interface Gear {
+  weapon: EntryId<'weapons'> | null
+  shield: EntryId<'weapons'> | null
+  armor: EntryId<'armors'> | null
 }
 
 /** A die rolled for this turn, on the sheet. */
@@ -228,34 +303,46 @@ export interface EquippedCard {
   moreToLearn: boolean
 }
 
-/** What gets saved. Everything else is worked out from this. */
+/**
+ * What gets saved. Everything else is worked out from this. Traits, weapons, spells and backgrounds go by id. Older saves
+ * have their names: they're read with logic/character/character's `withIds`.
+ */
 export interface Character {
   id: string
   name: string
   species: string
-  /** Background names from the list, or "" when none is picked yet. Older saves had one `background` instead. */
-  childhood: string
-  youngAdult: string
-  traits: string[]
+  /** Backgrounds, or "" when none is picked yet. Older saves had one `background` instead. */
+  childhood: EntryId<'backgrounds'> | ''
+  youngAdult: EntryId<'backgrounds'> | ''
+  traits: EntryId<'traits'>[]
   /**
-   * Traits the GM gave in play, by name: they're in `traits` too, but don't count towards the ones picked at
-   * character creation. Older saves may not have it.
+   * Traits the GM gave in play: they're in `traits` too, but don't count towards the ones picked at character creation.
+   * Older saves may not have it.
    */
-  givenTraits?: string[]
+  givenTraits?: EntryId<'traits'>[]
   levels: number
   dice: DieSize[]
-  /** A weapon card's name. Null: no weapon, you fight with your fists. */
-  weapon: string | null
+  /** A weapon card. Null: no weapon, you fight with your fists. */
+  weapon: EntryId<'weapons'> | null
   /** Only next to a 1-hand weapon. Older saves may not have it. */
-  shield?: string | null
-  /** Spells prepared, by name: the ones the character can cast. Older saves may not have it. */
-  spells?: string[]
+  shield?: EntryId<'weapons'> | null
+  /** Older saves may not have it. */
+  armor?: EntryId<'armors'> | null
   /**
-   * Spells the character knows, by name, beyond the prepared ones: learned in downtime, or known but not prepared.
-   * Prepared spells are always known. Changing which known spells are prepared takes downtime.
+   * What they carry but don't wear or hold (logic/character/inventory). Only in play: a draft has what it would start
+   * with, which goes by its weapon and shield.
    */
-  known?: string[]
-  /** Downtime time units spent learning each spell so far, by name. Learned spells are taken off. */
+  inventory?: Carried[]
+  /** What they started with, once they wear or hold something else in play: a new character made from them gets that. */
+  startGear?: Gear
+  /** Spells prepared: the ones the character can cast. Older saves may not have it. */
+  spells?: EntryId<'spells'>[]
+  /**
+   * Spells the character knows beyond the prepared ones: learned in downtime, or known but not prepared. Prepared
+   * spells are always known. Changing which known spells are prepared takes downtime.
+   */
+  known?: EntryId<'spells'>[]
+  /** Downtime time units spent learning each spell so far, by its id. Learned spells are taken off. */
   learning?: Record<string, number>
   /** The extra points put into stats and proficiencies at character creation, by name. Older saves may not have it. */
   extraPoints?: Record<string, number>
@@ -265,8 +352,8 @@ export interface Character {
   gained?: Record<string, number>
   /** A ready-to-go character a GM gave this player: which campaign, and which of its ready characters. */
   givenBy?: { campaignId: string; readyId: string }
-  /** Weapon and shield cards the character studied in downtime, by name: their hidden actions are unlocked. */
-  studiedWeapons?: string[]
+  /** Weapon and shield cards the character studied in downtime: their hidden actions are unlocked. */
+  studiedWeapons?: EntryId<'weapons'>[]
   /** The homebrew dataset it was made with, a campaign's (logic/homebrew/homebrew): its traits, weapons and so on. */
   homebrew?: string
   /**
@@ -311,6 +398,11 @@ export interface CharacterSheet {
   bonusDice: DieSize[]
   /** Weapon first, then shield. */
   cards: EquippedCard[]
+  armor: Armor | null
+  /** What everything they have weighs, worn and held things too. */
+  weight: number
+  /** The most weight they can carry: their Strength. */
+  maxWeight: number
   /** Spells prepared: the ones they can cast. */
   spells: Spell[]
   /** Every spell they know, prepared or not. */

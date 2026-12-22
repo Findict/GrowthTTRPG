@@ -29,6 +29,31 @@ ul.homebrew-entries .character-link {
   display: block;
 }
 
+/* What's in a dataset: an icon and a number for each kind */
+.homebrew-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.55rem;
+}
+
+.homebrew-counts > span {
+  white-space: nowrap;
+}
+
+/* The same icons on a dataset's tabs. Seven of them: closer together, so they fit next to each other */
+.tabs.kind-tabs {
+  gap: 0.15rem;
+}
+
+.tabs.kind-tabs button {
+  padding-inline: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.tab-icon {
+  margin-right: 0.2rem;
+}
+
 .shared-tag.left-out {
   color: var(--bad);
   background: #f6e1dc;
@@ -81,19 +106,28 @@ ul.homebrew-problems {
   color: var(--warn);
 }
 
-ul.homebrew-problems.blocking {
+ul.homebrew-problems .blocking {
   color: var(--bad);
 }
 
-/* A file read for homebrew: on top of the game's data, or instead of it (ImportChoice) */
-.import-choice {
-  gap: 0.5rem;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--parchment-line);
-  border-left: 4px solid var(--gold);
+/* A campaign's settings: which of the game's own data stays next to its homebrew */
+fieldset.keep-vanilla {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin: 0;
+  border: 1px solid var(--line);
   border-radius: 6px;
+  padding: 0.5rem 2.6rem 0.7rem 0.8rem;
 }
 
-.import-choice p {
-  margin: 0;
+fieldset.keep-vanilla legend {
+  font-size: 0.9rem;
+  padding: 0 0.3rem;
+}
+
+fieldset.keep-vanilla .help {
+  top: 0.3rem;
+  right: 0.5rem;
 }

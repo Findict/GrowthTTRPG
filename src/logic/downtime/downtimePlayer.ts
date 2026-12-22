@@ -1,6 +1,7 @@
 import { reactive, ref, watch } from 'vue'
 import { findSpell } from '@/data/spells'
-import { addExperience, computeSheet, copyCharacter, knownSpellNames, newId } from '@/logic/character/character'
+import { addExperience, computeSheet, knownSpells, newId } from '@/logic/character/character'
+import { kitsOf, takeThing, usedKits } from '@/logic/character/inventory'
 import {
   applyHealing,
   applyTreatment,
@@ -8,11 +9,15 @@ import {
   cantLearn,
   cantTrain,
   describeEnergy,
+  forUnits,
   healAmount,
+  listRolls,
   rollEnergy,
+  toStudyKey,
   trainingExperience,
   tutoredExperience,
   tutorGap,
+  unitsFor,
   valueOf,
   type DowntimeAct,
   type DowntimeInfo,
@@ -20,18 +25,19 @@ import {
   type StudyView,
   type TutorRequest,
 } from './downtime'
+import { nameOf } from '@/logic/homebrew/homebrew'
 import { joined, sendDowntimeAct } from '@/logic/lobby/lobby'
 import { useCondition } from '@/logic/character/playState'
-import { useCharacters } from '@/logic/character/storage'
-import { describeCheck, rollCheck } from '@/logic/character/wounds'
-import type { Character, CharacterSheet } from '@/types'
+import { changeCharacter, useCharacters } from '@/logic/character/storage'
+import { describeCheck, rollCheck, type CheckResult, type Condition } from '@/logic/character/wounds'
+import type { Character, CharacterSheet, EntryId } from '@/types'
 
 // Downtime, as a player: the actions, rolled on this device with the character brought to the lobby. Each one costs
-// a time unit, which the GM's browser takes. What an action changes about the character (experience, spells, health
+// a time unit, or more when it goes on for longer, which the GM's browser takes. What an action changes about the character (experience, spells, health
 // and wounds) is saved here; the rest (exploring, who studied what) the GM's browser keeps.
 // Results from others come in here too: a tutor's roll, healing given. They're put on the character once.
 
-const { find: findCharacter, save: saveCharacter } = useCharacters()
+const { find: findCharacter } = useCharacters()
 
 /** What this player's actions did, newest first: shown on the downtime screen. */
 export const results = reactive<{ id: string; text: string }[]>([])
@@ -44,10 +50,20 @@ function note(text: string) {
   if (results.length > 40) results.length = 40
 }
 
+/** Exploring: what it did comes with the GM's answer, in the log. Its entries from before, by id. Null: not exploring. */
+let logBefore: Set<string> | null = null
+
 // The downtime changed: the GM's browser answered.
 watch(
   () => joined.value?.downtime,
-  () => (waiting.value = false),
+  (info) => {
+    waiting.value = false
+    if (!logBefore || !info) return
+    const mine = info.log.filter((entry) => entry.characterId === info.characterId && !logBefore?.has(entry.id))
+    if (!mine.length) return
+    logBefore = null
+    note(mine.map((entry) => entry.text).join(' '))
+  },
 )
 
 interface Context {
@@ -65,23 +81,23 @@ export function downtimeContext(): Context | null {
   return { info, character, sheet: computeSheet(character) }
 }
 
-/** Sends an act that costs a time unit, and notes what it did. False: no time left, or not connected. */
+/** Sends an act that costs time, and notes what it did. False: not enough time left, or not connected. */
 function spendOn(context: Context, act: DowntimeAct, text: string): boolean {
-  if (context.info.left < 1 || waiting.value) return false
+  if (context.info.left < unitsFor(act) || waiting.value) return false
   if (!sendDowntimeAct(act)) return false
   waiting.value = true
-  note(text)
+  if (text) note(text)
   return true
 }
 
-/** Changes the character brought and saves it: the GM sees it too. */
-function changeCharacter(id: string, apply: (character: Character) => void) {
-  const saved = findCharacter(id)
-  if (!saved) return
-  const copy = copyCharacter(saved)
-  apply(copy)
-  saveCharacter(copy)
-}
+/** The time units there really are for it, of the ones asked. */
+const within = (context: Context, units: number) => Math.min(context.info.left, Math.max(1, Math.round(units)))
+
+/** "d20 5 vs Strength 4: failed" for one check, "passed 2 of 3 Strength checks" for more. */
+const describeChecks = (checks: readonly CheckResult[], name: string) =>
+  checks.length === 1
+    ? describeCheck(checks[0], name)
+    : `passed ${checks.filter((check) => check.passed).length} of ${checks.length} ${name} checks`
 
 /** "Swords +1, now 4" for each level gained. */
 function levelText(proficiency: string, levels: number, character: Character): string {
@@ -101,16 +117,23 @@ function giveExperience(id: string, proficiency: string, amount: number): string
 
 // ---------- Exploring and studying ----------
 
-export function explore(place: PlaceView): boolean {
+/** For this many time units, or until something is found: the GM's browser knows when. */
+export function explore(place: PlaceView, units = 1): boolean {
   const context = downtimeContext()
   if (!context || place.done) return false
-  const roll = rollEnergy(context.character.dice)
+  const rolls = Array.from({ length: within(context, units) }, () => rollEnergy(context.character.dice).total)
   const skill = bestSkill(place.skills, context.sheet)
-  const points = roll.total + (skill?.level ?? 0)
-  const text =
-    `Explored ${place.name}: rolled ${describeEnergy(roll)}` +
-    (skill ? `, + ${skill.name} ${skill.level} = ${points} progress.` : ' progress.')
-  return spendOn(context, { kind: 'explore', downtimeId: context.info.id, placeId: place.id, points, text }, text)
+  if (!spendOn(context, { kind: 'explore', downtimeId: context.info.id, placeId: place.id, rolls, skill }, '')) return false
+  logBefore = new Set(context.info.log.map((entry) => entry.id))
+  return true
+}
+
+/** Takes something found in a place: it goes into their inventory. It costs no time. */
+export function take(place: PlaceView, itemId: string): boolean {
+  const context = downtimeContext()
+  if (!context || waiting.value) return false
+  waiting.value = sendDowntimeAct({ kind: 'take', downtimeId: context.info.id, placeId: place.id, itemId })
+  return waiting.value
 }
 
 export function study(thing: StudyView): boolean {
@@ -140,7 +163,7 @@ watch(
       }
       if (thing.kind === 'weapon') {
         changeCharacter(context.character.id, (character) => {
-          character.studiedWeapons = [...new Set([...(character.studiedWeapons ?? []), thing.name])]
+          character.studiedWeapons = [...new Set([...(character.studiedWeapons ?? []), thing.id as EntryId<'weapons'>])]
         })
         if (thing.unlocked.length) note(`${thing.name}: you can use ${thing.unlocked.join(', ')} now.`)
       }
@@ -150,22 +173,26 @@ watch(
 
 // ---------- Training and tutoring ----------
 
-export function train(proficiency: string, stat: string): boolean {
+/** For this many time units: a roll and a check for each. */
+export function train(proficiency: string, stat: string, units = 1): boolean {
   const context = downtimeContext()
   if (!context || cantTrain(proficiency, context.sheet)) return false
-  const roll = rollEnergy(context.character.dice)
-  const check = rollCheck(valueOf(context.sheet, stat))
-  const experience = trainingExperience(roll, check)
-  const text =
-    `Trained ${proficiency}: rolled ${describeEnergy(roll)}, ${describeCheck(check, stat)}: ` +
-    `+${experience} experience.`
-  if (!spendOn(context, { kind: 'spend', downtimeId: context.info.id, text }, text)) return false
+  const length = within(context, units)
+  const turns = Array.from({ length }, () => ({
+    roll: rollEnergy(context.character.dice),
+    check: rollCheck(valueOf(context.sheet, stat)),
+  }))
+  const experience = turns.reduce((sum, { roll, check }) => sum + trainingExperience(roll, check), 0)
+  const rolled = length === 1 ? describeEnergy(turns[0].roll) : listRolls(turns.map(({ roll }) => roll.total))
+  const checked = describeChecks(turns.map(({ check }) => check), stat)
+  const text = `Trained ${proficiency}${forUnits(length)}: rolled ${rolled}, ${checked}: +${experience} experience.`
+  if (!spendOn(context, { kind: 'spend', downtimeId: context.info.id, text, units: length }, text)) return false
   const levels = giveExperience(context.character.id, proficiency, experience)
   if (levels) note(levels.trim())
   return true
 }
 
-/** Party members who can tutor the character in a proficiency: enough levels better. */
+/** Party members who can tutor the character in a proficiency: enough levels better. The best first. */
 export function possibleTutors(proficiency: string): { id: string; name: string; level: number }[] {
   const context = downtimeContext()
   if (!context) return []
@@ -173,6 +200,7 @@ export function possibleTutors(proficiency: string): { id: string; name: string;
   return context.info.party
     .filter((member) => (member.proficiencies[proficiency] ?? 0) >= needed)
     .map((member) => ({ id: member.id, name: member.name, level: member.proficiencies[proficiency] ?? 0 }))
+    .sort((a, b) => b.level - a.level)
 }
 
 export function askTutor(tutorId: string, proficiency: string, stat: string): boolean {
@@ -232,53 +260,120 @@ watch(
 
 // ---------- Healing and treating wounds ----------
 
-/** Heals the character or someone else: with Medicine, or by resting (only yourself). */
-export function heal(targetId: string | null, how: 'medicine' | 'rest'): boolean {
+/** The medical kits for the checks of one action: the picked kind, one for each check, while they last. */
+function kitSupply(character: Character, picked: EntryId<'items'> | null) {
+  const stack = kitsOf(character).find(({ kit }) => kit.id === picked)
+  let used = 0
+  return {
+    /** How much easier the next check is: it uses one up. */
+    next() {
+      if (!stack || used === stack.count) return 0
+      used++
+      return stack.kit.medicine
+    },
+    text: () => (stack && used ? usedKits(stack.kit, used) : ''),
+    /** Takes the used ones out of the inventory, once the action went through. */
+    takeUsed() {
+      if (!stack || !used) return
+      changeCharacter(character.id, (copy) => takeThing(copy, { kind: 'items', id: stack.kit.id }, used))
+    },
+  }
+}
+
+/** Nothing left to heal: at full health. Severe wounds are treated apart. */
+export const isHealed = (condition: Condition, most: number) => condition.dead || (!condition.down && condition.health >= most)
+
+/**
+ * Heals the character or someone else: with Medicine, or by resting (only yourself). Yourself, for this many time units,
+ * or until you're at full health. `kit`: the medical kit to use for each Medicine check.
+ */
+export function heal(targetId: string | null, how: 'medicine' | 'rest', units = 1, kit: EntryId<'items'> | null = null): boolean {
   const context = downtimeContext()
   if (!context) return false
   const { character, sheet, info } = context
-  if (how === 'medicine' && (sheet.proficiencies.Medicine ?? 0) === 0) return false
+  const medicine = sheet.proficiencies.Medicine ?? 0
+  if (how === 'medicine' && medicine === 0) return false
   const mine = useCondition(character.id, sheet.health)
-  const roll = rollEnergy(character.dice)
-  const check = how === 'medicine' ? rollCheck(sheet.proficiencies.Medicine ?? 0, mine.kit) : null
-  const amount = healAmount(roll, how, check)
+  const kits = kitSupply(character, kit)
+  const once = () => {
+    const roll = rollEnergy(character.dice)
+    const check = how === 'medicine' ? rollCheck(medicine, kits.next()) : null
+    return { roll, check, amount: healAmount(roll, how, check) }
+  }
   const target = targetId ? info.party.find((member) => member.id === targetId) : undefined
-  const label = how === 'rest' ? 'Rested' : `Healed ${target ? target.name : 'themselves'}`
-  const checkText = check ? `, ${describeCheck(check, 'Medicine')}` : ''
   if (target) {
-    const text = `${label}: rolled ${describeEnergy(roll)}${checkText}: ${amount} health.`
-    return spendOn(context, { kind: 'care', downtimeId: info.id, targetId: target.id, care: 'heal', amount, text }, text)
+    const { roll, check, amount } = once()
+    const checked = check ? `, ${describeCheck(check, 'Medicine')}` : ''
+    const text = `Healed ${target.name}: rolled ${describeEnergy(roll)}${checked}${kits.text()}: ${amount} health.`
+    if (!spendOn(context, { kind: 'care', downtimeId: info.id, targetId: target.id, care: 'heal', amount, text }, text)) return false
+    kits.takeUsed()
+    return true
   }
   const condition = { ...mine, severe: [...mine.severe] }
-  const outcome = applyHealing(condition, amount, sheet.health, sheet.stats.Constitution)
-  const text = `${label}: rolled ${describeEnergy(roll)}${checkText}: ${amount} health, ${outcome}.`
-  if (!spendOn(context, { kind: 'spend', downtimeId: info.id, text }, text)) return false
+  const now = () => (condition.down ? `wound ${condition.wound}` : `health ${condition.health}`)
+  const before = now()
+  const turns: ReturnType<typeof once>[] = []
+  while (turns.length < within(context, units) && !isHealed(condition, sheet.health)) {
+    const turn = once()
+    turns.push(turn)
+    applyHealing(condition, turn.amount, sheet.health, sheet.stats.Constitution)
+  }
+  if (turns.length === 0) return false
+  const checks = turns.flatMap(({ check }) => check ?? [])
+  const rolled = turns.length === 1 ? describeEnergy(turns[0].roll) : listRolls(turns.map(({ roll }) => roll.total))
+  const text =
+    `${how === 'rest' ? 'Rested' : 'Healed themselves'}${forUnits(turns.length)}: rolled ${rolled}` +
+    `${checks.length ? `, ${describeChecks(checks, 'Medicine')}` : ''}${kits.text()}: ${before} → ${now()}.`
+  if (!spendOn(context, { kind: 'spend', downtimeId: info.id, text, units: turns.length }, text)) return false
   Object.assign(mine, condition)
+  kits.takeUsed()
   return true
 }
 
-/** Treats severe wounds for good: a Medicine check, then the energy roll is how much severity. */
-export function treat(targetId: string | null): boolean {
+/**
+ * Treats severe wounds for good: a Medicine check, then the energy roll is how much severity. Your own, for this many
+ * time units, or until there are none left. `kit`: the medical kit to use for each check.
+ */
+export function treat(targetId: string | null, units = 1, kit: EntryId<'items'> | null = null): boolean {
   const context = downtimeContext()
   if (!context) return false
   const { character, sheet, info } = context
-  if ((sheet.proficiencies.Medicine ?? 0) === 0) return false
+  const medicine = sheet.proficiencies.Medicine ?? 0
+  if (medicine === 0) return false
   const mine = useCondition(character.id, sheet.health)
-  const check = rollCheck(sheet.proficiencies.Medicine ?? 0, mine.kit)
-  const roll = check.passed ? rollEnergy(character.dice) : null
-  const amount = roll?.total ?? 0
+  const kits = kitSupply(character, kit)
+  const once = () => {
+    const check = rollCheck(medicine, kits.next())
+    const roll = check.passed ? rollEnergy(character.dice) : null
+    return { check, roll, amount: roll?.total ?? 0 }
+  }
   const target = targetId ? info.party.find((member) => member.id === targetId) : undefined
-  const who = target ? `${target.name}'s` : 'their own'
-  const rolled = roll ? `, rolled ${describeEnergy(roll)}` : ''
   if (target) {
-    const text = `Treated ${who} wounds: ${describeCheck(check, 'Medicine')}${rolled}: ${amount ? `${amount} severity` : 'nothing treated'}.`
-    return spendOn(context, { kind: 'care', downtimeId: info.id, targetId: target.id, care: 'treat', amount, text }, text)
+    const { check, roll, amount } = once()
+    const rolled = roll ? `, rolled ${describeEnergy(roll)}` : ''
+    const came = amount ? `${amount} severity` : 'nothing treated'
+    const text = `Treated ${target.name}'s wounds: ${describeCheck(check, 'Medicine')}${kits.text()}${rolled}: ${came}.`
+    if (!spendOn(context, { kind: 'care', downtimeId: info.id, targetId: target.id, care: 'treat', amount, text }, text)) return false
+    kits.takeUsed()
+    return true
   }
   const condition = { ...mine, severe: mine.severe.map((wound) => ({ ...wound })) }
-  const outcome = amount ? applyTreatment(condition, amount) : 'nothing treated'
-  const text = `Treated ${who} wounds: ${describeCheck(check, 'Medicine')}${rolled}: ${outcome}.`
-  if (!spendOn(context, { kind: 'spend', downtimeId: info.id, text }, text)) return false
+  const turns: ReturnType<typeof once>[] = []
+  while (turns.length < within(context, units) && condition.severe.length) {
+    const turn = once()
+    turns.push(turn)
+    if (turn.amount) applyTreatment(condition, turn.amount)
+  }
+  if (turns.length === 0) return false
+  const rolls = turns.flatMap(({ roll }) => roll?.total ?? [])
+  const left = condition.severe.map((wound) => wound.severity).join(', ')
+  const outcome = !rolls.length ? 'nothing treated' : left ? `severe wounds left: ${left}` : 'no severe wounds left'
+  const text =
+    `Treated their own wounds${forUnits(turns.length)}: ${describeChecks(turns.map(({ check }) => check), 'Medicine')}` +
+    `${kits.text()}${rolls.length ? `, rolled ${listRolls(rolls)}` : ''}: ${outcome}.`
+  if (!spendOn(context, { kind: 'spend', downtimeId: info.id, text, units: turns.length }, text)) return false
   Object.assign(mine, condition)
+  kits.takeUsed()
   return true
 }
 
@@ -305,46 +400,61 @@ watch(
 
 // ---------- Spells ----------
 
+/** A spell the character could learn, and where from. */
+export interface LearnableSpell {
+  id: EntryId<'spells'>
+  name: string
+  from: string[]
+  progress: number
+  learnTime: number
+  cant: string | null
+}
+
 /** Spells the character could learn now, and where from: things they studied, and party members who know them. */
-export function learnableSpells(): { name: string; from: string[]; progress: number; learnTime: number; cant: string | null }[] {
+export function learnableSpells(): LearnableSpell[] {
   const context = downtimeContext()
   if (!context) return []
-  const sources = new Map<string, string[]>()
-  const addSource = (spell: string, from: string) => sources.set(spell, [...(sources.get(spell) ?? []), from])
+  const sources = new Map<EntryId<'spells'>, string[]>()
+  const addSource = (spell: EntryId<'spells'>, from: string) => sources.set(spell, [...(sources.get(spell) ?? []), from])
   for (const thing of context.info.studies) if (thing.studied) for (const spell of thing.spells) addSource(spell, thing.name)
   for (const member of context.info.party) for (const spell of member.known) addSource(spell, member.name)
-  const known = new Set(knownSpellNames(context.character))
+  const known = new Set(knownSpells(context.character))
   // Started before, from a source that isn't here now: shown, but can't go on.
-  for (const name of Object.keys(context.character.learning ?? {})) if (!sources.has(name)) sources.set(name, [])
+  for (const id of Object.keys(context.character.learning ?? {}) as EntryId<'spells'>[]) if (!sources.has(id)) sources.set(id, [])
   return [...sources]
-    .filter(([name]) => !known.has(name))
-    .map(([name, from]) => ({
-      name,
+    .filter(([id]) => !known.has(id))
+    .map(([id, from]) => ({
+      id,
+      name: nameOf('spells', id),
       from,
-      progress: context.character.learning?.[name] ?? 0,
-      learnTime: findSpell(name)?.learnTime ?? 0,
-      cant: from.length ? cantLearn(name, context.sheet) : 'Nobody here to learn it from.',
+      progress: context.character.learning?.[id] ?? 0,
+      learnTime: findSpell(id)?.learnTime ?? 0,
+      cant: from.length ? cantLearn(id, context.sheet) : 'Nobody here to learn it from.',
     }))
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
-export function learn(name: string): boolean {
+/** For this many time units, or until it's learned. */
+export function learn(id: EntryId<'spells'>, units = 1): boolean {
   const context = downtimeContext()
-  const spell = findSpell(name)
-  if (!context || !spell || cantLearn(name, context.sheet)) return false
-  const progress = (context.character.learning?.[name] ?? 0) + 1
+  const spell = findSpell(id)
+  if (!context || !spell || cantLearn(id, context.sheet)) return false
+  const { name } = spell
+  const before = context.character.learning?.[id] ?? 0
+  const length = Math.max(1, Math.min(within(context, units), spell.learnTime - before))
+  const progress = before + length
   const learned = progress >= spell.learnTime
   const text = learned
     ? `Learned ${name}! They know it now, and can prepare it.`
     : `Learning ${name}: ${progress} of ${spell.learnTime} time units.`
-  if (!spendOn(context, { kind: 'spend', downtimeId: context.info.id, text }, text)) return false
+  if (!spendOn(context, { kind: 'spend', downtimeId: context.info.id, text, units: length }, text)) return false
   changeCharacter(context.character.id, (character) => {
     const learning = { ...(character.learning ?? {}) }
     if (learned) {
-      delete learning[name]
-      character.known = [...new Set([...(character.known ?? []), name])]
+      delete learning[id]
+      character.known = [...new Set([...(character.known ?? []), id])]
     } else {
-      learning[name] = progress
+      learning[id] = progress
     }
     character.learning = learning
   })
@@ -352,14 +462,14 @@ export function learn(name: string): boolean {
 }
 
 /** Changes the whole set of prepared spells, for one time unit. */
-export function prepare(names: string[]): boolean {
+export function prepare(spells: EntryId<'spells'>[]): boolean {
   const context = downtimeContext()
-  if (!context || names.length > context.sheet.spellSlots) return false
-  const text = names.length ? `Prepared ${names.join(', ')}.` : 'Prepared no spells.'
+  if (!context || spells.length > context.sheet.spellSlots) return false
+  const text = spells.length ? `Prepared ${spells.map((id) => nameOf('spells', id)).join(', ')}.` : 'Prepared no spells.'
   if (!spendOn(context, { kind: 'spend', downtimeId: context.info.id, text }, text)) return false
   changeCharacter(context.character.id, (character) => {
-    character.known = knownSpellNames(character)
-    character.spells = [...names]
+    character.known = knownSpells(character)
+    character.spells = [...spells]
   })
   return true
 }
@@ -377,6 +487,13 @@ function readDone(): string[] {
     return []
   }
 }
+
+// Older saves have what was studied by name ("study/item:Old locket/<character>"): it would count again with an id.
+const doneBefore = readDone()
+const doneWithIds = doneBefore.map((key) =>
+  key.replace(/^study\/(.+)\/([^/]+)$/, (_all, thing: string, id: string) => `study/${toStudyKey(thing)}/${id}`),
+)
+if (doneWithIds.some((key, n) => key !== doneBefore[n])) localStorage.setItem(DONE_KEY, JSON.stringify(doneWithIds))
 
 function isDone(key: string): boolean {
   return readDone().includes(key)

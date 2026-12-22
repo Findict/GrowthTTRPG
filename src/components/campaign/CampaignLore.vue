@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import CampaignEncyclopedia from './CampaignEncyclopedia.vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
+import SaveButton, { saveProblem } from '@/components/shared/SaveButton.vue'
 import { LORE_KINDS, sharedLore, useCampaigns, type Campaign, type LoreEntry, type LoreKind } from '@/logic/campaign/campaigns'
 import { newId } from '@/logic/character/character'
 
@@ -112,7 +113,7 @@ function deleteEntry() {
     </div>
 
     <div class="row between wrap">
-      <button type="submit" class="primary" :disabled="!draft.name.trim() || !unsaved">Save</button>
+      <SaveButton :why="saveProblem(draft.name, unsaved)" />
       <button type="button" class="danger" @click="deleteEntry">{{ saved ? 'Delete' : 'Discard' }}</button>
     </div>
   </form>

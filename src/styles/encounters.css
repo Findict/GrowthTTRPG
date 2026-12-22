@@ -77,6 +77,13 @@ ul.creature-notes {
   align-items: end;
 }
 
+input.enemy-name {
+  flex: 1;
+  min-width: 10rem;
+  max-width: 18rem;
+  font-weight: 700;
+}
+
 .personality {
   margin: 0;
   padding: 0.3rem 0.55rem;

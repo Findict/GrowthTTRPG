@@ -5,7 +5,7 @@ Each proficiency goes from **0 to 20**. This is a starting list: add, merge and 
 What they're used for:
 - **Weapons**: your weapon proficiency unlocks the actions on that kind of weapon card, e.g. Swords 4 unlocks a short sword's heavy attack. With 0 you can't use it at all. See [[Weapons]].
 - **Checks**: you can be asked to make a [[Checks|check]] on any proficiency.
-- **Spells**: each spell needs certain proficiencies, e.g. Fireball needs Fire magic 4. See [[_Magic#Spells|Spells]].
+- **Spells**: each spell needs certain proficiencies, e.g. Fireball needs Fire magic 4 (and Blue magic 4, a [[Stats#Magic values|magic value]]). See [[_Magic#Spells|Spells]].
 # Starting values
 Every proficiency starts at **0**.
 1. Your [[_Humanoid Species|species]] sets your starting values, e.g. Werekoy start with Swimming 5. See each species' note.

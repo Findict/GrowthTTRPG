@@ -5,8 +5,9 @@ import { MAGIC_NAMES } from '@/data/magic'
 import { MAGIC_PROFICIENCIES } from '@/data/proficiencies'
 import { describeCasting, describeNeeds, type Holdings, missingNeeds, SPELL_GROUPS, spellEdge } from '@/data/spells'
 import { TRAITS } from '@/data/traits'
+import type { EntryId, Spell } from '@/types'
 
-const held = defineModel<string[]>({ required: true })
+const held = defineModel<EntryId<'spells'>[]>({ required: true })
 const props = defineProps<{
   /** How many spells the character can hold: half their levels, rounded down. */
   slots: number
@@ -21,20 +22,14 @@ const magicTraits = computed(() =>
   ),
 )
 
-function missing(name: string) {
-  const spell = SPELL_GROUPS.flatMap((g) => g.spells).find((s) => s.name === name)
-  return spell ? missingNeeds(spell, props.holdings) : []
-}
-
-/** Spells held back at character creation: they can only be learned in play. */
-const heldBack = (name: string) => SPELL_GROUPS.some((g) => g.spells.some((s) => s.name === name && !s.start))
+const missing = (spell: Spell) => missingNeeds(spell, props.holdings)
 
 /**
  * You can take any spell off. You can add one when there's room, you have what it needs, and it can be picked at
- * character creation.
+ * character creation: others can only be learned in play.
  */
-function canAdd(name: string): boolean {
-  return held.value.length < props.slots && missing(name).length === 0 && !heldBack(name)
+function canAdd(spell: Spell): boolean {
+  return held.value.length < props.slots && missing(spell).length === 0 && spell.start
 }
 
 // Like proficiencies: only what you can use, unless you ask for all.
@@ -45,14 +40,14 @@ const groups = computed(() =>
     name: group.name,
     spells: group.spells.filter(
       (spell) =>
-        held.value.includes(spell.name) || (spell.start && (showAll.value || missing(spell.name).length === 0)),
+        held.value.includes(spell.id) || (spell.start && (showAll.value || missing(spell).length === 0)),
     ),
   })).filter((group) => group.spells.length > 0),
 )
 
-function toggle(name: string) {
-  if (held.value.includes(name)) held.value = held.value.filter((n) => n !== name)
-  else if (canAdd(name)) held.value = [...held.value, name]
+function toggle(spell: Spell) {
+  if (held.value.includes(spell.id)) held.value = held.value.filter((id) => id !== spell.id)
+  else if (canAdd(spell)) held.value = [...held.value, spell.id]
 }
 </script>
 
@@ -71,13 +66,12 @@ function toggle(name: string) {
         you know and have prepared: more can be learned in downtime.
       </p>
       <p>
-        Each spell needs certain proficiencies or magic values, e.g. Fireball needs Fire magic 4, Mend wounds needs
-        Green magic 3. Only spells you have the needs for are listed.
+        Each spell needs certain proficiencies, and a magic value of at least its cost: Fireball costs 4 blue, and needs
+        Fire magic 4 and Blue magic 4. Only spells you have the needs for are listed.
       </p>
       <p><strong>Show all</strong> also lists the rest, with what you're missing.</p>
       <p>
-        Casting costs charge in the spell's colour: Fireball costs 4 blue. You charge up by spending energy dice in a
-        fight, up to your magic value in that colour.
+        Casting takes charge, which you build up with energy dice. You can hold at most your magic value in each colour.
       </p>
       <p>Prepared spells are changed once a day, at the end of the day, or in downtime for a time unit.</p>
     </HelpButton>
@@ -93,20 +87,18 @@ function toggle(name: string) {
     <div v-for="group in groups" :key="group.name">
       <h3>{{ group.name }}</h3>
       <ul class="trait-grid">
-        <li v-for="spell in group.spells" :key="spell.name">
+        <li v-for="spell in group.spells" :key="spell.id">
           <button
             class="trait spell"
-            :class="[spellEdge(spell), { selected: held.includes(spell.name), locked: missing(spell.name).length > 0 }]"
-            :disabled="!held.includes(spell.name) && !canAdd(spell.name)"
-            @click="toggle(spell.name)"
+            :class="[spellEdge(spell), { selected: held.includes(spell.id), locked: missing(spell).length > 0 }]"
+            :disabled="!held.includes(spell.id) && !canAdd(spell)"
+            @click="toggle(spell)"
           >
             <strong>{{ spell.name }}</strong>
             <em>{{ spell.description }}</em>
             <span class="small needs">Needs {{ describeNeeds(spell) }}</span>
             <span class="small needs">Casting: {{ describeCasting(spell) }}</span>
-            <span v-if="missing(spell.name).length" class="small error">
-              Missing: {{ missing(spell.name).join(', ') }}
-            </span>
+            <span v-if="missing(spell).length" class="small error">Missing: {{ missing(spell).join(', ') }}</span>
           </button>
         </li>
       </ul>

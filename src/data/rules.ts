@@ -1,3 +1,4 @@
+import { idFromName } from './ids'
 import type { DieSize, TraitRarity } from '@/types'
 
 // Numbers from the rules notes (Documentation/Rules).
@@ -8,7 +9,28 @@ export const DIE_SIZES: DieSize[] = [4, 6, 8, 10, 12]
 /** Levels a die costs: a d4 is 1, every step up is 1 more. */
 export const DIE_COST: Record<DieSize, number> = { 4: 1, 6: 2, 8: 3, 10: 4, 12: 5 }
 
-export const MAX_DICE = 6
+/** The level each die can be had from: the first at 1, the second at 2, the third at 5 (Rules/Characters/Levels). */
+export const DICE_FROM_LEVEL = [1, 2, 5, 9, 14, 20]
+export const MAX_DICE = DICE_FROM_LEVEL.length
+
+/** The most energy dice a character or creature of this level can have. Dice from traits come on top. */
+export function maxDiceFor(levels: number): number {
+  return DICE_FROM_LEVEL.filter((from) => levels >= from).length
+}
+
+/** What's wrong with having this many dice at this level: null when it's fine. */
+export function tooManyDice(count: number, levels: number): string | null {
+  const max = maxDiceFor(levels)
+  if (count <= max) return null
+  const from = count <= MAX_DICE ? `${count} dice need level ${DICE_FROM_LEVEL[count - 1]}` : `${MAX_DICE} dice is the most`
+  return `Too many dice for level ${levels}: ${max} at most (${from})`
+}
+
+/** Levels the dice cost together. */
+export function diceCost(dice: readonly DieSize[]): number {
+  return dice.reduce((sum, die) => sum + (DIE_COST[die] ?? 0), 0)
+}
+
 export const MIN_LEVELS = 1
 export const MAX_LEVELS = 30
 /** A normal campaign starts at 2. */
@@ -26,6 +48,11 @@ export function spellSlotsFor(levels: number): number {
   return Math.floor(levels / 2)
 }
 
+/** Goes onto the d20 of a saving throw against a spell, next to the charge it uses: the more it costs, the harder to resist. */
+export function saveDifficultyFor(cost: number): number {
+  return cost >= 9 ? -6 : cost >= 5 ? -8 : -10
+}
+
 /**
  * Time units a spell takes to learn, when its entry doesn't say: about 1.75 × its charge cost, and at least 2. The
  * game's spells all say: these are a first draft.
@@ -41,8 +68,11 @@ export const MINUTES_PER_TIME_UNIT = 15
 
 /** A tutor must be this many levels better than you in the proficiency. */
 export const TUTOR_GAP = 3
-/** Traits that make the gap smaller. */
-export const TUTOR_GAP_TRAITS: Record<string, number> = { 'Good Student': 2, 'Gifted Talent': 1 }
+/** Traits that make the gap smaller, by their id: these had these names when they got them. */
+export const TUTOR_GAP_TRAITS: Record<string, number> = {
+  [idFromName('traits', 'Good Student')]: 2,
+  [idFromName('traits', 'Gifted Talent')]: 1,
+}
 
 /** Training or being tutored: your energy dice count this many times when you pass the check, and once if not. */
 export const TRAINING_PASSED = 3
@@ -59,14 +89,6 @@ export const INCAPACITATED_OVER = 20
 export const KILLING_BLOW_FROM = 20
 /** A severe wound's severity: overkill + their roll, divided by this, rounded down. */
 export const SEVERITY_DIVISOR = 4
-
-/** Medical kits make Medicine checks easier by their number (Rules/Equipment/Medical Kits). */
-export const MEDICAL_KITS: { name: string; easier: number }[] = [
-  { name: 'No kit', easier: 0 },
-  { name: 'Primitive kit', easier: 3 },
-  { name: 'Advanced kit', easier: 6 },
-  { name: 'Professional kit', easier: 10 },
-]
 
 // How players get their traits at character creation: the draft modes (logic/rulesets/traitRules), and their defaults.
 // Each is a campaign setting (Rules/Characters/Character Creation/_Character Creation#Traits).

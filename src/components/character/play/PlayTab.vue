@@ -3,63 +3,139 @@
 // Kept apart from the rest on purpose, styles included, so it's easy to change or take out:
 // to remove it, delete this file, logic/character/playState.ts and the lines marked "Play tab (draft)" in CharacterSheet.vue.
 // (logic/character/wounds.ts and logic/character/magic.ts are the health, wounds and casting rules: they can stay.)
-import { computed, nextTick, ref, watch } from 'vue'
+// This turn, and everything that happens to the character in it, is in logic/character/play.ts: the GM can change it too.
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
 import InfoTip from '@/components/shared/InfoTip.vue'
 import MagicDiamond from '@/components/character/MagicDiamond.vue'
 import SourceList from '@/components/shared/SourceList.vue'
+import KitPicker from '@/components/character/KitPicker.vue'
+import IncomingAttacks from './IncomingAttacks.vue'
+import SavingThrow from '@/components/shared/SavingThrow.vue'
 import { MAGIC_VALUES, magicOf, spellColor } from '@/data/magic'
 import { PROFICIENCY_GROUPS } from '@/data/proficiencies'
-import { INCAPACITATED_OVER, KILLING_BLOW_FROM, MEDICAL_KITS, SEVERITY_DIVISOR, WOUND_BASE } from '@/data/rules'
-import { describeCasting, describeNeeds, missingNeeds, spellEdge } from '@/data/spells'
-import { findCard, isUnarmed, nextUnlock, unlockedActions } from '@/data/weapons'
+import { INCAPACITATED_OVER, KILLING_BLOW_FROM } from '@/data/rules'
+import { idFromName } from '@/data/ids'
+import { describeCasting, describeNeeds, missingNeeds, saveModifier, signed, spellEdge } from '@/data/spells'
+import { ammoOf, findCard, isUnarmed, nextUnlock, unlockedActions } from '@/data/weapons'
 import { equippedCards, withLevels } from '@/logic/character/character'
+import { countOf, kitsOf, takeThing, usedKits } from '@/logic/character/inventory'
+import { changeCharacter } from '@/logic/character/storage'
 import { balanceColumns, useColumnCount } from '@/logic/shared/columns'
 import { describeDice, describeRoll } from '@/logic/character/dice'
-import { addCharge, concentrationHit, type HeldSpell, type MagicState } from '@/logic/character/magic'
-import { useCondition, useMagic, useWeaponState, type WeaponState } from '@/logic/character/playState'
+import { addCharge, concentrationHit, type HeldSpell } from '@/logic/character/magic'
+import { payOptions, shortText, targetOf, unspentOf } from '@/logic/character/paying'
+import {
+  adjustHealth,
+  aimedText,
+  backUpHealth,
+  CHECK,
+  closingName,
+  combatOver,
+  constitutionCheck,
+  fullHealth,
+  healBy,
+  heldName,
+  hitsMore,
+  isClosed,
+  killingBlow,
+  log,
+  openDamage,
+  openWounds,
+  outcomeText,
+  playShown,
+  record,
+  removeSevere,
+  snap,
+  STATE_LABELS,
+  stopsAttack,
+  strikeText,
+  syncLockedDice,
+  takeAttack,
+  takeHealing,
+  usePlay,
+  type Strike,
+  type TurnEntry,
+} from '@/logic/character/play'
+import { useWeaponState, type WeaponState } from '@/logic/character/playState'
+import {
+  aim,
+  attacksOn,
+  fightOf,
+  mustWait,
+  othersOf,
+  passTurn,
+  rollTurn,
+  stopAttack,
+  takeBack,
+  treat,
+  type Attack,
+  type PartyFighter,
+} from '@/logic/lobby/lobby'
 import {
   describeCheck,
-  endCombat,
-  healWound,
   hitOutcome,
   bleedingOut,
-  closeByThemselves,
   inDanger,
   rollCheck,
   stateOf,
-  takeHit,
-  type CheckResult,
-  type Condition,
-  type ConditionState,
-  type HitOutcome,
   type SevereWound,
 } from '@/logic/character/wounds'
+
 import type {
   ActionType,
   Character,
   CharacterSheet,
+  EntryId,
+  Item,
   MagicColor,
   MagicName,
   Proficiency,
-  RolledDie,
   RollRequirement,
   Spell,
 } from '@/types'
 
-const props = defineProps<{
-  character: Character
-  sheet: CharacterSheet
-  /** This turn's dice. The same as on the Equipment tab: a die spent here is spent there too. */
-  rolled: RolledDie[]
-  opponentRoll: number | null
-}>()
+const props = defineProps<{ character: Character; sheet: CharacterSheet }>()
 
-const emit = defineEmits<{ roll: []; 'update:opponentRoll': [value: number | null] }>()
+// ---------- Health, magic and this turn: in logic/character/play, rules in logic/character/wounds and magic ----------
 
-// ---------- Health and wounds: saved in the browser (logic/character/playState), rules in logic/character/wounds ----------
+const play = usePlay(props.character.id, props.sheet.health)
+const { condition, magic, turn } = play
 
-const condition = useCondition(props.character.id, props.sheet.health)
+/** This turn's dice. The same as on the Equipment tab: a die spent here is spent there too. */
+const rolled = computed(() => turn.rolled)
+const opponentRoll = computed(() => turn.theirRoll)
+const turnLog = computed(() => turn.log)
+
+function roll() {
+  rollTurn(props.character, props.sheet)
+}
+/** The GM's fight they're in: the GM starts each turn, and the dice are rolled once in it. */
+const fight = computed(() => fightOf(props.character.id))
+const mustRoll = computed(() => fight.value !== null && turn.rolled.length === 0 && state.value !== 'dead')
+
+/** Who has the initiative, and what that means for this character. Null: not in the GM's fight, or not able to act. */
+const initiative = computed<{ text: string; tone: 'ours' | 'theirs' | 'counter' } | null>(() => {
+  const now = fight.value
+  if (!now || state.value === 'incapacitated' || state.value === 'dead') return null
+  if (now.over) return { text: 'Both sides are done', tone: 'theirs' }
+  if (now.initiative.side === 'players')
+    return passed.value ? { text: 'You passed', tone: 'theirs' } : { text: 'Your side has the initiative', tone: 'ours' }
+  if (turn.mayCounter) return { text: 'You can attack back, with one action', tone: 'counter' }
+  return { text: 'The enemies have the initiative', tone: 'theirs' }
+})
+const passed = computed(() => turn.passedAt !== null && turn.passedAt === fight.value?.initiative.nth)
+/** The enemies have the initiative: only reactions, until it moves or there's an attack to answer. */
+const waits = computed(() => mustWait(play))
+
+// While this tab is on screen, an enemy's attack shows here instead of above it (components/lobby/PlayerLobbyBar).
+playShown.id = props.character.id
+onActivated(() => (playShown.id = props.character.id))
+const notShown = () => {
+  if (playShown.id === props.character.id) playShown.id = null
+}
+onDeactivated(notShown)
+onBeforeUnmount(notShown)
 
 // After an edit lowers your health, you can't have more than that.
 watch(
@@ -76,12 +152,7 @@ const isDown = computed(() => state.value === 'down' || state.value === 'incapac
 /** Incapacitated with a wound over 20: a killing blow can land, and actively hurting means a Constitution check. */
 const danger = computed(() => inDanger(condition))
 const medicine = computed(() => props.sheet.proficiencies.Medicine ?? 0)
-/** Back up with as much health as your Constitution (no more than your health). */
-const backUpWith = computed(() => Math.min(props.sheet.stats.Constitution, props.sheet.health))
-
-// ---------- Magic: charge and held spells, saved in the browser too (Rules/Combat/Casting Spells) ----------
-
-const magic = useMagic(props.character.id)
+const backUpWith = computed(() => backUpHealth(props.sheet))
 
 /** The most charge you can hold in a colour: that magic value. */
 const chargeMax = (color: MagicColor) => props.sheet.magic[magicOf(color).name] ?? 0
@@ -117,6 +188,10 @@ interface Ability {
   effect: string
   /** What it deals when it hits: the card's or the spell's number. */
   damage?: number
+  /** Aimed at someone: it deals damage, has to be resisted, or does something to them, like Hook. */
+  aimed?: boolean
+  /** What it uses up from the inventory, e.g. an arrow. */
+  ammo?: { item: Item; count: number }
   /** Why it can't be used at all, e.g. a spell you no longer have the magic for. */
   cant?: string
   /** The roll has to be hit exactly: more doesn't count (a dodge). */
@@ -125,8 +200,10 @@ interface Ability {
   wound?: SevereWound
   /** Charging this colour: like Move, any die will do. */
   charge?: MagicColor
-  /** Casting this spell: it costs charge, not dice. A concentration spell also locks a die. */
+  /** Casting this spell, with charge. A concentration spell also locks a die. */
   spell?: Spell
+  /** Treating this character's wound: someone else in the lobby. */
+  patient?: PartyFighter
   /** Sheathing, drawing or picking up your weapon: where it is afterwards. */
   weapon?: WeaponState
 }
@@ -175,14 +252,28 @@ const TREAT: Ability = {
   effect:
     "A Medicine check with any die, on someone who's down or incapacitated: pass, and their wound goes down by what it shows.",
 }
-const MEDICINE_CHECKS = [RECOVER.key, TREAT.key]
+const isMedicine = (key: string) => key === RECOVER.key || key.startsWith(TREAT.key)
+
+/** In a lobby: one for each of the others with a wound, to pick whose to treat. */
+const treatAbilities = computed<Ability[]>(() => {
+  const others = othersOf(props.character.id)
+  if (!others) return [TREAT]
+  const wounded = others.filter((other) => other.state === 'down' || other.state === 'incapacitated')
+  if (wounded.length === 0) return [{ ...TREAT, cant: 'Nobody else is down' }]
+  return wounded.map((patient) => ({
+    ...TREAT,
+    key: `${TREAT.key}/${patient.characterId}`,
+    name: `Treat ${patient.name}: wound ${patient.wound}`,
+    patient,
+  }))
+})
 
 /** Each severe wound: every turn, its own dice adding up to at least its severity, or it deals damage. */
 const woundAbilities = computed(() =>
   condition.severe.map(
-    (wound, n): Ability => ({
+    (wound): Ability => ({
       key: `wound/${wound.id}`,
-      name: condition.severe.length > 1 ? `Keep wound ${n + 1} closed` : 'Keep your wound closed',
+      name: closingName(condition, wound),
       type: 'action',
       source: 'Severe wound',
       roll: { dice: 'combined', min: wound.severity },
@@ -202,8 +293,8 @@ const weaponState = useWeaponState(props.character.id)
 /** The weapon card picked: null when that's no weapon, your fists already. */
 const ownWeapon = computed(() => (isUnarmed(props.character.weapon) ? null : findCard(props.character.weapon)))
 
-/** The trait that makes drawing a sheathed weapon free. */
-const QUICK_DRAW = 'Quick Draw'
+/** The trait that makes drawing a sheathed weapon free: it had this name when it got its id. */
+const QUICK_DRAW = idFromName('traits', 'Quick Draw')
 const quickDraw = computed(() => props.character.traits.includes(QUICK_DRAW))
 
 /** What you fight with now: your fists while your weapon is dropped (with your shield) or sheathed (without). */
@@ -243,14 +334,15 @@ const weaponAbilities = computed<Ability[]>(() => {
 function moveWeapon(to: WeaponState, name: string) {
   const weaponBefore = weaponState.value
   weaponState.value = to
-  turnLog.value = [...turnLog.value, { key: `weapon/${to}`, name, dice: [], ability: false, weaponBefore }]
+  log(turn, { key: `weapon/${to}`, name, dice: [], ability: false, weaponBefore })
 }
 
 /** Only the actions your proficiency unlocks (Rules/Equipment/Weapons#Unlocking actions), each with its damage. */
 const cardAbilities = computed<Ability[]>(() =>
-  cards.value.flatMap(({ card, level }) =>
-    unlockedActions(card, level).map((action) => ({
-      key: `${card.name}/${action.name}`,
+  cards.value.flatMap(({ card, level }) => {
+    const item = ammoOf(card)
+    return unlockedActions(card, level).map((action) => ({
+      key: `${card.id}/${action.name}`,
       name: action.name,
       type: action.type,
       source: card.name,
@@ -258,17 +350,31 @@ const cardAbilities = computed<Ability[]>(() =>
       perTurn: action.perTurn,
       effect: action.effect,
       damage: action.damage ?? undefined,
-    })),
-  ),
+      ammo: item && action.ammo > 0 ? { item, count: action.ammo } : undefined,
+      aimed: action.damage !== null || (action.type === 'action' && /\b(they|them|their)\b/i.test(action.effect)),
+    }))
+  }),
 )
 
-/** Under the abilities: how much of each card is unlocked, and what's next. */
+const howMany = (item: Item) => countOf(props.character, { kind: 'items', id: item.id })
+/** "Needs 2 × Arrow: you have 1", or null when they have enough. */
+function shortOf({ ammo }: Ability): string | null {
+  if (!ammo) return null
+  const have = howMany(ammo.item)
+  return have < ammo.count ? `Needs ${ammo.count} × ${ammo.item.name}: you have ${have}` : null
+}
+
+/** Under the abilities: how much of each card is unlocked, what's next, and how many arrows are left. */
 const cardNotes = computed(() =>
   cards.value.map(({ card, level }) => {
     if (level === 0) return `${card.proficiency} 0: you can't use your ${card.name} yet.`
     const next = nextUnlock(card, level)
-    const open = `${card.name}: ${unlockedActions(card, level).length} of ${card.actions.length} actions at ${card.proficiency} ${level}`
-    return next ? `${open}. Next: ${next.name}, at ${next.unlock}.` : `${open}.`
+    const ammo = ammoOf(card)
+    return [
+      `${card.name}: ${unlockedActions(card, level).length} of ${card.actions.length} actions at ${card.proficiency} ${level}.`,
+      next ? `Next: ${next.name}, at ${next.unlock}.` : '',
+      ammo ? `${howMany(ammo)} × ${ammo.name} left.` : '',
+    ].filter(Boolean).join(' ')
   }),
 )
 
@@ -287,18 +393,19 @@ const chargeAbilities = computed(() =>
   ),
 )
 
-/** Casting each spell you hold. */
+/** Casting each spell you hold: with charge, each once per turn. */
 const spellAbilities = computed(() =>
   props.sheet.spells.map((spell): Ability => {
     const missing = missingNeeds(spell, props.sheet)
     return {
-      key: `spell/${spell.name}`,
+      key: `spell/${spell.id}`,
       name: spell.name,
       type: 'action',
       source: spell.group,
-      perTurn: 'unlimited',
+      perTurn: 1,
       effect: spell.description,
       damage: spell.damage ?? undefined,
+      aimed: spell.damage !== null || spell.save !== null,
       spell,
       cant: missing.length ? `Missing ${missing.join(', ')}` : undefined,
     }
@@ -310,7 +417,12 @@ const columns = computed(() => [
     title: 'Actions',
     icon: '➡️',
     hint: 'Something you do',
-    abilities: [...cardAbilities.value.filter((a) => a.type === 'action'), MOVE, TREAT, ...weaponAbilities.value],
+    abilities: [
+      ...cardAbilities.value.filter((a) => a.type === 'action'),
+      MOVE,
+      ...treatAbilities.value,
+      ...weaponAbilities.value,
+    ],
   },
   {
     title: 'Reactions',
@@ -322,7 +434,7 @@ const columns = computed(() => [
   {
     title: 'Magic',
     icon: '✨',
-    hint: 'Charging up, and casting spells with the charge',
+    hint: 'Charging up, and casting spells',
     abilities: [...chargeAbilities.value, ...spellAbilities.value],
   },
   // Only while you're down or have severe wounds
@@ -336,110 +448,9 @@ const columns = computed(() => [
 
 // ---------- This turn: dice left, uses per ability, and what was used ----------
 
-/** Times each ability was used this turn, by key. */
-const uses = ref<Record<string, number>>({})
-
-/** Something used or something that happened this turn: an ability, a hit, a heal. */
-interface TurnEntry {
-  key: string
-  name: string
-  /**
-   * The dice it took, by index. None for what happened to you, like a hit.
-   * The list doesn't show a spell's locked die: its number changes.
-   */
-  dice: number[]
-  /** An ability: Undo gives the use back too. */
-  ability: boolean
-  /** What came of it, in short for this turn's list, e.g. "passed, wound 13 → 9". */
-  note?: string
-  /** The whole result, shown under Health, e.g. the check's roll. */
-  detail?: string
-  /** A d20 check made for it. */
-  check?: CheckResult
-  /** Health and wounds before, when it changed them: Undo puts them back. */
-  before?: Condition
-  /** Charge and held spells before, when it changed them: Undo puts them back. */
-  magicBefore?: MagicState
-  /** Where your weapon was, when it moved it: Undo puts it back. */
-  weaponBefore?: WeaponState
-}
-const turnLog = ref<TurnEntry[]>([])
-
-/** A wound over 20 and actively hurting when the turn started: a Constitution check is due (see Health). */
-const saveDue = ref(false)
-
-/**
- * The severe wounds you had when this turn started: each deals damage now, unless it's kept closed.
- * One you get later in the turn starts on your next turn. (Opening the tab mid-turn: the ones you have.)
- */
-const dueIds = ref<number[]>(props.rolled.length ? condition.severe.map((wound) => wound.id) : [])
-
-// A new roll (here or on the Equipment tab) starts a new turn.
-watch(
-  () => props.rolled,
-  () => {
-    uses.value = {}
-    turnLog.value = []
-    // Held spells keep their dice: those are out of this turn's roll.
-    lockHeldDice()
-    saveDue.value = bleedingOut(condition) && condition.hurting
-    dueIds.value = state.value === 'dead' ? [] : condition.severe.map((wound) => wound.id)
-    // Incapacitated: the dice keep severe wounds closed by themselves, the body trying to save itself.
-    if (state.value === 'incapacitated') {
-      for (const closing of closeByThemselves(unspent.value, condition.severe)) {
-        const ability = woundAbilities.value.find((a) => a.wound?.id === closing.wound.id)
-        if (ability) spend(ability, closing.dice, 'by itself')
-      }
-    }
-  },
-)
-
-const unspent = computed(() =>
-  props.rolled.map((die, index) => ({ index, value: die.value, spent: die.spent })).filter((die) => !die.spent),
-)
-
-/** The number a roll has to reach, or null while it depends on their roll and that isn't known. */
-function targetOf(roll: RollRequirement): number | null {
-  if (roll.opponentPlus === undefined) return roll.min ?? null
-  return props.opponentRoll === null ? null : props.opponentRoll + roll.opponentPlus
-}
-
-/**
- * Every way to pay for a roll with the dice left. Each way is a list of dice, by index.
- * One die: each die that reaches it. Added together: each set of dice that reaches it with no die to spare
- * (paying 2 + 3 + 6 for a 4+ isn't offered). Exact (a dodge): each set that hits it exactly.
- * Dice showing the same numbers count as one way. Cheapest first: the smallest total, then the fewest dice.
- * `usable`: every die that could take part, including the ones left out as the same as another.
- */
-function payOptions(roll: RollRequirement, target: number, exact = false): { options: number[][]; usable: number[] } {
-  const dice = unspent.value
-  const pays = (total: number) => (exact ? total === target : total >= target)
-  const found: { total: number; picked: { index: number; value: number }[] }[] = []
-  if (roll.dice === 'single') {
-    for (const die of dice) if (pays(die.value)) found.push({ total: die.value, picked: [die] })
-  } else {
-    for (let mask = 1; mask < 1 << dice.length; mask++) {
-      const picked = dice.filter((_, i) => mask & (1 << i))
-      const total = picked.reduce((sum, die) => sum + die.value, 0)
-      if (!pays(total)) continue
-      // A die to spare: it still pays without its lowest die.
-      if (!exact && picked.length > 1 && pays(total - Math.min(...picked.map((die) => die.value)))) continue
-      found.push({ total, picked })
-    }
-  }
-  const usable = [...new Set(found.flatMap((way) => way.picked.map((die) => die.index)))]
-  const seen = new Set<string>()
-  const options = found
-    .sort((a, b) => a.total - b.total || a.picked.length - b.picked.length)
-    .filter((way) => {
-      const values = way.picked.map((die) => die.value).sort((a, b) => b - a).join('+')
-      if (seen.has(values)) return false
-      seen.add(values)
-      return true
-    })
-    .map((way) => way.picked.map((die) => die.index))
-  return { options, usable }
-}
+const unspent = computed(() => unspentOf(turn.rolled))
+const rollTarget = (roll: RollRequirement) => targetOf(roll, turn.theirRoll)
+const isDue = (wound: SevereWound) => turn.dueIds.includes(wound.id)
 
 type Status =
   /** `options`: the ways to pay (one: used straight away; more: you pick). `usable`: every die that could pay. */
@@ -452,11 +463,6 @@ type Status =
   | { kind: 'not-rolled' }
   | { kind: 'cant'; text: string }
   | { kind: 'undecided' }
-
-function shortText(roll: RollRequirement, target: number, exact: boolean): string {
-  if (exact) return roll.dice === 'single' ? `Needs exactly ${target} on one die` : `Can't make exactly ${target}`
-  return roll.dice === 'single' ? `Needs a ${target}+ on one die` : `Needs ${target} in total`
-}
 
 /** Why your health stops you from using it right now, or null. Down: only moving, recovering and severe wounds. */
 function blockedBy(ability: Ability): string | null {
@@ -475,20 +481,18 @@ function blockedBy(ability: Ability): string | null {
 function statusOf(ability: Ability): Status {
   if (ability.cant) return { kind: 'cant', text: ability.cant }
   // Closed: also when the dice did it by themselves, while incapacitated.
-  if (ability.wound && props.rolled.length && isClosed(ability.wound)) {
+  if (ability.wound && turn.rolled.length && isClosed(turn, ability.wound)) {
     return { kind: 'done', text: state.value === 'incapacitated' ? 'Closed by itself' : 'Closed for this turn' }
   }
   const blocked = blockedBy(ability)
   if (blocked) return { kind: 'cant', text: blocked }
-  if (MEDICINE_CHECKS.includes(ability.key) && medicine.value <= 0) return { kind: 'cant', text: "Medicine 0: you can't" }
-  // A severe wound you got this turn: it starts next turn. Took its damage instead: too late to close it.
-  if (ability.wound && props.rolled.length && !isClosed(ability.wound)) {
-    if (!dueIds.value.includes(ability.wound.id)) return { kind: 'used', text: 'Starts next turn' }
-    if (openDamageTaken.value) return { kind: 'used', text: 'Took its damage this turn' }
-  }
+  if (waits.value && ability.type === 'action') return { kind: 'cant', text: 'The enemies have the initiative' }
+  if (isMedicine(ability.key) && medicine.value <= 0) return { kind: 'cant', text: "Medicine 0: you can't" }
+  // A severe wound you got this turn: it starts next turn.
+  if (ability.wound && turn.rolled.length && !isDue(ability.wound)) return { kind: 'used', text: 'Starts next turn' }
   // Charging: any die will do, like Move, until that colour is full.
   if (ability.charge) {
-    if (props.rolled.length === 0) return { kind: 'not-rolled' }
+    if (turn.rolled.length === 0) return { kind: 'not-rolled' }
     if (magic.charge[ability.charge] >= chargeMax(ability.charge)) return { kind: 'used', text: 'Full' }
     if (unspent.value.length === 0) return { kind: 'short', text: 'No dice left' }
     const each = unspent.value.map((die) => [die.index])
@@ -497,46 +501,45 @@ function statusOf(ability: Ability): Status {
   if (ability.spell) return castStatus(ability.spell)
   // Move: any die will do, and you pick which (see the Move card).
   if (ability.key === MOVE.key) {
-    if (props.rolled.length === 0) return { kind: 'not-rolled' }
+    if (turn.rolled.length === 0) return { kind: 'not-rolled' }
     if (unspent.value.length === 0) return { kind: 'short', text: 'No dice left' }
     const each = unspent.value.map((die) => [die.index])
     return { kind: 'ready', options: each, usable: each.flat(), left: null }
   }
   if (!ability.roll) return { kind: 'undecided' }
-  if (props.rolled.length === 0) return { kind: 'not-rolled' }
-  const left = ability.perTurn === 'unlimited' ? null : ability.perTurn - (uses.value[ability.key] ?? 0)
+  if (turn.rolled.length === 0) return { kind: 'not-rolled' }
+  const left = ability.perTurn === 'unlimited' ? null : ability.perTurn - (turn.uses[ability.key] ?? 0)
   if (left !== null && left <= 0) {
     return ability.wound
       ? { kind: 'done', text: 'Closed for this turn' }
       : { kind: 'used', text: `Used ${ability.perTurn}× this turn` }
   }
-  const target = targetOf(ability.roll)
+  const lacks = shortOf(ability)
+  if (lacks) return { kind: 'cant', text: lacks }
+  const target = rollTarget(ability.roll)
   if (target === null) return { kind: 'their-roll' }
-  const { options, usable } = payOptions(ability.roll, target, ability.exact)
+  const { options, usable } = payOptions(unspent.value, ability.roll, target, ability.exact)
   if (options.length === 0) return { kind: 'short', text: shortText(ability.roll, target, ability.exact ?? false) }
   return { kind: 'ready', options, usable, left }
 }
 
 /**
- * Casting: a ➡️ action that costs charge, not dice, as often as the charge lasts.
- * A concentration spell also locks an unspent die: each number you could lock is a way, lowest first.
+ * Casting: a ➡️ action, once per turn for each spell. It takes its cost in charge, and no dice; a concentration spell
+ * also locks one of the dice you have left, of your choice.
  */
 function castStatus(spell: Spell): Status {
-  if (spell.concentration && magic.held.some((held) => held.spell === spell.name)) {
+  if (spell.concentration && magic.held.some((held) => held.spell === spell.id)) {
     return { kind: 'used', text: 'Holding it' }
   }
-  if (props.rolled.length === 0) return { kind: 'not-rolled' }
+  if (turn.uses[`spell/${spell.id}`]) return { kind: 'used', text: 'Cast this turn' }
   const color = spellColor(spell)
-  const have = magic.charge[color]
-  if (have < spell.cost) return { kind: 'short', text: `Needs ${spell.cost} ${color} charge: you have ${have}` }
+  const charge = magic.charge[color]
+  if (charge < spell.cost) return { kind: 'short', text: `Costs ${spell.cost} ${color} charge: you have ${charge}` }
   if (!spell.concentration) return { kind: 'ready', options: [[]], usable: [], left: null }
-  if (unspent.value.length === 0) return { kind: 'short', text: 'Needs a die to lock' }
-  const seen = new Set<number>()
-  const options = [...unspent.value]
-    .sort((a, b) => a.value - b.value)
-    .filter((die) => !seen.has(die.value) && seen.add(die.value))
-    .map((die) => [die.index])
-  return { kind: 'ready', options, usable: unspent.value.map((die) => die.index), left: null }
+  if (rolled.value.length === 0) return { kind: 'not-rolled' }
+  const { options, usable } = payOptions(unspent.value, { dice: 'single' }, 1)
+  if (options.length === 0) return { kind: 'short', text: 'No die left to lock for it' }
+  return { kind: 'ready', options, usable, left: null }
 }
 
 const statuses = computed(() => {
@@ -549,7 +552,7 @@ const status = (ability: Ability): Status => statuses.value[ability.key] ?? { ki
 const readyCount = (abilities: Ability[]) => abilities.filter((a) => status(a).kind === 'ready').length
 
 function diceText(indices: number[]): string {
-  return indices.map((i) => props.rolled[i]?.value ?? '?').join(' + ')
+  return indices.map((i) => turn.rolled[i]?.value ?? '?').join(' + ')
 }
 
 function statusText(ability: Ability): string {
@@ -558,11 +561,9 @@ function statusText(ability: Ability): string {
     case 'ready': {
       if (ability.key === MOVE.key || ability.charge) return 'Pick a die to add'
       if (ability.spell) {
-        const cost = `${ability.spell.cost} ${spellColor(ability.spell)}`
-        if (!ability.spell.concentration) return `Cast for ${cost} charge`
-        return s.options.length === 1
-          ? `Cast for ${cost}, locking your ${diceText(s.options[0])}`
-          : `Cast for ${cost}: pick a die to lock`
+        const uses = `Uses ${ability.spell.cost} ${spellColor(ability.spell)} charge`
+        if (!ability.spell.concentration) return uses
+        return s.options.length === 1 ? `${uses}, and locks your ${diceText(s.options[0])}` : `${uses}, and locks a die you pick`
       }
       const how = s.options.length === 1 ? `Uses ${diceText(s.options[0])}` : `Pick your dice: ${s.options.length} ways`
       // A severe wound is once a turn anyway: "1 left" says nothing.
@@ -585,13 +586,13 @@ function statusText(ability: Ability): string {
 
 function rollText(ability: Ability): string {
   if (ability.spell) {
-    return `✨ ${ability.spell.cost} ${spellColor(ability.spell)}${ability.spell.concentration ? ' + 🔒 a die' : ''}`
+    return `✨ ${ability.spell.cost} ${spellColor(ability.spell)}${ability.spell.concentration ? ' 🔒' : ''}`
   }
   if (!ability.roll) return '🎲 ?'
   if (ability.roll.dice === 'single' && ability.roll.min === 1) return '🎲 any die'
   const icon = ability.roll.dice === 'single' ? '🎲' : '🎲🎲'
   const text = ability.exact ? `${icon} exactly their roll` : describeRoll(ability.roll)
-  const target = targetOf(ability.roll)
+  const target = rollTarget(ability.roll)
   return ability.roll.opponentPlus !== undefined && target !== null ? `${text} = ${target}` : text
 }
 
@@ -623,50 +624,120 @@ const outlined = computed<{ green: number[]; orange: number[] }>(() => {
   return s.options.length === 1 ? { green: s.options[0], orange: [] } : { green: [], orange: s.usable }
 })
 
-/** `note`: what came of it, for this turn's list, e.g. "by itself". */
-function spend(ability: Ability, dice: number[], note?: string) {
-  const before = snapshot()
-  const magicBefore = snapMagic()
+function spend(ability: Ability, dice: number[]) {
+  const before = snap(condition)
+  const magicBefore = snap(magic)
+  const roll = totalOf(dice)
   for (const i of dice) {
-    const die = props.rolled[i]
+    const die = turn.rolled[i]
     if (die) die.spent = true
   }
-  uses.value = { ...uses.value, [ability.key]: (uses.value[ability.key] ?? 0) + 1 }
-  const entry: TurnEntry = { key: ability.key, name: ability.name, dice, ability: true, note }
+  turn.uses = { ...turn.uses, [ability.key]: (turn.uses[ability.key] ?? 0) + 1 }
+  const entry: Omit<TurnEntry, 'id'> = { key: ability.key, name: ability.name, dice, ability: true }
+  if (ability.type === 'action') {
+    // Without the initiative, one action to attack back. Acting also means not passing after all.
+    if (turn.mayCounter) entry.counterBefore = true
+    turn.mayCounter = false
+    turn.passedAt = null
+  }
   if (ability.charge) {
     entry.magicBefore = magicBefore
-    entry.note = chargeWith(ability.charge, totalOf(dice))
+    entry.note = chargeWith(ability.charge, roll)
   }
   if (ability.spell) {
     entry.magicBefore = magicBefore
     entry.note = cast(ability.spell, dice[0])
   }
+  if (ability.aimed) {
+    entry.strike = ability.spell ? strikeOf(ability.spell) : { roll, damage: ability.damage ?? null, save: null }
+    entry.note ??= strikeText(entry.strike)
+    entry.aiming = enemies.value.length > 0
+    entry.several = hitsMore(ability.effect)
+  }
+  if (ability.ammo) {
+    const { item, count } = ability.ammo
+    entry.usedUp = { id: item.id, count }
+    changeCharacter(props.character.id, (character) => takeThing(character, { kind: 'items', id: item.id }, count))
+  }
   if (ability.weapon) {
     entry.weaponBefore = weaponState.value
     weaponState.value = ability.weapon
   }
-  // Recover and Treat: the app rolls the Medicine check, with your medical kit.
-  if (MEDICINE_CHECKS.includes(ability.key)) {
-    const amount = totalOf(dice)
-    entry.check = rollCheck(medicine.value, condition.kit)
+  // Recover and Treat: the app rolls the Medicine check. It uses up the picked medical kit.
+  if (isMedicine(ability.key)) {
+    const used = kit.value
+    entry.check = rollCheck(medicine.value, used?.medicine ?? 0)
     const result = describeCheck(entry.check, 'Medicine')
-    const came = !entry.check.passed
-      ? ''
-      : ability.key === TREAT.key
-        ? `their wound goes down by ${amount}`
-        : healBy(amount)
-    entry.note = came ? `passed, ${came}` : 'failed'
+    let came = ''
+    if (entry.check.passed && ability.patient) {
+      const { characterId, name, wound } = ability.patient
+      entry.treatment = treat(characterId, roll)
+      entry.patient = characterId
+      came = entry.treatment ? `${name}'s wound ${wound} → ${Math.max(0, wound - roll)}` : 'but no connection to the GM'
+    } else if (entry.check.passed) {
+      came = ability.key === RECOVER.key ? healBy(condition, roll, backUpWith.value) : `their wound goes down by ${roll}`
+    }
+    if (ability.patient) entry.name = `Treat ${ability.patient.name}`
+    entry.note = came ? `passed, ${came}` : `failed, d20 ${entry.check.roll}`
     entry.detail = came ? `${result}, ${came}` : result
+    if (used) {
+      entry.usedUp = { id: used.id, count: 1 }
+      entry.note += usedKits(used)
+      entry.detail += usedKits(used)
+      changeCharacter(props.character.id, (character) => takeThing(character, { kind: 'items', id: used.id }))
+    }
     if (ability.key === RECOVER.key && entry.check.passed) entry.before = before
   }
-  turnLog.value = [...turnLog.value, entry]
+  // A reaction that stops the enemy's attack answers it: the GM is told.
+  const attack = stopsAttack(ability) ? attacks.value.find(({ id }) => id === answering.value) ?? attacks.value[0] : undefined
+  answering.value = null
+  if (attack) {
+    entry.note = [`against ${attack.from}`, entry.note].filter(Boolean).join(', ')
+    stopAttack(props.character.id, attack, entry)
+  }
+  log(turn, entry)
 }
 
-/** One way to pay: used straight away. More: opens the dialog to pick which dice. */
+// ---------- In the GM's fight: aiming at an enemy, and stopping their attacks ----------
+
+/** The enemies to aim at: the ones standing first, then the ones that are down. */
+const enemies = computed(() => {
+  const there = fight.value?.enemies.filter((enemy) => enemy.state !== 'dead') ?? []
+  return [...there.filter((enemy) => enemy.state === 'up'), ...there.filter((enemy) => enemy.state !== 'up')]
+})
+/** What's still to be aimed: an enemy each, or more for something that hits several. */
+const toAim = computed(() => turn.log.filter((entry) => entry.aiming && entry.strike))
+
+/** The enemies' attacks not answered yet. */
+const attacks = computed(() => attacksOn(props.character.id))
+/** The one a reaction is picked for. Null: the first. */
+const answering = ref<string | null>(null)
+
+/** The reactions that can stop an attack, with the dice left: for the buttons next to it. */
+function defencesFor(attack: Attack): { key: string; name: string; use: () => void }[] {
+  if (state.value !== 'up') return []
+  return [...cardAbilities.value, DODGE].filter(stopsAttack).flatMap((ability) => {
+    const used = ability.perTurn !== 'unlimited' && (turn.uses[ability.key] ?? 0) >= ability.perTurn
+    const target = ability.roll && targetOf(ability.roll, attack.roll)
+    if (used || !ability.roll || !target || shortOf(ability)) return []
+    const { options } = payOptions(unspent.value, ability.roll, target, ability.exact)
+    if (options.length === 0) return []
+    const cost = options.length === 1 ? diceText(options[0]) : `${options.length} ways`
+    return [{ key: ability.key, name: `${ability.name} (${cost})`, use: () => defend(attack, ability) }]
+  })
+}
+
+function defend(attack: Attack, ability: Ability) {
+  turn.theirRoll = attack.roll
+  answering.value = attack.id
+  use(ability)
+}
+
+/** One way to pay: used straight away. More, or a medical kit it can use up: opens the dialog to pick. */
 function use(ability: Ability) {
   const s = status(ability)
   if (s.kind !== 'ready') return
-  if (s.options.length === 1) {
+  if (s.options.length === 1 && !(isMedicine(ability.key) && kits.value.length)) {
     spend(ability, s.options[0])
     return
   }
@@ -678,10 +749,20 @@ function use(ability: Ability) {
   })
 }
 
+/** What it takes to resist a spell: "Dexterity save −6: passes on a d20 of their Dexterity + 6 or lower". */
+function saveText(spell: Spell): string {
+  const save = strikeOf(spell).save
+  if (!save) return ''
+  const { stat, modifier, half } = save
+  const upTo = modifier === 0 ? '' : modifier < 0 ? ` + ${-modifier}` : ` − ${modifier}`
+  return `${stat} save ${signed(modifier)}: passes on a d20 of their ${stat}${upTo} or lower${half ? ', for half the damage' : ''}`
+}
+
 function closePick() {
   pickDialog.value?.close()
   pickFor.value = null
   hoveredDice.value = null
+  answering.value = null
 }
 
 function pick(option: number[]) {
@@ -708,11 +789,11 @@ function keepsText(option: number[]): string {
   return rest.length ? diceText(rest) : 'nothing'
 }
 
-const totalOf = (option: number[]) => option.reduce((sum, i) => sum + (props.rolled[i]?.value ?? 0), 0)
+const totalOf = (option: number[]) => option.reduce((sum, i) => sum + (turn.rolled[i]?.value ?? 0), 0)
 
 /** Spends one die on moving further. */
 function moveWith(index: number) {
-  if (props.rolled[index]?.spent !== false) return
+  if (turn.rolled[index]?.spent !== false) return
   hoveredDice.value = null
   spend(MOVE, [index])
 }
@@ -722,43 +803,25 @@ const movementFromDice = computed(() =>
   turnLog.value
     .filter((entry) => entry.key === MOVE.key)
     .flatMap((entry) => entry.dice)
-    .reduce((sum, i) => sum + (props.rolled[i]?.value ?? 0), 0),
+    .reduce((sum, i) => sum + (turn.rolled[i]?.value ?? 0), 0),
 )
 const movementNow = computed(() => props.sheet.movement + movementFromDice.value)
 
-/** Takes back the last thing this turn: an ability's dice and use, and any change to health and wounds. */
-function undo() {
-  const last = turnLog.value.at(-1)
-  if (!last) return
-  for (const i of last.dice) {
-    const die = props.rolled[i]
-    if (die) die.spent = false
-  }
-  if (last.ability) uses.value = { ...uses.value, [last.key]: Math.max(0, (uses.value[last.key] ?? 1) - 1) }
-  if (last.before) Object.assign(condition, last.before)
-  if (last.magicBefore) {
-    Object.assign(magic, last.magicBefore)
-    syncLockedDice()
-  }
-  if (last.weaponBefore) weaponState.value = last.weaponBefore
-  turnLog.value = turnLog.value.slice(0, -1)
-}
+/**
+ * Takes back the last thing this turn: an ability's dice and use, and any change to health and wounds. Also what it did
+ * to someone else in the lobby.
+ */
+const undo = () => takeBack(play)
 
 function onTheirRoll(event: Event) {
   const value = Number((event.target as HTMLInputElement).value)
-  emit('update:opponentRoll', Number.isFinite(value) && value > 0 ? value : null)
+  turn.theirRoll = Number.isFinite(value) && value > 0 ? value : null
 }
 
 // ---------- Health: hits, wounds, recovering ----------
 
 const healthLow = computed(() => condition.health <= Math.ceil(props.sheet.health / 4))
 
-const STATE_LABELS: Record<ConditionState, string> = {
-  up: 'Fighting',
-  down: 'Down',
-  incapacitated: 'Incapacitated',
-  dead: 'Dead',
-}
 const stateLabel = computed(() => STATE_LABELS[state.value])
 
 /** "3 health, your Constitution" */
@@ -782,24 +845,9 @@ const stateText = computed(() => {
 
 /** Under the wound: what it means. */
 const woundStatText = computed(() => {
-  if (state.value !== 'incapacitated') return `over ${INCAPACITATED_OVER}: incapacitated`
+  if (state.value !== 'incapacitated') return `incapacitated above ${INCAPACITATED_OVER}`
   return danger.value ? `${KILLING_BLOW_FROM} or more: in danger` : 'out of danger'
 })
-
-/** A copy of health and wounds, for Undo. */
-const snapshot = (): Condition => JSON.parse(JSON.stringify(condition)) as Condition
-
-const KEYS = { adjust: 'event/adjust', save: 'event/save', open: 'event/open', over: 'event/over' }
-
-/** Something that happened to you, in this turn's list, so Undo can take it back. */
-function record(
-  key: string,
-  name: string,
-  before: Condition | undefined,
-  more: Pick<TurnEntry, 'note' | 'detail' | 'check' | 'magicBefore'> = {},
-) {
-  turnLog.value = [...turnLog.value, { key, name, dice: [], ability: false, before, ...more }]
-}
 
 /** The last thing that changed health or wounds: what the Undo button under Health takes back. */
 const lastChange = computed(() => {
@@ -807,46 +855,10 @@ const lastChange = computed(() => {
   return last?.before ? last : null
 })
 
-/** Takes `amount` off the wound, and says what came of it. */
-function healBy(amount: number): string {
-  const from = condition.wound
-  const wasInDanger = inDanger(condition)
-  const { backUp } = healWound(condition, amount, backUpWith.value)
-  if (backUp) return `back up, with ${condition.health} health`
-  const healed = `wound ${from} → ${condition.wound}`
-  if (!condition.out) return healed
-  if (condition.wound === 0) return `${healed}: up again once the combat is over`
-  return wasInDanger && !inDanger(condition) ? `${healed}, out of danger` : healed
-}
-
-/**
- * What damage does. In full: how the wound and the severe wound add up, for the preview under Health.
- * E.g. "down, wound 13, severe wound 2", or in full "down, wound 3 + 3 overkill + 7 their roll = 13, a severe wound:
- * (3 + 7) ÷ 4 = 2".
- */
-function outcomeText(outcome: HitOutcome, full = false): string {
-  if (outcome.kind === 'health') return `health ${outcome.from} → ${outcome.to}`
-  // While down, all the damage is overkill.
-  const overkill = outcome.kind === 'down' ? outcome.overkill : outcome.to - outcome.from
-  const wound =
-    outcome.kind === 'wound'
-      ? `wound ${outcome.from} → ${outcome.to}`
-      : full
-        ? `down, wound ${WOUND_BASE} + ${overkill} overkill + ${outcome.theirRoll} their roll = ${outcome.wound}`
-        : `down, wound ${outcome.wound}`
-  let severe = outcome.severity > 0 ? `, severe wound ${outcome.severity}` : ''
-  if (full) {
-    const sum = overkill + outcome.theirRoll
-    const divided = sum % SEVERITY_DIVISOR ? 'rounds down to' : '='
-    severe = `, ${outcome.severity > 0 ? 'a' : 'no'} severe wound: (${overkill} + ${outcome.theirRoll}) ÷ ${SEVERITY_DIVISOR} ${divided} ${outcome.severity}`
-  }
-  return `${wound}${severe}${outcome.incapacitated ? ', incapacitated' : ''}`
-}
-
 /** The damage typed in under Health, and what the hit would do. */
 const hitDamage = ref<number | null>(null)
 const hitPreview = computed(() =>
-  hitDamage.value && state.value !== 'dead' ? hitOutcome(condition, hitDamage.value, props.opponentRoll ?? 0) : null,
+  hitDamage.value && state.value !== 'dead' ? hitOutcome(condition, hitDamage.value, turn.theirRoll ?? 0) : null,
 )
 
 function numberFrom(event: Event): number | null {
@@ -855,41 +867,9 @@ function numberFrom(event: Event): number | null {
 }
 
 function onTakeHit() {
-  if (!hitDamage.value || state.value === 'dead') return
-  const before = snapshot()
-  const magicBefore = magic.held.length ? snapMagic() : undefined
-  const outcome = takeHit(condition, hitDamage.value, props.opponentRoll ?? 0)
-  const held = hitConcentration(props.opponentRoll ?? 0)
-  record('event/hit', `Hit for ${hitDamage.value}`, before, {
-    note: [outcomeText(outcome), ...held].join(', '),
-    magicBefore,
-  })
+  if (!hitDamage.value) return
+  takeAttack(play, hitDamage.value, turn.theirRoll ?? 0)
   hitDamage.value = null
-}
-
-/** The − and + next to health: small corrections. Clicks in a row add up to one line this turn. */
-function adjustHealth(by: 1 | -1) {
-  if (state.value !== 'up') return
-  // Down to 0: like a hit with no roll
-  if (by < 0 && condition.health <= 1) {
-    const before = snapshot()
-    record('event/hit', 'Lost 1 health', before, { note: outcomeText(takeHit(condition, 1, 0)) })
-    return
-  }
-  const to = Math.min(props.sheet.health, condition.health + by)
-  if (to === condition.health) return
-  const last = turnLog.value.at(-1)
-  const merging = last?.key === KEYS.adjust && last.before !== undefined
-  const before = merging && last.before ? last.before : snapshot()
-  condition.health = to
-  const change = to - before.health
-  const kept = merging ? turnLog.value.slice(0, -1) : turnLog.value
-  if (change === 0) {
-    turnLog.value = kept
-    return
-  }
-  const name = change < 0 ? `Lost ${-change} health` : `Healed ${change}`
-  turnLog.value = [...kept, { key: KEYS.adjust, name, dice: [], ability: false, before }]
 }
 
 /** Someone else passed a Medicine check on you. */
@@ -897,123 +877,63 @@ const treatedAmount = ref<number | null>(null)
 
 function onTreatedBy() {
   if (!treatedAmount.value || !isDown.value) return
-  const before = snapshot()
-  const amount = treatedAmount.value
-  record('event/treated', `Treated for ${amount}`, before, { note: healBy(amount) })
+  takeHealing(play, props.sheet, treatedAmount.value)
   treatedAmount.value = null
 }
 
+/** The medical kit for the next Medicine check, which uses it up: the weakest one, until you pick another or none. */
+const kits = computed(() => kitsOf(props.character))
+const pickedKit = ref<EntryId<'items'> | null>()
+const kit = computed(() => {
+  if (pickedKit.value === null) return null
+  return (kits.value.find((stack) => stack.kit.id === pickedKit.value) ?? kits.value[0])?.kit ?? null
+})
+const kitId = computed({ get: () => kit.value?.id ?? null, set: (id) => (pickedKit.value = id) })
+
 /** "Medicine 2: a d20 of 5 or lower passes" */
 const medicineText = computed(() =>
-  medicine.value > 0
-    ? `Medicine ${medicine.value}: a d20 of ${medicine.value + condition.kit} or lower passes`
-    : "Medicine 0: you can't treat wounds",
+  medicine.value === 0
+    ? "Medicine 0: you can't treat wounds"
+    : `Medicine ${medicine.value}: a d20 of ${medicine.value + (kit.value?.medicine ?? 0)} or lower passes`,
 )
 
 /** The last Recover or Treat this turn, to show how its check went. */
-const lastMedicine = computed(() => lastEntry((entry) => MEDICINE_CHECKS.includes(entry.key)))
+const lastMedicine = computed(() => lastEntry((entry) => isMedicine(entry.key)))
 
 /** The latest entry this turn that matches. */
 function lastEntry(matches: (entry: TurnEntry) => boolean): TurnEntry | null {
   return [...turnLog.value].reverse().find(matches) ?? null
 }
 
-// Severe wounds: at the start of every turn, each one deals damage unless it's kept closed with dice.
+// Severe wounds: when a turn ends, each one deals damage unless it was kept closed with dice (logic/character/play).
 
-const isClosed = (wound: SevereWound) => (uses.value[`wound/${wound.id}`] ?? 0) > 0
-/** The ones that deal damage this turn unless they're kept closed: the ones you had when the turn started. */
+/** The ones that deal damage when this turn ends unless they're kept closed: the ones you had when it started. */
 const dueWounds = computed(() =>
-  props.rolled.length ? condition.severe.filter((wound) => dueIds.value.includes(wound.id)) : [],
+  turn.rolled.length ? condition.severe.filter((wound) => isDue(wound)) : [],
 )
-const closedCount = computed(() => dueWounds.value.filter(isClosed).length)
-const openWounds = computed(() => dueWounds.value.filter((wound) => !isClosed(wound)))
-/** How much damage an open severe wound deals isn't decided yet: its severity, for now. */
-const openDamage = computed(() => openWounds.value.reduce((sum, wound) => sum + wound.severity, 0))
-const openDamageTaken = computed(() => turnLog.value.some((entry) => entry.key === KEYS.open))
-const openDamageDue = computed(() => state.value !== 'dead' && openWounds.value.length > 0 && !openDamageTaken.value)
-
-/** The open ones deal their damage. It can take you down, but doesn't leave another severe wound: it isn't a hit. */
-function takeOpenDamage() {
-  if (!openDamageDue.value) return
-  const before = snapshot()
-  const amount = openDamage.value
-  const count = openWounds.value.length
-  const outcome = takeHit(condition, amount, 0, false)
-  record(KEYS.open, count > 1 ? `${count} open wounds` : 'Open wound', before, {
-    note: `${amount} damage, ${outcomeText(outcome)}`,
-  })
-}
+const closedCount = computed(() => dueWounds.value.filter((wound) => isClosed(turn, wound)).length)
+const open = computed(() => (turn.rolled.length ? openWounds(play) : []))
 
 /** How a severe wound is doing this turn, under Health. */
 function woundStatus(wound: SevereWound): { text: string; tone: 'ok' | 'todo' | 'muted' } {
-  if (isClosed(wound)) return { text: 'Closed this turn', tone: 'ok' }
-  if (!dueIds.value.includes(wound.id)) return { text: 'Starts next turn', tone: 'muted' }
-  if (openDamageTaken.value) return { text: 'Took its damage this turn', tone: 'todo' }
-  return { text: `Open: ${wound.severity} damage unless closed`, tone: 'todo' }
-}
-
-function removeSevere(wound: SevereWound) {
-  const before = snapshot()
-  condition.severe = condition.severe.filter((w) => w.id !== wound.id)
-  record('event/healed', 'Severe wound removed', before, { note: `severity ${wound.severity}` })
-}
-
-function killingBlow() {
-  const before = snapshot()
-  condition.dead = true
-  record('event/killed', 'Killing blow', before, { note: 'dead' })
+  if (isClosed(turn, wound)) return { text: 'Closed this turn', tone: 'ok' }
+  if (!isDue(wound)) return { text: 'Starts next turn', tone: 'muted' }
+  return { text: `Open: ${wound.severity} damage when this turn ends`, tone: 'todo' }
 }
 
 /**
- * A wound over 20 and actively hurting: a Constitution check at the start of every turn, or you die.
- * Due: you were both when this turn's dice were rolled. It can also be rolled by hand, e.g. when "hurting" was ticked late.
+ * A wound over 20 and actively hurting: a Constitution check every turn, or you die. Not rolled yet when the turn ends:
+ * it's rolled then. It can also be rolled by hand when it isn't due, e.g. when "hurting" was ticked late.
  */
-const lastSave = computed(() => lastEntry((entry) => entry.key === KEYS.save))
-const canSave = computed(() => bleedingOut(condition) && condition.hurting && !lastSave.value)
-const needsSave = computed(() => canSave.value && saveDue.value)
+const lastSave = computed(() => lastEntry((entry) => entry.key === CHECK))
+const canSave = computed(() => bleedingOut(condition) && condition.hurting && (turn.saveDue || !lastSave.value))
+const needsSave = computed(() => canSave.value && turn.saveDue)
 
-function rollSave() {
-  const before = snapshot()
-  const check = rollCheck(props.sheet.stats.Constitution, Math.max(0, condition.tended || 0))
-  if (!check.passed) condition.dead = true
-  const came = check.passed ? 'passed, you hold on' : 'failed, you die'
-  record(KEYS.save, 'Constitution check', before, {
-    note: came,
-    detail: `${describeCheck(check, 'Constitution')}${check.passed ? ', you hold on' : ', you die'}`,
-    check,
-  })
-}
+const rollSave = () => constitutionCheck(play, props.sheet)
 
 const isFull = computed(() => state.value === 'up' && condition.health === props.sheet.health)
 
-/** Incapacitated: out until the combat is over. Then back up if the wound is healed, or still down. */
-function onCombatOver() {
-  const before = snapshot()
-  const { backUp } = endCombat(condition, backUpWith.value)
-  record(KEYS.over, 'Combat over', before, {
-    note: backUp ? `back up, with ${condition.health} health` : `still down, wound ${condition.wound}`,
-  })
-}
-
-/** Back to full health, e.g. after a fight. Severe wounds stay: they're treated in downtime. */
-function fullHealth() {
-  const before = snapshot()
-  Object.assign(condition, {
-    health: props.sheet.health,
-    wound: 0,
-    down: false,
-    out: false,
-    dead: false,
-    hurting: false,
-    tended: 0,
-  })
-  record('event/full', 'Back to full health', before)
-}
-
 // ---------- Magic: charging, casting and concentration ----------
-
-/** A copy of charge and held spells, for Undo. */
-const snapMagic = (): MagicState => JSON.parse(JSON.stringify(magic)) as MagicState
 
 /** A die spent on charging: it adds what it shows, up to the magic value. Says what came of it, e.g. "blue 6/6, 1 lost". */
 function chargeWith(color: MagicColor, amount: number): string {
@@ -1025,7 +945,7 @@ function chargeWith(color: MagicColor, amount: number): string {
 
 /** Spends one die on charging, from the Charge card. */
 function chargeDie(ability: Ability, index: number) {
-  if (props.rolled[index]?.spent !== false) return
+  if (turn.rolled[index]?.spent !== false) return
   hoveredDice.value = null
   spend(ability, [index])
 }
@@ -1037,103 +957,61 @@ function chargeTitle(color: MagicColor, value: number): string {
   return `Spend this ${value}: ${color} ${have} → ${to}${lost ? `, ${lost} lost` : ''}`
 }
 
-/** Casting: the charge goes, and a concentration spell locks the die it was given. */
-function cast(spell: Spell, lockIndex: number | undefined): string {
+/** What casting it does to a target: the charge it uses is its roll. */
+function strikeOf(spell: Spell): Strike {
+  const { cost, damage, save } = spell
+  return { roll: cost, damage, save: save && { stat: save.stat, modifier: saveModifier(spell, save), half: save.half } }
+}
+
+/** Casting: it takes its cost in charge. A concentration spell also locks a die: `lock`, by its place in the roll. */
+function cast(spell: Spell, lock: number | undefined): string {
   const color = spellColor(spell)
   magic.charge[color] -= spell.cost
-  const parts = [`${spell.cost} ${color}`]
-  if (spell.damage !== null) parts.push(`damage ${spell.damage}`)
-  const die = lockIndex === undefined ? undefined : props.rolled[lockIndex]
-  if (spell.concentration && die && lockIndex !== undefined) {
+  const parts = [`${spell.cost} ${color} charge`]
+  if (spell.damage !== null) parts.push(`${spell.damage} damage`)
+  const die = lock === undefined ? undefined : turn.rolled[lock]
+  if (spell.concentration && die && lock !== undefined) {
     const id = Math.max(0, ...magic.held.map((held) => held.id)) + 1
-    magic.held.push({ id, spell: spell.name, value: die.value, size: die.size, dieIndex: lockIndex })
+    magic.held.push({ id, spell: spell.id, value: die.value, size: die.size, dieIndex: lock })
     parts.push(`held with a ${die.value}`)
-    syncLockedDice()
+    syncLockedDice(magic, turn.rolled)
   }
   return parts.join(', ')
 }
 
-/**
- * Puts each held spell's die in this turn's roll: a die of the same size (or any, if none is left) shows the locked
- * number and can't be spent. Ones already placed in this roll stay where they are.
- */
-function lockHeldDice() {
-  const taken = new Set<number>()
-  for (const held of magic.held) {
-    const i = held.dieIndex
-    if (i !== null && props.rolled[i]?.locked && !taken.has(i)) taken.add(i)
-    else held.dieIndex = null
-  }
-  const free = (i: number) => !taken.has(i) && props.rolled[i]?.spent === false
-  for (const held of magic.held) {
-    if (held.dieIndex !== null) continue
-    let i = props.rolled.findIndex((die, n) => free(n) && die.size === held.size)
-    if (i < 0) i = props.rolled.findIndex((_, n) => free(n))
-    if (i < 0) continue
-    taken.add(i)
-    held.dieIndex = i
-  }
-  syncLockedDice()
-}
-
-/** Makes this turn's dice match the held spells. A die let go of stays spent this turn: it's free from the next. */
-function syncLockedDice() {
-  props.rolled.forEach((die, i) => {
-    const held = magic.held.find((h) => h.dieIndex === i)
-    if (held) Object.assign(die, { value: held.value, spent: true, locked: true })
-    else if (die.locked) die.locked = false
-  })
-}
-
-// Opening the tab in the middle of a turn: the held spells take their dice now.
-if (props.rolled.length) lockHeldDice()
-
-/** A hit, with their roll: it breaks each held spell it beats, and takes 1 off the others' dice. */
-function hitConcentration(theirRoll: number): string[] {
-  const notes: string[] = []
-  const kept: HeldSpell[] = []
-  for (const held of magic.held) {
-    const result = concentrationHit(held, theirRoll)
-    if (result.broken) {
-      notes.push(`${held.spell} broken`)
-      continue
-    }
-    held.value = result.to
-    kept.push(held)
-    notes.push(`${held.spell} ${result.from} → ${result.to}`)
-  }
-  magic.held = kept
-  syncLockedDice()
-  return notes
+/** What the die is locked for. */
+function lockedFor(dieIndex: number): string {
+  const held = magic.held.find((h) => h.dieIndex === dieIndex)
+  return held ? heldName(held) : 'a spell'
 }
 
 /** What the hit typed in under Health would do to the held spells. */
 const concentrationPreview = computed(() => {
   if (!hitPreview.value || magic.held.length === 0) return ''
-  const theirRoll = props.opponentRoll ?? 0
+  const theirRoll = turn.theirRoll ?? 0
   return magic.held
     .map((held) => {
       const result = concentrationHit(held, theirRoll)
       return result.broken
-        ? `${held.spell} breaks (their ${theirRoll} beats your ${held.value})`
-        : `${held.spell}'s die ${result.from} → ${result.to}`
+        ? `${heldName(held)} breaks (their ${theirRoll} beats your ${held.value})`
+        : `${heldName(held)}'s die ${result.from} → ${result.to}`
     })
     .join(', ')
 })
 
 /** Letting go of a held spell, whenever you like. */
 function letGo(held: HeldSpell) {
-  const magicBefore = snapMagic()
+  const magicBefore = snap(magic)
   magic.held = magic.held.filter((h) => h.id !== held.id)
-  syncLockedDice()
-  record('event/let-go', `Let go of ${held.spell}`, undefined, { magicBefore })
+  syncLockedDice(magic, turn.rolled)
+  record(turn, 'event/let-go', `Let go of ${heldName(held)}`, undefined, { magicBefore })
 }
 
 /** Back to no charge, e.g. to fix a mistake from an earlier turn. */
 function clearCharge() {
-  const magicBefore = snapMagic()
+  const magicBefore = snap(magic)
   for (const m of MAGIC_VALUES) magic.charge[m.color] = 0
-  record('event/clear-charge', 'Charge cleared', undefined, { magicBefore })
+  record(turn, 'event/clear-charge', 'Charge cleared', undefined, { magicBefore })
 }
 
 const anyCharge = computed(() => MAGIC_VALUES.some((m) => magic.charge[m.color] > 0))
@@ -1187,7 +1065,7 @@ function tier(p: Proficiency): number {
         </p>
         <p>
           <strong>Abilities:</strong> green ones can be paid for with the dice you have left. Grey ones can't be paid for,
-          or are used up for this turn.
+          or are used up for this turn. Bows and crossbows also use up an arrow or bolt from your inventory for each shot.
         </p>
         <p>
           Hover one to see its dice. With only one way to pay, they're outlined green and a click uses them. With more
@@ -1205,12 +1083,17 @@ function tier(p: Proficiency): number {
           Constitution as health.
         </p>
         <p>
+          <strong>Medical kits:</strong> one makes a Medicine check easier, and that check uses it up, whether it passes or
+          not. Undo gives it back.
+        </p>
+        <p>
           <strong>Severe wounds:</strong> a hit that takes you down, or hits you while you're down, can leave one. Every
-          turn, keep each closed with dice under 🩹 Wounds, or take its damage with the red button on top.
+          turn, keep each closed with dice under 🩹 Wounds: one left open deals its damage when the turn ends.
         </p>
         <p>
           <strong>Incapacitated:</strong> with a wound over {{ INCAPACITATED_OVER }} you're out for the rest of the
-          combat. Bleeding or poisoned, make a Constitution check at the start of every turn, or die. At
+          combat. Bleeding or poisoned, make a Constitution check every turn, or die: not rolled by the end of the turn,
+          it's rolled for you. At
           {{ KILLING_BLOW_FROM }} or more, an enemy can go for a killing blow. It has to declare it first, so your allies
           can step in: attack or distract it, shield you, take the hit, use magic. If nobody does, it succeeds.
         </p>
@@ -1219,16 +1102,34 @@ function tier(p: Proficiency): number {
           abilities: what unlocks next.
         </p>
         <p>
-          <strong>Magic:</strong> spend a die on ✨ Charge: it adds what it shows to that colour, up to your magic value.
-          Charge stays until you use it. Casting costs charge, no dice. A 🔒 concentration spell also locks a die: it
-          keeps its number every turn while you hold the spell. A hit with a higher roll breaks it; any other hit takes
-          1 off. Let go whenever you like: the die is free again from your next turn.
+          <strong>Magic:</strong> spend dice on ✨ Charge: each adds what it shows to that colour, up to your magic value,
+          and it stays until you use it. Casting a spell takes its cost in charge, and no dice. Each spell once per turn.
         </p>
-        <p><strong>Undo last</strong> takes back the last thing this turn: an ability, a hit or a heal.</p>
         <p>
-          Health, wounds, charge and held spells are saved in this browser. This turn's dice aren't: they're gone when
-          you leave the character.
+          The charge a spell uses is its roll. Resisting it is a saving throw: a d20 with the spell's difficulty and its
+          roll on it, equal to or under the stat.
         </p>
+        <p>
+          A 🔒 concentration spell also locks one of your unspent dice: it keeps its number every turn while you hold the
+          spell. A hit with a higher roll breaks it; any other hit takes 1 off. Let go whenever you like: the die is free
+          again from your next turn.
+        </p>
+        <p>
+          <strong>Initiative:</strong> the side that has it acts. Without it you can only react, until you're attacked and
+          don't stop it: then you can attack back, with one action. Stop an attack, and your side gets the initiative.
+          Pass to keep the dice you have left: once everyone on your side passed or has no dice, the enemies get it.
+        </p>
+        <p>
+          <strong>In a GM's lobby:</strong> the GM starts each turn. Pick the enemy an attack or spell is for, and what
+          came of it shows in your list. An enemy's attack on you shows on top: stop it with one of the reactions next to
+          it, or take the hit. Treat someone's wound under ➡️ Actions, and it goes down on their device. Your GM sees your
+          health, dice and what you used, and can change your health.
+        </p>
+        <p>
+          <strong>Undo last</strong> takes back the last thing this turn: an ability, a hit or a heal, and what it did to
+          someone else.
+        </p>
+        <p>Everything here is saved in this browser: after a reload you go on where you were.</p>
       </HelpButton>
 
       <div class="play-bar-top">
@@ -1253,7 +1154,7 @@ function tier(p: Proficiency): number {
           </div>
           <div v-if="state === 'up'" class="play-health" :class="{ low: healthLow, zero: condition.health === 0 }">
             <span class="muted small">Health</span>
-            <button type="button" class="small" aria-label="Lose 1 health" @click="adjustHealth(-1)">−</button>
+            <button type="button" class="small" aria-label="Lose 1 health" @click="adjustHealth(play, sheet.health, -1)">−</button>
             <strong>{{ condition.health }}</strong>
             <span class="muted small">/ {{ sheet.health }}</span>
             <button
@@ -1261,7 +1162,7 @@ function tier(p: Proficiency): number {
               class="small"
               aria-label="Heal 1"
               :disabled="condition.health >= sheet.health"
-              @click="adjustHealth(1)"
+              @click="adjustHealth(play, sheet.health, 1)"
             >
               +
             </button>
@@ -1273,19 +1174,9 @@ function tier(p: Proficiency): number {
               <strong>{{ condition.wound }}</strong>
             </template>
           </div>
-          <button
-            v-if="openDamageDue"
-            type="button"
-            class="small play-alert"
-            :title="
-              state === 'incapacitated'
-                ? 'You can\'t keep them closed while incapacitated'
-                : 'Keep them closed under 🩹 Wounds, or take their damage'
-            "
-            @click="takeOpenDamage"
-          >
-            {{ openWounds.length > 1 ? `${openWounds.length} open wounds` : 'Open wound' }}: take {{ openDamage }} damage
-          </button>
+          <span v-if="open.length" class="small play-todo">
+            {{ open.length > 1 ? `${open.length} open wounds` : 'Open wound' }}: {{ openDamage(open) }} damage when this turn ends
+          </span>
           <button v-if="needsSave" type="button" class="small play-alert" @click="rollSave">
             Roll your Constitution check
           </button>
@@ -1293,8 +1184,34 @@ function tier(p: Proficiency): number {
         </div>
       </div>
 
+      <IncomingAttacks :character-id="character.id" :defences="defencesFor" />
+
+      <!-- An attack or a spell, in the GM's fight: at whom? -->
+      <div v-for="entry in toAim" :key="entry.id" class="incoming-attack outgoing-attack">
+        <span>
+          <strong>{{ entry.name }}</strong><template v-if="entry.strike"> ({{ strikeText(entry.strike) }})</template>
+        </span>
+        <span class="incoming-answers">
+          <button
+            v-for="enemy in enemies"
+            :key="enemy.id"
+            type="button"
+            class="small"
+            :class="{ primary: enemy.state === 'up' }"
+            @click="aim(play, entry, enemy.id)"
+          >
+            → {{ enemy.name }}<template v-if="enemy.state !== 'up'"> ({{ STATE_LABELS[enemy.state].toLowerCase() }})</template>
+          </button>
+          <button type="button" class="small" @click="entry.aiming = false">
+            {{ entry.aimed?.length ? 'Nobody else' : 'Something else' }}
+          </button>
+        </span>
+      </div>
+
       <div class="play-dice-row">
-        <button type="button" class="primary" @click="emit('roll')">{{ rolled.length ? 'New turn' : 'Roll energy dice' }}</button>
+        <button v-if="mustRoll" type="button" class="play-alert" @click="roll">Turn {{ fight?.turn }}: roll your dice</button>
+        <strong v-else-if="fight">Turn {{ fight.turn }}</strong>
+        <button v-else type="button" class="primary" @click="roll">{{ rolled.length ? 'New turn' : 'Roll energy dice' }}</button>
         <ul v-if="rolled.length" class="dice">
           <li v-for="(die, i) in rolled" :key="i">
             <button
@@ -1309,7 +1226,7 @@ function tier(p: Proficiency): number {
               }"
               :title="
                 die.locked
-                  ? `Locked: holding ${magic.held.find((h) => h.dieIndex === i)?.spell ?? 'a spell'}. Let go of it under Magic`
+                  ? `Locked: holding ${lockedFor(i)}. Let go of it under Magic`
                   : die.spent
                     ? 'Used. Click to take it back'
                     : 'Click to mark it used'
@@ -1323,6 +1240,12 @@ function tier(p: Proficiency): number {
         <span v-if="rolled.length" class="play-left" :class="{ none: unspent.length === 0 }">
           {{ unspent.length }} of {{ rolled.length }} left
         </span>
+        <span v-if="initiative && !mustRoll" class="play-initiative" :class="`is-${initiative.tone}`" role="status">
+          {{ initiative.text }}
+          <button v-if="initiative.tone === 'ours' && unspent.length" type="button" class="small" @click="passTurn(play, true)">Pass</button>
+          <button v-else-if="passed && !fight?.over" type="button" class="small" @click="passTurn(play, false)">Not yet</button>
+          <button v-else-if="initiative.tone === 'counter'" type="button" class="small" @click="turn.mayCounter = false">No</button>
+        </span>
       </div>
 
       <div v-if="rolled.length || turnLog.length" class="play-turn-row">
@@ -1333,7 +1256,7 @@ function tier(p: Proficiency): number {
         <p class="small play-log">
           <span class="muted">This turn:</span>
           <template v-if="turnLog.length">
-            <span v-for="(entry, n) in turnLog" :key="n" class="play-log-entry">{{ entry.name }}<template v-if="entry.dice.length && !entry.key.startsWith('spell/')"> ({{ diceText(entry.dice) }})</template><span v-if="entry.note" class="play-log-note">: {{ entry.note }}</span></span>
+            <span v-for="(entry, n) in turnLog" :key="n" class="play-log-entry">{{ entry.name }}<template v-if="entry.dice.length && !entry.key.startsWith('spell/')"> ({{ diceText(entry.dice) }})</template><span v-if="entry.note" class="play-log-note">: {{ entry.note }}</span><span v-for="at in entry.aimed" :key="at.id" class="play-log-note">{{ ` ${aimedText(at)}` }}</span></span>
           </template>
           <span v-else class="muted">nothing used yet</span>
         </p>
@@ -1455,7 +1378,8 @@ function tier(p: Proficiency): number {
                 <p class="tip-title">{{ ability.name }}</p>
                 <p class="tip-muted">
                   {{ ability.source }} · {{ tipRoll(ability) }}<template v-if="ability.damage !== undefined">
-                    · damage {{ ability.damage }}</template> · {{ perTurnText(ability) }}
+                    · damage {{ ability.damage }}</template> · {{ perTurnText(ability) }}<template v-if="ability.ammo">
+                    · uses {{ ability.ammo.count }} × {{ ability.ammo.item.name }}</template>
                 </p>
                 <p v-if="ability.key === MOVE.key">
                   Movement this turn: <strong>{{ movementNow }}</strong> ({{ sheet.movement }} from your
@@ -1466,6 +1390,7 @@ function tier(p: Proficiency): number {
                   {{ ability.effect }}
                 </p>
                 <p v-else>{{ ability.effect }}</p>
+                <p v-if="ability.spell?.save">{{ saveText(ability.spell) }}</p>
                 <p class="play-tip-status" :class="`is-${status(ability).kind}`">{{ statusText(ability) }}</p>
               </template>
             </InfoTip>
@@ -1510,8 +1435,8 @@ function tier(p: Proficiency): number {
         <p v-if="hitPreview" class="small play-preview">This hit: {{ outcomeText(hitPreview, true) }}</p>
         <p v-if="concentrationPreview" class="small play-preview">Concentration: {{ concentrationPreview }}</p>
 
-        <!-- Someone else treating you -->
-        <form v-if="isDown" class="play-form" @submit.prevent="onTreatedBy">
+        <!-- Someone else treating you. In a lobby, they do it from their own Play tab. -->
+        <form v-if="isDown && !othersOf(character.id)" class="play-form" @submit.prevent="onTreatedBy">
           <label class="inline small">
             Someone treated you with a
             <input
@@ -1526,14 +1451,7 @@ function tier(p: Proficiency): number {
         </form>
 
         <div class="play-form">
-          <label class="inline small">
-            Medical kit
-            <select v-model.number="condition.kit">
-              <option v-for="kit in MEDICAL_KITS" :key="kit.easier" :value="kit.easier">
-                {{ kit.name }}{{ kit.easier ? ` (${kit.easier} easier)` : '' }}
-              </option>
-            </select>
-          </label>
+          <KitPicker v-if="medicine > 0" v-model="kitId" :kits="kits" class="inline small" />
           <span class="small muted">{{ medicineText }}</span>
         </div>
         <p v-if="lastMedicine" class="small play-check" :class="lastMedicine.check?.passed ? 'passed' : 'failed'">
@@ -1551,7 +1469,12 @@ function tier(p: Proficiency): number {
               <span v-if="rolled.length && state !== 'dead'" class="small" :class="`play-${woundStatus(wound).tone}`">
                 {{ woundStatus(wound).text }}
               </span>
-              <button type="button" class="small" title="Treated in downtime, or given by mistake" @click="removeSevere(wound)">
+              <button
+                type="button"
+                class="small"
+                title="Treated in downtime, or given by mistake"
+                @click="removeSevere(play, wound.id)"
+              >
                 Remove
               </button>
             </li>
@@ -1560,7 +1483,7 @@ function tier(p: Proficiency): number {
 
         <!-- A wound over 20: a killing blow, and the Constitution check when actively hurting -->
         <div v-if="danger" class="play-danger">
-          <button type="button" class="small" @click="killingBlow">A killing blow landed</button>
+          <button type="button" class="small" @click="killingBlow(play)">A killing blow landed</button>
         </div>
         <template v-if="isDown">
           <label class="inline small">
@@ -1591,11 +1514,11 @@ function tier(p: Proficiency): number {
             type="button"
             class="small"
             title="No longer out: back up if your wound is healed, or still down"
-            @click="onCombatOver"
+            @click="combatOver(play, sheet)"
           >
             The combat is over
           </button>
-          <button type="button" class="small" :disabled="isFull" @click="fullHealth">Back to full health</button>
+          <button type="button" class="small" :disabled="isFull" @click="fullHealth(play, sheet.health)">Back to full health</button>
         </div>
       </div>
 
@@ -1639,7 +1562,7 @@ function tier(p: Proficiency): number {
           </InfoTip>
         </ul>
         <ul v-if="movementTraits.length" class="play-notes small">
-          <li v-for="trait in movementTraits" :key="trait.name">
+          <li v-for="trait in movementTraits" :key="trait.id">
             <strong>{{ trait.name }}:</strong> {{ trait.effects }}
           </li>
         </ul>
@@ -1664,7 +1587,7 @@ function tier(p: Proficiency): number {
           <ul v-else class="play-wounds">
             <li v-for="held in magic.held" :key="held.id">
               <span>
-                <strong>{{ held.spell }}</strong>
+                <strong>{{ heldName(held) }}</strong>
                 <span class="play-held-die" :title="`The locked d${held.size}`">🔒 {{ held.value }}<small>d{{ held.size }}</small></span>
               </span>
               <span class="small muted">A roll over {{ held.value }} breaks it</span>
@@ -1676,7 +1599,7 @@ function tier(p: Proficiency): number {
       <ul v-if="sheet.spells.length" class="play-spells">
         <InfoTip
           v-for="spell in sheet.spells"
-          :key="spell.name"
+          :key="spell.id"
           as="li"
           class="tile crystal-tile"
           :class="spellEdge(spell)"
@@ -1702,6 +1625,7 @@ function tier(p: Proficiency): number {
         <h2>Checks</h2>
         <span class="muted small">d20, equal or under passes</span>
       </div>
+      <SavingThrow :stats="sheet.stats" />
       <p v-if="checkGroups.length === 0" class="muted small">No proficiencies above 0.</p>
       <div v-else ref="checksEl" class="summary-groups" :style="{ '--columns': checkColumnCount }">
         <div v-for="(column, i) in checkColumns" :key="i" class="summary-column">
@@ -1733,9 +1657,13 @@ function tier(p: Proficiency): number {
     >
       <div v-if="pickFor" class="play-pick-box">
         <h2 id="play-pick-title">
-          {{ pickFor.ability.name }}: {{ pickFor.ability.spell ? 'which die to lock?' : 'which dice?' }}
+          {{ pickFor.ability.spell ? `${pickFor.ability.name}: lock which die?` : `${pickFor.ability.name}: which dice?` }}
         </h2>
         <p class="muted small">{{ rollText(pickFor.ability) }} · {{ pickFor.ability.source }}</p>
+        <div v-if="isMedicine(pickFor.ability.key) && kits.length" class="play-form play-pick-kit">
+          <KitPicker v-model="kitId" :kits="kits" class="inline small" />
+          <span class="small muted">{{ medicineText }}</span>
+        </div>
         <ul class="play-pick-options">
           <li v-for="(option, n) in pickFor.options" :key="n">
             <button
@@ -1927,6 +1855,22 @@ button.play-alert:focus-visible {
 
 .play-left.none {
   color: var(--bad);
+}
+
+/* Who has the initiative: green when they can act */
+.play-initiative {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.play-initiative.is-ours,
+.play-initiative.is-counter {
+  color: #2f6b2a;
 }
 
 .play-turn-row {
@@ -2261,6 +2205,10 @@ button.play-ability.is-ready:active {
   font-weight: normal;
 }
 
+.play-pick-kit {
+  margin: 0.5rem 0;
+}
+
 /* The dialog for picking dice. Fixed, as .panel's position: relative would otherwise pin it to the top of the page. */
 .play-pick {
   position: fixed;
@@ -2345,6 +2293,7 @@ button.play-ability.is-ready:active {
 .play-pick-foot {
   display: flex;
   justify-content: flex-end;
+  gap: 0.5rem;
 }
 
 /* Magic: the charge diamond in the bar, locked dice, the charge cards and the Magic panel */

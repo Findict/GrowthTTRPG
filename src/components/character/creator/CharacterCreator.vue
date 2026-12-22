@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import BackgroundPicker from './BackgroundPicker.vue'
 import CharacterSummary from './CharacterSummary.vue'
 import DiceBuilder from './DiceBuilder.vue'
+import ArmorCard from '@/components/character/ArmorCard.vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
 import PointSpender from './PointSpender.vue'
 import SpellPicker from './SpellPicker.vue'
@@ -12,14 +13,19 @@ import MagicDiamond from '@/components/character/MagicDiamond.vue'
 import StatRow from '@/components/character/StatRow.vue'
 import TraitPicker from './TraitPicker.vue'
 import WeaponCard from '@/components/character/WeaponCard.vue'
+import WeightPill from '@/components/character/WeightPill.vue'
+import { ARMOR_TYPES, ARMORS } from '@/data/armors'
+import { describeWeight, showWeight } from '@/data/items'
 import { PROFICIENCY_GROUPS } from '@/data/proficiencies'
 import {
+  DICE_FROM_LEVEL,
+  diceCost,
   EXTRA_PROFICIENCY_POINTS,
   EXTRA_STAT_POINTS,
-  MAX_DICE,
   MAX_LEVELS,
   MIN_LEVELS,
   NO_WEAPON_UNARMED,
+  tooManyDice,
 } from '@/data/rules'
 import { SPECIES } from '@/data/species'
 import { findSpell, missingNeeds } from '@/data/spells'
@@ -27,12 +33,13 @@ import { STATS } from '@/data/stats'
 import { creationTraits } from '@/data/traits'
 import { findCard, FISTS, SHIELD_CARDS, WEAPON_CARDS } from '@/data/weapons'
 import { canHoldShield, computeSheet, copyCharacter, freshCopy, newCharacter } from '@/logic/character/character'
-import { diceCost } from '@/logic/character/dice'
+import { describeThing, inventoryOf, startingInventory } from '@/logic/character/inventory'
+import { labelIn } from '@/data/load'
 import { FREE_CREATION, type CreationRules } from '@/logic/campaign/campaigns'
 import { pointBudget, pointsSpent, takesPoints } from '@/logic/character/points'
 import { describeRuleset, STANDARD_RULESET, useRulesets } from '@/logic/rulesets/rulesets'
 import { pickCount } from '@/logic/rulesets/traitRules'
-import type { Character, Weapon } from '@/types'
+import type { Character, EntryId, Weapon } from '@/types'
 
 /**
  * `rules`: the ruleset it's made with (a campaign's, or one the player picked), like starting levels and how traits
@@ -85,23 +92,24 @@ watch(
  */
 const startedWith = props.initial ?? props.from
 const initialTraits = startedWith ? creationTraits(startedWith) : []
-const drawnTraits = ref<string[] | null>(initialTraits.length ? initialTraits : null)
+const drawnTraits = ref<EntryId<'traits'>[] | null>(initialTraits.length ? initialTraits : null)
 
-// Extra points come last: a point can unlock a weapon or a spell.
-const steps = ['Who you are', 'Background', 'Traits', 'Energy dice', 'Equipment', 'Magic', 'Extra points', 'Review'] as const
+// Extra points come right before equipment and magic: a point can unlock a weapon or a spell.
+const steps = ['Who you are', 'Background', 'Traits', 'Energy dice', 'Extra points', 'Equipment', 'Magic', 'Review'] as const
 const step = ref(0)
 const current = computed(() => steps[step.value])
 
 const sheet = computed(() => computeSheet(draft.value))
 
-// Older saves have no shield slot, spells or extra points yet.
+// Older saves have no shield or armor slot, spells or extra points yet.
 draft.value.shield ??= null
+draft.value.armor ??= null
 draft.value.extraPoints ??= {}
 
 const spells = computed({
   get: () => draft.value.spells ?? [],
-  set: (names: string[]) => {
-    draft.value.spells = names
+  set: (ids: EntryId<'spells'>[]) => {
+    draft.value.spells = ids
   },
 })
 
@@ -142,14 +150,14 @@ const levelIn = (proficiency: string) => sheet.value.proficiencies[proficiency] 
  * Whether a card can be listed: it can be picked at character creation, and you have its proficiency. Or it's the one
  * picked.
  */
-const listed = (card: Weapon, picked: string | null | undefined) =>
-  (card.start && levelIn(card.proficiency) > 0) || card.name === picked
+const listed = (card: Weapon, picked: EntryId<'weapons'> | null | undefined) =>
+  (card.start && levelIn(card.proficiency) > 0) || card.id === picked
 
 /** Weapons you have a proficiency for, grouped by it. Your fists are "No weapon". */
 const weaponGroups = computed(() => {
   const groups: { proficiency: string; cards: Weapon[] }[] = []
   for (const card of WEAPON_CARDS) {
-    if (card.name === FISTS || !listed(card, draft.value.weapon)) continue
+    if (card.id === FISTS || !listed(card, draft.value.weapon)) continue
     const group = groups.find((g) => g.proficiency === card.proficiency)
     if (group) group.cards.push(card)
     else groups.push({ proficiency: card.proficiency, cards: [card] })
@@ -162,9 +170,27 @@ const shieldChoices = computed(() => SHIELD_CARDS.filter((card) => listed(card, 
 /** Weapons and shields left out of the lists: you don't have their proficiency yet. */
 const notListed = computed(
   () =>
-    WEAPON_CARDS.filter((card) => card.start && card.name !== FISTS && !listed(card, draft.value.weapon)).length +
+    WEAPON_CARDS.filter((card) => card.start && card.id !== FISTS && !listed(card, draft.value.weapon)).length +
     SHIELD_CARDS.filter((card) => card.start && !listed(card, draft.value.shield)).length,
 )
+
+/** Armor that can be picked at character creation, by type. Or it's the one picked. */
+const armorGroups = computed(() =>
+  ARMOR_TYPES.map(({ type, label }) => ({
+    label,
+    armors: ARMORS.filter((armor) => armor.type === type && (armor.start || armor.id === draft.value.armor)),
+  })).filter((group) => group.armors.length > 0),
+)
+
+/** What they start with besides their equipment: "2 × Primitive medical kit, 20 × Arrow". */
+const startsWith = computed(() =>
+  inventoryOf(draft.value)
+    .map((thing) => `${thing.count > 1 ? `${thing.count} × ` : ''}${describeThing(thing).name}`)
+    .join(', '),
+)
+
+/** ", weight 2" in a list to pick from. Nothing for what weighs nothing. */
+const andWeight = (weight: number) => (weight ? `, ${describeWeight(weight).toLowerCase()}` : '')
 
 const shieldAllowed = computed(() => canHoldShield(findCard(draft.value.weapon)))
 
@@ -211,6 +237,11 @@ const todos = computed<Todo[]>(() => {
   if (pick === null && drawnTraits.value === null) look('Draw your traits.', 'Traits')
   else if (pick !== null && picked !== pick) look(`You have picked ${picked} of ${pick} traits.`, 'Traits')
 
+  if (levelsLeft.value < 0) must('Your dice cost more levels than you have.', 'Energy dice')
+  const tooMany = tooManyDice(draft.value.dice.length, draft.value.levels)
+  if (tooMany) must(`${tooMany}.`, 'Energy dice')
+  if (levelsLeft.value > 0) look(`${levelsLeft.value} level(s) not spent on dice yet.`, 'Energy dice')
+
   if (statsLeft.value > 0) look(`${statsLeft.value} stat point(s) not spent yet.`, 'Extra points')
   if (statsLeft.value < 0)
     must(`You put ${spent.value.stats} extra points in stats, but have ${budget.value.stats}.`, 'Extra points')
@@ -223,17 +254,17 @@ const todos = computed<Todo[]>(() => {
       look(`Your points in ${name} do nothing: ${holder.name} keeps it at ${holder.fixed?.[name]}.`, 'Extra points')
   }
 
-  if (levelsLeft.value < 0) must('Your dice cost more levels than you have.', 'Energy dice')
-  if (levelsLeft.value > 0) look(`${levelsLeft.value} level(s) not spent on dice yet.`, 'Energy dice')
   for (const { card, level } of sheet.value.cards) {
     if (level === 0) look(`You can't use your ${card.name} yet: ${card.proficiency} is 0.`, 'Equipment')
   }
+  const { weight, maxWeight } = sheet.value
+  if (weight > maxWeight) must(`Your equipment weighs ${showWeight(weight)}: with Strength ${maxWeight} you can carry ${maxWeight}.`, 'Equipment')
   if (spells.value.length > sheet.value.spellSlots)
     must(`You've prepared ${spells.value.length} spells, but with ${draft.value.levels} levels you can prepare ${sheet.value.spellSlots}.`, 'Magic')
-  for (const name of spells.value) {
-    const spell = findSpell(name)
+  for (const id of spells.value) {
+    const spell = findSpell(id)
     const missing = spell ? missingNeeds(spell, sheet.value) : []
-    if (missing.length) must(`${name} needs ${missing.join(', ')}.`, 'Magic')
+    if (spell && missing.length) must(`${spell.name} needs ${missing.join(', ')}.`, 'Magic')
   }
   const emptySlots = sheet.value.spellSlots - spells.value.length
   if (emptySlots > 0) look(`${emptySlots} spell slot(s) still empty.`, 'Magic')
@@ -247,11 +278,14 @@ function goTo(label: Todo['step']) {
   window.scrollTo({ top: 0 })
 }
 
-/** Saved with the ruleset it was made with, and in a lobby, the campaign it's in play in. */
+/** Saved with the ruleset it was made with, and in a lobby, the campaign it's in play in: from then on it has an inventory. */
 function submit() {
   const character = copyCharacter(draft.value)
   character.ruleset = props.rules.ruleset.hash
-  if (props.rules.campaign && !character.campaign) character.campaign = { ...props.rules.campaign }
+  if (props.rules.campaign && !character.campaign) {
+    character.campaign = { ...props.rules.campaign }
+    character.inventory = startingInventory(character)
+  }
   emit('save', character)
 }
 </script>
@@ -320,7 +354,13 @@ function submit() {
       <HelpButton title="Energy dice">
         <p>Your levels buy your energy dice. A normal campaign starts at 2 levels; some start at 3.</p>
         <p>
-          Each level adds a d4, or upgrades one die a step: d4 → d6 → d8 → d10 → d12. At most {{ MAX_DICE }} dice.
+          Each level adds a d4, or upgrades one die a step: d4 → d6 → d8 → d10 → d12.
+        </p>
+        <p>
+          How many dice you can have goes by your level:
+          <template v-for="(from, n) in DICE_FROM_LEVEL" :key="from"
+            >{{ n ? ', ' : '' }}{{ n + 1 }} from {{ n ? '' : 'level ' }}{{ from }}</template
+          >.
         </p>
         <p>More dice means more actions; bigger dice mean stronger attacks.</p>
       </HelpButton>
@@ -332,18 +372,29 @@ function submit() {
     </div>
 
     <div v-else-if="current === 'Equipment'" class="panel stack">
-      <div class="two-columns">
+      <div class="panel-head">
+        <h2>Equipment</h2>
+        <WeightPill :sheet="sheet" />
+      </div>
+      <HelpButton title="Equipment">
+        <p>
+          You can carry as much weight as your <strong>Strength</strong>: {{ sheet.maxWeight }}. Your weapon, shield and
+          armor count, and so does everything else you have. Most small things weigh nothing.
+        </p>
+        <p>Armor doesn't do anything yet, besides weighing you down.</p>
+      </HelpButton>
+      <div class="three-columns">
         <label>
           Weapon
           <select v-model="draft.weapon">
-            <option :value="null">No weapon: your fists (+{{ NO_WEAPON_UNARMED }} Unarmed)</option>
+            <option :value="null">Your fists (+{{ NO_WEAPON_UNARMED }} Unarmed)</option>
             <optgroup
               v-for="group in weaponGroups"
               :key="group.proficiency"
               :label="`${group.proficiency} ${levelIn(group.proficiency)}`"
             >
-              <option v-for="weapon in group.cards" :key="weapon.name" :value="weapon.name">
-                {{ weapon.name }} ({{ weapon.hands }} {{ weapon.hands === 1 ? 'hand' : 'hands' }})
+              <option v-for="weapon in group.cards" :key="weapon.id" :value="weapon.id">
+                {{ labelIn(weapon, WEAPON_CARDS) }} ({{ weapon.hands }} {{ weapon.hands === 1 ? 'hand' : 'hands' }}{{ andWeight(weapon.weight) }})
               </option>
             </optgroup>
           </select>
@@ -352,21 +403,34 @@ function submit() {
           Shield
           <select v-model="draft.shield" :disabled="!shieldAllowed">
             <option :value="null">None</option>
-            <option v-for="shield in shieldChoices" :key="shield.name" :value="shield.name">
-              {{ shield.name }} ({{ shield.proficiency }} {{ levelIn(shield.proficiency) }})
+            <option v-for="shield in shieldChoices" :key="shield.id" :value="shield.id">
+              {{ labelIn(shield, SHIELD_CARDS) }} ({{ shield.proficiency }} {{ levelIn(shield.proficiency) }}{{ andWeight(shield.weight) }})
             </option>
           </select>
         </label>
+        <label>
+          Armor
+          <select v-model="draft.armor">
+            <option :value="null">None</option>
+            <optgroup v-for="group in armorGroups" :key="group.label" :label="group.label">
+              <option v-for="armor in group.armors" :key="armor.id" :value="armor.id">
+                {{ labelIn(armor, ARMORS) }} ({{ describeWeight(armor.weight).toLowerCase() }})
+              </option>
+            </optgroup>
+          </select>
+        </label>
       </div>
-      <p v-if="notListed" class="muted small">{{ notListed }} more need a proficiency you don't have yet.</p>
+      <p v-if="notListed" class="muted small">{{ notListed }} more weapons and shields need a proficiency you don't have yet.</p>
+      <p v-if="startsWith" class="small">You also start with: {{ startsWith }}</p>
       <div class="card-stack">
         <WeaponCard
           v-for="{ card, level, moreToLearn } in sheet.cards"
-          :key="card.name"
+          :key="card.id"
           :weapon="card"
           :level="level"
           :more-to-learn="moreToLearn"
         />
+        <ArmorCard v-if="sheet.armor" :armor="sheet.armor" />
       </div>
     </div>
 
@@ -378,14 +442,13 @@ function submit() {
       </div>
       <HelpButton title="Extra points">
         <p>
-          The last thing to do: put a few points where you like. {{ EXTRA_STAT_POINTS }} go into your stats and
-          {{ EXTRA_PROFICIENCY_POINTS }} into any proficiencies, the kinds of blue magic included. Spread them out, or put
-          them all in one.
+          Put a few points where you like: {{ EXTRA_STAT_POINTS }} go into your stats and {{ EXTRA_PROFICIENCY_POINTS }}
+          into any proficiencies, the kinds of blue magic included. Spread them out, or put them all in one.
         </p>
         <p>Magic values (green, blue, yellow and black) can't take points.</p>
         <p>
-          With no weapon you start with +{{ NO_WEAPON_UNARMED }} Unarmed. A point in a weapon proficiency unlocks
-          that kind of weapon in Equipment, and a point in a kind of magic can unlock spells.
+          A point in a weapon proficiency unlocks that kind of weapon in Equipment, the next step, and a point in a kind
+          of magic can unlock spells. With no weapon you start with +{{ NO_WEAPON_UNARMED }} Unarmed.
         </p>
       </HelpButton>
 
@@ -453,7 +516,7 @@ function submit() {
         </div>
       </div>
       <ProficiencyBlock :sheet="sheet" />
-      <ReviewLoadout :sheet="sheet" />
+      <ReviewLoadout :character="draft" :sheet="sheet" />
     </div>
 
     <div class="row between actions">
@@ -461,7 +524,8 @@ function submit() {
       <div class="row">
         <button :disabled="step === 0" @click="step--">Back</button>
         <button v-if="step < steps.length - 1" class="primary" @click="step++">Next</button>
-        <button v-else class="primary" :disabled="blockingCount > 0" @click="submit">Save character</button>
+        <span v-if="step === steps.length - 1 && blockingCount" class="muted small">{{ blockingCount }} to fix above</span>
+        <button v-if="step === steps.length - 1" class="primary" :disabled="blockingCount > 0" @click="submit">Save character</button>
       </div>
     </div>
   </section>

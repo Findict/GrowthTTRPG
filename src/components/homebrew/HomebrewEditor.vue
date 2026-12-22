@@ -2,8 +2,11 @@
 import { computed, ref } from 'vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
 import HomebrewEntryForm from './HomebrewEntryForm.vue'
+import { newId } from '@/data/ids'
+import { armorLabel } from '@/data/armors'
 import { describeWeight } from '@/data/items'
-import { describeAmounts } from '@/data/load'
+import { describeAmounts, isVanilla } from '@/data/load'
+import { diceCost } from '@/data/rules'
 import { describeDice } from '@/logic/character/dice'
 import { useCampaigns } from '@/logic/campaign/campaigns'
 import { download, fileNameFor } from '@/logic/shared/files'
@@ -14,30 +17,30 @@ import {
   gameFileWith,
   HOMEBREW_KINDS,
   homebrewFile,
+  nameOf,
   readHomebrew,
   readImport,
   sameEntry,
   useHomebrew,
   type HomebrewKind,
-  type ImportedData,
   type RawEntry,
 } from '@/logic/homebrew/homebrew'
-import ImportChoice from './ImportChoice.vue'
-import type { DieSize } from '@/types'
+import type { ArmorType, DieSize } from '@/types'
 
-// One homebrew dataset: its weapons and shields, spells, traits, backgrounds, items, creatures and enemy personalities,
-// each checked like the game's own. Entries are made or changed in a form (or as JSON), copied from the game's to
-// change them, or imported from a file. For each kind, they go on top of the game's, or are used instead.
+// One homebrew dataset: its weapons and shields, armor, spells, traits, backgrounds, items, creatures and enemy personalities,
+// each checked like the game's own. Entries are made or changed in a form (or as JSON), copied from the game's or from
+// each other to change them, or imported from a file. Whether they come next to the game's or are used instead is up to
+// each campaign that uses it (CampaignView).
 
 const props = defineProps<{ id: string; backLabel: string; startTab?: HomebrewKind }>()
 const emit = defineEmits<{ back: [] }>()
 
-const { find, change, saveEntry, removeEntry, setReplaces, importInto } = useHomebrew()
+const { find, change, saveEntry, removeEntry, importInto } = useHomebrew()
 const { campaigns } = useCampaigns()
 
 const dataset = computed(() => find(props.id))
 const read = computed(() => (dataset.value ? readHomebrew(dataset.value) : null))
-/** Mistakes in entries, and things creatures name that aren't there. */
+/** Mistakes in entries, and things creatures have that aren't there. */
 const problems = computed(() =>
   dataset.value && read.value ? [...read.value.problems, ...crossProblems(dataset.value, read.value)] : [],
 )
@@ -46,8 +49,11 @@ const usedBy = computed(() => campaigns.value.filter((campaign) => campaign.sett
 const tab = ref<HomebrewKind>(props.startTab ?? 'weapons')
 const kindInfo = computed(() => HOMEBREW_KINDS.find((k) => k.kind === tab.value)!)
 
-/** The entry being edited, or a new one (null). `original`: the one it replaces when saved. */
-const editing = ref<{ entry: RawEntry | null; original?: RawEntry } | null>(null)
+/**
+ * The entry being edited, or a new one (null). `original`: the one it replaces when saved. `copyOf`: the name of the
+ * one it was copied from.
+ */
+const editing = ref<{ entry: RawEntry | null; original?: RawEntry; copyOf?: string } | null>(null)
 
 function rename(event: Event) {
   const name = (event.target as HTMLInputElement).value.trim()
@@ -58,9 +64,6 @@ function describe(event: Event) {
   change(props.id, (d) => (d.description = (event.target as HTMLTextAreaElement).value.trim()))
 }
 
-/** Whether the kind shown is used instead of the game's. */
-const replacing = computed(() => dataset.value?.replaces.includes(tab.value) ?? false)
-
 // ---------- The entries of the kind shown ----------
 
 const entries = computed(() => dataset.value?.[tab.value] ?? [])
@@ -68,16 +71,21 @@ const entries = computed(() => dataset.value?.[tab.value] ?? [])
 /** Whether the app uses it: one with a mistake that leaves it out doesn't count. */
 function isUsed(entry: RawEntry): boolean {
   const list = (read.value?.[tab.value] ?? []) as unknown as RawEntry[]
-  return list.some((item) => sameEntry(tab.value, item, entry))
+  return list.some((item) => sameEntry(item, entry))
 }
 
-/** Takes the place of one of the game's own. */
-const replacesOne = (entry: RawEntry) => GAME_FILES[tab.value].some((game) => sameEntry(tab.value, game, entry))
+/** "comes with 20 × Arrow" */
+function comesWith(bundle: unknown): string {
+  if (typeof bundle !== 'object' || bundle === null) return ''
+  const items = Object.entries(bundle).map(([id, count]) => `${Number(count) > 1 ? `${count} × ` : ''}${nameOf('items', id)}`)
+  return items.length ? `comes with ${items.join(', ')}` : ''
+}
 
 /** One line about an entry: "Common · +3 Strength", "Swords · 1 hand · 6 actions". */
 function summary(entry: RawEntry): string {
   const amounts = (value: unknown) =>
     typeof value === 'object' && value !== null ? describeAmounts(value as Record<string, number>) : ''
+  const weight = typeof entry.weight === 'number' && entry.weight > 0 ? describeWeight(entry.weight).toLowerCase() : ''
   switch (tab.value) {
     case 'weapons': {
       const actions = Array.isArray(entry.actions) ? entry.actions : []
@@ -86,15 +94,29 @@ function summary(entry: RawEntry): string {
         entry.kind,
         entry.proficiency,
         `${entry.hands} ${entry.hands === 1 ? 'hand' : 'hands'}`,
+        weight,
         `${actions.length} ${actions.length === 1 ? 'action' : 'actions'}`,
+        comesWith(entry.bundle),
         hidden.length ? `${hidden.length} hidden until studied` : entry.study ? 'can be studied' : '',
         entry.start === false ? 'only in play' : '',
       ].filter(Boolean).join(' · ')
     }
-    case 'spells':
-      return [entry.group, amounts(entry.needs) && `needs ${amounts(entry.needs)}`, entry.start === false ? 'only in play' : '']
-        .filter(Boolean)
-        .join(' · ')
+    case 'armors':
+      return [
+        armorLabel(entry.type as ArmorType),
+        weight,
+        entry.start === false ? 'only in play' : '',
+      ].filter(Boolean).join(' · ')
+    case 'spells': {
+      const save = typeof entry.save === 'object' && entry.save !== null ? (entry.save as RawEntry) : null
+      return [
+        entry.group,
+        amounts(entry.needs) && `needs ${amounts(entry.needs)}`,
+        entry.damage ? `damage ${entry.damage}` : '',
+        save ? `${save.stat} save` : '',
+        entry.start === false ? 'only in play' : '',
+      ].filter(Boolean).join(' · ')
+    }
     case 'traits': {
       // An older file's curse was a rarity of its own: it reads as a Common curse.
       const curse = entry.rarity === 'curse' || (Array.isArray(entry.flags) && entry.flags.includes('curse'))
@@ -104,15 +126,19 @@ function summary(entry: RawEntry): string {
     case 'backgrounds':
       return [entry.kind, amounts(entry.mods)].filter(Boolean).join(' · ')
     case 'creatures': {
-      const dice = Array.isArray(entry.dice) ? describeDice(entry.dice as DieSize[]) : ''
+      const dice = Array.isArray(entry.dice)
+        ? `level ${diceCost(entry.dice as DieSize[])}: ${describeDice(entry.dice as DieSize[])}`
+        : ''
       const count = Array.isArray(entry.personalities) ? entry.personalities.length : 0
       const draws = count ? `draws from ${count} ${count === 1 ? 'personality' : 'personalities'}` : 'draws from all'
-      return [`Health ${entry.health}`, dice, entry.weapon ?? 'no weapon', draws].filter(Boolean).join(' · ')
+      const weapon = entry.weapon ? nameOf('weapons', String(entry.weapon)) : 'no weapon'
+      return [`Health ${entry.health}`, dice, weapon, draws].filter(Boolean).join(' · ')
     }
     case 'items': {
       const study = typeof entry.study === 'object' && entry.study !== null ? (entry.study as RawEntry) : null
       return [
-        typeof entry.weight === 'number' ? describeWeight(entry.weight) : '',
+        weight,
+        entry.medicine ? `one Medicine check ${String(entry.medicine)} easier` : '',
         study ? `study: ${String(study.check)} check` : '',
       ].filter(Boolean).join(' · ')
     }
@@ -134,11 +160,21 @@ function onRemove(entry: RawEntry) {
 /** The game's own entries of this kind, to start from. */
 const gameEntries = computed(() => GAME_FILES[tab.value])
 
+/** A new entry starting as a copy of another one, with an id of its own. It keeps the name if that's free in this dataset. */
+function startCopy(source: RawEntry) {
+  const name = String(source.name ?? '')
+  const copy: RawEntry = { ...(JSON.parse(JSON.stringify(source)) as RawEntry), id: newId() }
+  for (let n = 1; entries.value.some((entry) => entry.name === copy.name && entry.kind === copy.kind); n++) {
+    copy.name = `${name} (copy${n > 1 ? ` ${n}` : ''})`
+  }
+  editing.value = { entry: copy, copyOf: name }
+}
+
 function copyFromGame(event: Event) {
   const select = event.target as HTMLSelectElement
   const game = gameEntries.value[Number(select.value)]
   select.value = ''
-  if (game) editing.value = { entry: JSON.parse(JSON.stringify(game)) as RawEntry }
+  if (game) startCopy(game)
 }
 
 // ---------- Importing into this dataset ----------
@@ -146,10 +182,7 @@ function copyFromGame(event: Event) {
 const fileInput = ref<HTMLInputElement | null>(null)
 const importNote = ref<{ text: string; error: boolean } | null>(null)
 
-/** A file read, waiting for the GM to say whether it goes on top of the game's data or instead of it. */
-const pending = ref<{ fileName: string; imported: ImportedData } | null>(null)
-
-/** A dataset file (all its entries), or one of the game's files (e.g. traits.json). */
+/** A dataset file (all its entries), or one of the game's files (e.g. traits.json): each in place of the same one here, or added. */
 async function onImport(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -160,19 +193,9 @@ async function onImport(event: Event) {
     importNote.value = { text: imported.error, error: true }
     return
   }
-  importNote.value = null
-  pending.value = { fileName: file.name, imported }
-}
-
-/** Each entry in place of one with the same name here, or added. */
-function finishImport(replace: boolean) {
-  if (!pending.value) return
-  const { fileName, imported } = pending.value
-  importInto(props.id, imported, replace)
+  importInto(props.id, imported)
   if ('kind' in imported) tab.value = imported.kind
-  const how = replace ? "instead of the game's" : "on top of the game's"
-  importNote.value = { text: `Imported from ${fileName}: ${describeImported(imported)}, ${how}.`, error: false }
-  pending.value = null
+  importNote.value = { text: `Imported from ${file.name}: ${describeImported(imported)}.`, error: false }
 }
 
 // ---------- Exporting ----------
@@ -181,8 +204,11 @@ function downloadDataset() {
   if (dataset.value) download(`${fileNameFor(dataset.value.name)}.json`, homebrewFile(dataset.value))
 }
 
+/** Whether the game's files are downloaded with the game's own entries in them too. */
+const keepVanilla = ref(true)
+
 async function downloadGameFile(kind: HomebrewKind, file: string) {
-  if (dataset.value) download(file, await gameFileWith(dataset.value, kind))
+  if (dataset.value) download(file, await gameFileWith(dataset.value, kind, !keepVanilla.value))
 }
 </script>
 
@@ -203,7 +229,7 @@ async function downloadGameFile(kind: HomebrewKind, file: string) {
         </div>
         <HelpButton title="Homebrew">
           <p>
-            A dataset holds your own weapons and shields, spells, traits and backgrounds, items, and creatures and
+            A dataset holds your own weapons, shields and armor, spells, traits and backgrounds, items, and creatures and
             enemy personalities for encounters. A campaign that uses it sends it to the players, and the characters made for
             that campaign use it. Creatures and personalities stay with you: players don't get them.
           </p>
@@ -211,7 +237,12 @@ async function downloadGameFile(kind: HomebrewKind, file: string) {
             Each entry is checked like the game's own data. One with a mistake is left out, and the mistake is listed.
           </p>
           <p>
-            To change one of the game's own, copy it here and change it: an entry with the same name takes its place.
+            In a campaign, these come next to the game's own. Its settings can leave the game's out:
+            <strong>Keep vanilla data</strong>.
+          </p>
+          <p>
+            A copy of one of the game's is an entry of its own. To change the game's own instead, start a dataset from a
+            copy of all its data: what you change there takes the place of the original.
           </p>
         </HelpButton>
         <label>
@@ -231,7 +262,7 @@ async function downloadGameFile(kind: HomebrewKind, file: string) {
         </ul>
       </div>
 
-      <nav class="tabs" role="tablist" aria-label="Kind">
+      <nav class="tabs kind-tabs" role="tablist" aria-label="Kind">
         <button
           v-for="k in HOMEBREW_KINDS"
           :key="k.kind"
@@ -240,15 +271,17 @@ async function downloadGameFile(kind: HomebrewKind, file: string) {
           :class="{ active: tab === k.kind }"
           @click="(tab = k.kind), (editing = null)"
         >
-          {{ k.label }}<span class="tab-count">{{ dataset[k.kind].length }}</span>
+          <span class="tab-icon" aria-hidden="true">{{ k.icon }}</span>{{ k.label }}<span class="tab-count">{{ dataset[k.kind].length }}</span>
         </button>
       </nav>
 
       <HomebrewEntryForm
         v-if="editing"
-        :key="`${tab}/${String(editing.entry?.name ?? '')}`"
+        :key="`${tab}/${String(editing.entry?.id ?? '')}`"
         :kind="tab"
         :entry="editing.entry"
+        :original="editing.original"
+        :copy-of="editing.copyOf"
         :dataset="dataset"
         @save="onSave"
         @cancel="editing = null"
@@ -264,21 +297,18 @@ async function downloadGameFile(kind: HomebrewKind, file: string) {
             </option>
           </select>
         </div>
-        <label class="inline">
-          <input type="checkbox" :checked="replacing" @change="setReplaces(id, tab, ($event.target as HTMLInputElement).checked)" />
-          Use these instead of the game's {{ kindInfo.label.toLowerCase() }}
-        </label>
         <p v-if="entries.length === 0" class="muted">No {{ kindInfo.label.toLowerCase() }} in this dataset yet.</p>
         <ul class="homebrew-entries">
-          <li v-for="entry in entries" :key="`${String(entry.name)}/${String(entry.kind ?? '')}`">
+          <li v-for="entry in entries" :key="String(entry.id)">
             <div class="grow">
               <strong>{{ entry.name }}</strong>
               <span v-if="!isUsed(entry)" class="shared-tag left-out">Left out: see Mistakes</span>
-              <span v-else-if="replacesOne(entry)" class="shared-tag">Replaces the game's</span>
+              <span v-else-if="isVanilla(String(entry.id))" class="shared-tag">Vanilla override</span>
               <span class="muted small homebrew-summary">{{ summary(entry) }}</span>
             </div>
             <div class="row">
               <button type="button" class="small" @click="editing = { entry, original: entry }">Edit</button>
+              <button type="button" class="small" @click="startCopy(entry)">Copy</button>
               <button type="button" class="small" @click="onRemove(entry)">Delete</button>
             </div>
           </li>
@@ -294,15 +324,12 @@ async function downloadGameFile(kind: HomebrewKind, file: string) {
           <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="onImport" />
           <button type="button" @click="downloadDataset">Download the dataset</button>
         </div>
-        <ImportChoice
-          v-if="pending"
-          :file-name="pending.fileName"
-          :imported="pending.imported"
-          @choose="finishImport"
-          @cancel="pending = null"
-        />
         <p v-if="importNote" class="small" :class="{ error: importNote.error }">{{ importNote.text }}</p>
         <h3>As the game's own files</h3>
+        <label class="inline">
+          <input v-model="keepVanilla" type="checkbox" />
+          Keep vanilla data
+        </label>
         <div class="row wrap">
           <button v-for="k in HOMEBREW_KINDS" :key="k.kind" type="button" class="small" @click="downloadGameFile(k.kind, k.file)">
             {{ k.file }}

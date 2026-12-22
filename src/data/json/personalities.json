@@ -1,14 +1,62 @@
 [
-  { "name": "Cowardly", "description": "This character is a coward. When surrounded by multiple enemies, they're tempted to run away. They look to join brawls where their side is in the majority." },
-  { "name": "Greedy", "description": "In it for the loot. Goes for whoever looks richest, grabs what's dropped, and might stop fighting to pick up a fallen weapon or purse. Can be bribed to look the other way." },
-  { "name": "Bloodthirsty", "description": "Lives for the fight. Goes for the weakest or most wounded enemy, and tries for a killing blow rather than turning to a new threat. Won't back off while their target still stands." },
-  { "name": "Loyal", "description": "Sticks by their side. Steps in to protect a wounded ally, and won't leave while a friend still fights. If their leader falls, they either lose heart or fight harder." },
-  { "name": "Cautious", "description": "Takes no risks. Keeps their distance, waits for an opening, and prefers cover and ranged attacks. Steps back when hurt rather than pressing on." },
-  { "name": "Show-off", "description": "Wants to be seen. Picks the toughest-looking opponent, taunts, and tries flashy moves even when a plain one would do. Fights worse with nobody watching." },
-  { "name": "Reckless", "description": "Charges in without thinking. First into every fight, ignores flanks and traps, and keeps attacking even when it's hopeless." },
-  { "name": "Cunning", "description": "Fights dirty. Flanks, uses the terrain, goes for healers and casters first, and fakes a retreat to draw enemies into a trap." },
-  { "name": "Vengeful", "description": "Holds a grudge. Whoever hurts them, or downs a friend of theirs, becomes their only target, and they'll chase that one across the field." },
-  { "name": "Reluctant", "description": "Doesn't want to be here. Fights half-heartedly, can be talked into giving up or looking away, and surrenders when things look bad." },
-  { "name": "Commanding", "description": "Gives the orders. Stays behind the front line, sends the others to gang up on one target, and calls the retreat when the fight is lost. Without them, the rest may falter." },
-  { "name": "Honorable", "description": "Fights fair. Won't strike someone who's down or unarmed, accepts a surrender, and may challenge the strongest opponent to a one-on-one fight." }
+  {
+    "id": "18bccfc6-5036-8e6a-a0f8-adb07c1097ab",
+    "name": "Cowardly",
+    "description": "This character is a coward. When surrounded by multiple enemies, they're tempted to run away. They look to join brawls where their side is in the majority."
+  },
+  {
+    "id": "e1b4af5b-1d60-8494-aa64-201ba28eac40",
+    "name": "Greedy",
+    "description": "In it for the loot. Goes for whoever looks richest, grabs what's dropped, and might stop fighting to pick up a fallen weapon or purse. Can be bribed to look the other way."
+  },
+  {
+    "id": "d147d0d1-121a-86fd-a660-1f3c3ad8ec12",
+    "name": "Bloodthirsty",
+    "description": "Lives for the fight. Goes for the weakest or most wounded enemy, and tries for a killing blow rather than turning to a new threat. Won't back off while their target still stands."
+  },
+  {
+    "id": "801d02f5-6cde-8211-af65-ee9196873066",
+    "name": "Loyal",
+    "description": "Sticks by their side. Steps in to protect a wounded ally, and won't leave while a friend still fights. If their leader falls, they either lose heart or fight harder."
+  },
+  {
+    "id": "64ecfd07-958a-80b7-afc6-bdb775736668",
+    "name": "Cautious",
+    "description": "Takes no risks. Keeps their distance, waits for an opening, and prefers cover and ranged attacks. Steps back when hurt rather than pressing on."
+  },
+  {
+    "id": "3ddc915d-0fe1-8099-ab6d-f8b056dee881",
+    "name": "Show-off",
+    "description": "Wants to be seen. Picks the toughest-looking opponent, taunts, and tries flashy moves even when a plain one would do. Fights worse with nobody watching."
+  },
+  {
+    "id": "45e10f7e-2d7c-82a7-a483-1a105b0b0a24",
+    "name": "Reckless",
+    "description": "Charges in without thinking. First into every fight, ignores flanks and traps, and keeps attacking even when it's hopeless."
+  },
+  {
+    "id": "b1497813-687d-83a7-a07b-d949492fe5f4",
+    "name": "Cunning",
+    "description": "Fights dirty. Flanks, uses the terrain, goes for healers and casters first, and fakes a retreat to draw enemies into a trap."
+  },
+  {
+    "id": "c2061395-c9c1-8e14-ac1d-3c1afae8d186",
+    "name": "Vengeful",
+    "description": "Holds a grudge. Whoever hurts them, or downs a friend of theirs, becomes their only target, and they'll chase that one across the field."
+  },
+  {
+    "id": "d201947c-fcdb-8832-acb0-11d97e31d2d1",
+    "name": "Reluctant",
+    "description": "Doesn't want to be here. Fights half-heartedly, can be talked into giving up or looking away, and surrenders when things look bad."
+  },
+  {
+    "id": "ade1eed2-dc67-8def-a3e7-9979b226844d",
+    "name": "Commanding",
+    "description": "Gives the orders. Stays behind the front line, sends the others to gang up on one target, and calls the retreat when the fight is lost. Without them, the rest may falter."
+  },
+  {
+    "id": "31773a23-aecb-8f9d-a4b9-d6fb872443d8",
+    "name": "Honorable",
+    "description": "Fights fair. Won't strike someone who's down or unarmed, accepts a surrender, and may challenge the strongest opponent to a one-on-one fight."
+  }
 ]

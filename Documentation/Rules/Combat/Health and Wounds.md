@@ -1,10 +1,12 @@
 Your [[_Humanoid Species|species]] sets your starting health, e.g. **12** for humans. Hits take it down: see [[_Combat#Health and damage|Health and damage]]. It comes back in [[Down Time#Healing|downtime]].
+
+All of this goes for enemies too. Once every enemy is down, the fight is as good as over: the DM can skip the rest, and just say what happens to them.
 # Down at 0 health
 At 0 health you're **down**. You can't fight, but you're not incapacitated and not dead.
 - Your [[_Combat#Energy dice|dice]] can only be used to [[_Combat#Movement|move]], to [[#Recovering|recover]] and to keep [[#Severe wounds|severe wounds]] closed.
 - You get a **wound**: 3 + overkill + their roll.
 	- **Overkill**: the damage left over after your health hit 0.
-	- **Their roll**: what the attacker's dice for that attack added up to.
+	- **Their roll**: what the attacker's dice for that attack added up to. For a spell: the [[Casting Spells#Casting|charge it used]].
 - Every attack after that adds its damage to the wound.
 - The hit that takes you down can also give you a [[#Severe wounds|severe wound]], and so can every hit after that.
 
@@ -14,7 +16,7 @@ Heal the wound back down to 0 to get back up, with as much health as your [[Stat
 - Spend any die and make a Medicine [[Checks|check]]. Pass, and the wound goes down by what the die shows.
 - One check per die.
 - Someone else can treat you the same way, with their own dice and their Medicine. There's no limit, other than dice.
-- A [[Medical Kits|medical kit]] makes the check easier.
+- A [[Medical Kits|medical kit]] makes the check easier, and is used up by it.
 - With Medicine 0 you can't treat wounds at all, not even with a medical kit, like any [[Proficiencies|proficiency]] at 0.
 
 > **Example**: Wound 13, Medicine 2, a primitive kit (3 easier). You spend a 4 and roll a 5 on the d20: 5 − 3 = 2, so you pass. The wound goes down to 9.
@@ -22,7 +24,8 @@ Heal the wound back down to 0 to get back up, with as much health as your [[Stat
 Each hit that takes you down, or hits you while you're down, can leave a **severe wound** of its own.
 - **Severity**: overkill + their roll, divided by 4, rounded down. While you're down your health is already 0, so all of a hit's damage is overkill.
 - At severity 0 there's no severe wound.
-- At the **start of each of your turns**, every severe wound deals damage, unless you keep it closed: spend dice on it that add up to at least its severity.
+- At the **end of each turn**, every severe wound deals damage, unless you kept it closed that turn: spend dice on it that add up to at least its severity.
+- A severe wound you get during a turn starts the turn after.
 - Each severe wound needs its own dice: one 4 can't keep two severity-2 wounds closed.
 - They stay after you're back up, until they're treated in [[Down Time#Treating Wounds|downtime]]: pass a Medicine check there, roll your energy dice, and that much severity is treated for good.
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
+import SaveButton, { saveProblem } from '@/components/shared/SaveButton.vue'
 import { useCampaigns, type Campaign } from '@/logic/campaign/campaigns'
 import { newId } from '@/logic/character/character'
 import { describeStudyCheck } from '@/data/items'
@@ -116,7 +117,7 @@ function deletePlan() {
     </div>
 
     <div class="row between wrap">
-      <button type="submit" class="primary" :disabled="!draft.name.trim() || !unsaved">Save</button>
+      <SaveButton :why="saveProblem(draft.name, unsaved)" />
       <button type="button" class="danger" @click="deletePlan">{{ saved ? 'Delete' : 'Discard' }}</button>
     </div>
   </form>

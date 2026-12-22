@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import IncomingAttacks from '@/components/character/play/IncomingAttacks.vue'
 import { acceptOffer, declineOffer, dismissNews, joined, leaveLobby, rejoinLobby } from '@/logic/lobby/lobby'
+import { playShown } from '@/logic/character/play'
 import { useCharacters } from '@/logic/character/storage'
 import { describeTime } from '@/logic/shared/time'
 
 // A player in a lobby: where they are, the character they bring, characters the GM sent, and what the GM changed on
 // their characters, like a trait given.
 
-const emit = defineEmits<{ pick: []; encyclopedia: []; downtime: []; left: [] }>()
+const emit = defineEmits<{ pick: []; encyclopedia: []; downtime: []; fight: [characterId: string]; left: [] }>()
 
 const { find } = useCharacters()
 
@@ -20,7 +22,7 @@ const statusText = computed(() => {
     case 'joined':
       return 'Connected'
     case 'lost':
-      return 'Connection lost'
+      return joined.value.rejoining ? 'Connection lost, trying again…' : 'Connection lost'
     default:
       return "Couldn't join"
   }
@@ -52,6 +54,15 @@ function leave() {
         <button v-if="joined.campaign.id" type="button" class="small" @click="emit('encyclopedia')">
           Encyclopedia
         </button>
+        <!-- A fight started while they're somewhere else in the app -->
+        <button
+          v-if="joined.fight && brought && playShown.id !== brought.id"
+          type="button"
+          class="small primary"
+          @click="emit('fight', brought.id)"
+        >
+          Fight: turn {{ joined.fight.turn }}
+        </button>
         <button v-if="joined.downtime" type="button" class="small primary" @click="emit('downtime')">
           Downtime<template v-if="joined.downtime.characterId">: {{ joined.downtime.left }} left</template>
         </button>
@@ -62,9 +73,12 @@ function leave() {
       </span>
     </div>
     <p v-if="joined.error && joined.status !== 'joined'" class="small lobby-bar-error">{{ joined.error }}</p>
-    <p v-if="joined.status === 'lost'" class="small lobby-bar-error">
+    <p v-if="joined.status === 'lost' && !joined.rejoining" class="small lobby-bar-error">
       The GM's lobby closed, or the connection dropped. Rejoin when the GM is back.
     </p>
+
+    <!-- An enemy's attack: here when their Play tab, which has it too, isn't on screen -->
+    <IncomingAttacks v-if="brought && playShown.id !== brought.id" :character-id="brought.id" />
 
     <!-- What the GM changed: a trait given or taken, a curse lifted -->
     <div v-for="(text, index) in joined.news" :key="`${index}-${text}`" class="lobby-offer" role="status">

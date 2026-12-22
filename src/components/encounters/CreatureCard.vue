@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import WeaponCard from '@/components/character/WeaponCard.vue'
+import { creatureDiceProblem, creatureLevel } from '@/data/creatures'
 import { findPersonality } from '@/data/personalities'
 import { FISTS, findCard } from '@/data/weapons'
 import { describeDice } from '@/logic/character/dice'
 import { drawPool, enemyNumbers } from '@/logic/encounters/encounters'
-import type { Creature } from '@/types'
+import { nameOf } from '@/logic/homebrew/homebrew'
+import type { Creature, EntryId } from '@/types'
 
 // A creature's numbers, for the GM: from the campaign's data, with one enemy's own changes when given.
 
@@ -24,13 +26,13 @@ const weapon = computed(() => findCard(props.creature.weapon ?? FISTS))
 const shield = computed(() => findCard(props.creature.shield))
 const level = (proficiency: string) => numbers.value.proficiencies[proficiency] ?? 0
 
-/** Cards it names that aren't in the data. */
+/** Cards it has that aren't in the data. */
 const missingCards = computed(() =>
-  [props.creature.weapon, props.creature.shield].filter((name): name is string => !!name && !findCard(name)),
+  [props.creature.weapon, props.creature.shield].filter((id): id is EntryId<'weapons'> => id !== null && !findCard(id)),
 )
 
 /** What it draws from: its own list, or all of them. */
-const ownList = computed(() => props.creature.personalities.filter((name) => findPersonality(name)))
+const ownList = computed(() => props.creature.personalities.flatMap((id) => findPersonality(id)?.name ?? []))
 const pool = computed(() => drawPool(props.creature))
 </script>
 
@@ -39,6 +41,7 @@ const pool = computed(() => drawPool(props.creature))
     <p class="small">{{ creature.description }}</p>
     <div class="creature-numbers small">
       <span :class="{ changed: changed('Health') }"><strong>Health</strong> {{ numbers.health }}</span>
+      <span><strong>Level</strong> {{ creatureLevel(creature) }}</span>
       <span><strong>Energy dice</strong> {{ describeDice(creature.dice) }}</span>
       <span v-for="(value, stat) in numbers.stats" :key="stat" :class="{ changed: changed(String(stat)) }">
         <strong>{{ stat }}</strong> {{ value }}
@@ -56,7 +59,8 @@ const pool = computed(() => drawPool(props.creature))
     <ul v-if="creature.notes.length" class="small creature-notes">
       <li v-for="note in creature.notes" :key="note">{{ note }}</li>
     </ul>
-    <p v-for="name in missingCards" :key="name" class="small error">There's no card "{{ name }}" in this campaign's data.</p>
+    <p v-if="creatureDiceProblem(creature)" class="small error">{{ creatureDiceProblem(creature) }}.</p>
+    <p v-for="id in missingCards" :key="id" class="small error">Not in this campaign's data: {{ nameOf('weapons', id) }}.</p>
     <div class="card-stack">
       <WeaponCard v-if="weapon" :weapon="weapon" :level="level(weapon.proficiency)" />
       <WeaponCard v-if="shield" :weapon="shield" :level="level(shield.proficiency)" />

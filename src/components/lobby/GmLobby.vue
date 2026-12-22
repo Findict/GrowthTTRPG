@@ -2,22 +2,32 @@
 import { computed, reactive, ref } from 'vue'
 import type { CampaignTab } from '@/components/campaign/CampaignView.vue'
 import DowntimeHost from '@/components/downtime/DowntimeHost.vue'
+import FightHost from '@/components/encounters/FightHost.vue'
 import GiveMenu from './GiveMenu.vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
 import TraitChips from '@/components/character/TraitChips.vue'
+import { tooManyDice } from '@/data/rules'
 import { findTrait } from '@/data/traits'
-import { useCampaigns } from '@/logic/campaign/campaigns'
+import { campaignHomebrew, useCampaigns } from '@/logic/campaign/campaigns'
 import { describeDice } from '@/logic/character/dice'
-import { findHomebrew } from '@/logic/homebrew/homebrew'
-import { answerEnter, answerReroll, closeLobby, hosted, joinLink, sendCharacter, type OfferKind } from '@/logic/lobby/lobby'
+import {
+  answerEnter,
+  answerReroll,
+  closeLobby,
+  hosted,
+  joinLink,
+  sendCharacter,
+  type LobbyPlayer,
+  type OfferKind,
+} from '@/logic/lobby/lobby'
 import { describeRemoved, fitFor } from '@/logic/rulesets/rulesets'
 import { describeTime } from '@/logic/shared/time'
-import type { Character, Trait } from '@/types'
+import type { EntryId, Trait } from '@/types'
 
 // The GM's open lobby: its code, who's in, the characters they brought, and giving them characters: a ready-to-go
-// one, or the GM's copy of one, to help them recover it. Also giving the characters they brought traits in play,
+// one, or the GM's copy of one, to help them recover it. Also giving the characters they brought things and traits in play,
 // answering a player who asks for a reroll of their traits, and one who asks to bring a character made with other
-// rules, or in play in another campaign.
+// rules, or in play in another campaign. Fights and downtimes are run from here too: a fight going on comes first.
 
 const emit = defineEmits<{
   back: []
@@ -85,14 +95,15 @@ function send(playerId: string) {
 const giving = reactive<Record<string, boolean>>({})
 
 /** The traits a player asking for a reroll drew. */
-const drawnTraits = (names: string[]) => names.map(findTrait).filter((trait): trait is Trait => trait !== undefined)
+const drawnTraits = (ids: EntryId<'traits'>[]) => ids.map(findTrait).filter((trait): trait is Trait => trait !== undefined)
 
-/** A character a player asks to bring: why it needs a yes, and what its copy would lose. */
-function entering(character: Character) {
-  const { removed } = fitFor(character, findHomebrew(campaign.value?.settings.homebrew))
+/** A character a player asks to bring: why it needs a yes, and the traits its copy would have and what it would lose. */
+function entering({ character, names }: NonNullable<LobbyPlayer['entering']>) {
+  const fitted = fitFor(character, campaign.value ? campaignHomebrew(campaign.value) : null, names)
   return {
     why: character.campaign ? `in play in ${character.campaign.name || 'another campaign'}` : 'made with other rules',
-    taken: describeRemoved(removed),
+    traits: drawnTraits(fitted.character.traits),
+    taken: describeRemoved(fitted.removed),
   }
 }
 
@@ -115,6 +126,8 @@ function close() {
 
     <template v-if="hosted">
       <h1>Lobby: {{ campaign?.name ?? 'campaign' }}</h1>
+
+      <FightHost v-if="campaign?.fight" :campaign="campaign" @prepare="emit('campaign', hosted.campaignId, 'encounters')" />
 
       <div class="panel stack" :class="`lobby-host is-${hosted.status}`">
         <div class="panel-head">
@@ -187,11 +200,14 @@ function close() {
             <div v-if="player.connected && player.entering" class="reroll-request stack">
               <p class="small">
                 <strong>{{ player.name }}</strong> asks to bring
-                <strong>{{ player.entering.name || 'a character' }}</strong>
-                ({{ player.entering.species || 'no species' }} · {{ describeDice(player.entering.dice) }}),
+                <strong>{{ player.entering.character.name || 'a character' }}</strong>
+                ({{ player.entering.character.species || 'no species' }} · {{ describeDice(player.entering.character.dice) }}),
                 {{ entering(player.entering).why }}.
               </p>
-              <TraitChips :traits="drawnTraits(player.entering.traits)" />
+              <TraitChips :traits="entering(player.entering).traits" />
+              <p v-if="tooManyDice(player.entering.character.dice.length, player.entering.character.levels)" class="small error">
+                {{ tooManyDice(player.entering.character.dice.length, player.entering.character.levels) }}.
+              </p>
               <p v-if="entering(player.entering).taken" class="small">
                 This campaign doesn't have {{ entering(player.entering).taken }}: they're taken off the copy they get.
               </p>
@@ -203,7 +219,7 @@ function close() {
             <template v-if="player.connected && copyOf(player.characterId)">
               <div class="row wrap">
                 <button type="button" class="small" :aria-expanded="!!giving[player.id]" @click="giving[player.id] = !giving[player.id]">
-                  {{ giving[player.id] ? 'Done giving' : 'Give traits…' }}
+                  {{ giving[player.id] ? 'Done giving' : 'Give things or traits…' }}
                 </button>
               </div>
               <GiveMenu
@@ -239,6 +255,11 @@ function close() {
         </ul>
       </div>
 
+      <FightHost
+        v-if="campaign && !campaign.fight"
+        :campaign="campaign"
+        @prepare="emit('campaign', hosted.campaignId, 'encounters')"
+      />
       <DowntimeHost v-if="campaign" :campaign="campaign" @prepare="emit('campaign', hosted.campaignId, 'downtime')" />
 
       <div class="row between wrap">

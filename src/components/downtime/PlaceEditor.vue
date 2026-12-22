@@ -1,13 +1,25 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
+import SaveButton, { saveProblem } from '@/components/shared/SaveButton.vue'
 import NameChips from '@/components/shared/NameChips.vue'
 import { ALL_PROFICIENCIES } from '@/data/proficiencies'
 import { useCampaigns, type Campaign } from '@/logic/campaign/campaigns'
 import { newId } from '@/logic/character/character'
+import { ARMORS } from '@/data/armors'
 import { ITEMS } from '@/data/items'
+import { labelIn } from '@/data/load'
 import { FISTS, WEAPONS } from '@/data/weapons'
-import { foundItems, fullyExplored, newPlace, studyKey, type ExplorePlace, type PlaceItem } from '@/logic/downtime/downtime'
+import {
+  describeLink,
+  foundItems,
+  fullyExplored,
+  linkName,
+  newPlace,
+  studyKey,
+  type ExplorePlace,
+  type PlaceItem,
+} from '@/logic/downtime/downtime'
 
 // Downtime: one place to explore, for the GM. What players read, the skills that help, the items to find at their
 // points, and how far the party got: that's kept, so they can come back to it. An item can be one from the data (an
@@ -38,22 +50,33 @@ function addItem() {
   draft.value.items.push({ id: newId(), name: '', points: most + 10, description: '', link: null })
 }
 
-/** What can be found: the items and weapons in the data. Fists aren't something to find. */
+/** What can be found: the items, weapons and armor in the data. Fists aren't something to find. */
 const itemChoices = computed(() => [...ITEMS].sort((a, b) => a.name.localeCompare(b.name)))
 const weaponChoices = computed(() =>
-  WEAPONS.filter((card) => card.name !== FISTS).sort((a, b) => a.name.localeCompare(b.name)),
+  WEAPONS.filter((card) => card.id !== FISTS).sort((a, b) => a.name.localeCompare(b.name)),
 )
-/** A linked item or weapon that's no longer in the data. */
+const armorChoices = computed(() => [...ARMORS].sort((a, b) => a.name.localeCompare(b.name)))
+/** A linked item, weapon or armor that's no longer in the data. */
 const isGone = (link: string) =>
-  ![...itemChoices.value.map((i) => studyKey('item', i.name)), ...weaponChoices.value.map((c) => studyKey('weapon', c.name))].includes(link)
+  ![
+    ...itemChoices.value.map((i) => studyKey('item', i.id)),
+    ...weaponChoices.value.map((c) => studyKey('weapon', c.id)),
+    ...armorChoices.value.map((a) => studyKey('armor', a.id)),
+  ].includes(link)
 
 /** Ties an item to one from the data: its name comes along, if the item has none of its own yet. */
 function link(item: PlaceItem, event: Event) {
   const key = (event.target as HTMLSelectElement).value || null
-  const before = item.link?.split(':').slice(1).join(':')
+  const before = item.link && linkName(item.link)
   item.link = key
-  const name = key?.split(':').slice(1).join(':')
+  const name = key && linkName(key)
   if (name && (!item.name.trim() || item.name === before)) item.name = name
+}
+
+/** Everything's there again: also what was taken. */
+function startOver() {
+  draft.value.progress = 0
+  draft.value.items = draft.value.items.map(({ takenBy: _takenBy, ...item }) => item)
 }
 
 function removeItem(id: string) {
@@ -100,7 +123,7 @@ function deletePlace() {
         <p>
           In downtime, players explore a place for a time unit at a time: they roll their energy dice and add the best
           of its skills they have. That's progress for the whole party. Each item is found once progress reaches its
-          points; with all of them found, the place is fully explored.
+          points; with all of them found, the place is fully explored. Whoever takes one has it in their inventory.
         </p>
         <p>Progress is kept, so the party can come back another time and go on where they left off.</p>
       </HelpButton>
@@ -153,19 +176,25 @@ function deletePlace() {
           <select :value="item.link ?? ''" @change="link(item, $event)">
             <option value="">Just this name and text</option>
             <optgroup label="Items">
-              <option v-for="thing in itemChoices" :key="thing.name" :value="studyKey('item', thing.name)">
-                {{ thing.name }}{{ thing.study ? ' (can be studied)' : '' }}
+              <option v-for="thing in itemChoices" :key="thing.id" :value="studyKey('item', thing.id)">
+                {{ labelIn(thing, ITEMS) }}{{ thing.study ? ' (can be studied)' : '' }}
               </option>
             </optgroup>
             <optgroup label="Weapons and shields">
-              <option v-for="card in weaponChoices" :key="card.name" :value="studyKey('weapon', card.name)">
-                {{ card.name }}{{ card.study ? ' (can be studied)' : '' }}
+              <option v-for="card in weaponChoices" :key="card.id" :value="studyKey('weapon', card.id)">
+                {{ labelIn(card, WEAPONS) }}{{ card.study ? ' (can be studied)' : '' }}
               </option>
             </optgroup>
-            <option v-if="item.link && isGone(item.link)" :value="item.link">{{ item.link }} (not there)</option>
+            <optgroup label="Armor">
+              <option v-for="armor in armorChoices" :key="armor.id" :value="studyKey('armor', armor.id)">
+                {{ labelIn(armor, ARMORS) }}
+              </option>
+            </optgroup>
+            <option v-if="item.link && isGone(item.link)" :value="item.link">{{ describeLink(item.link) }}</option>
           </select>
         </label>
         <input v-model="item.description" maxlength="300" placeholder="What players read when they find it (optional)" />
+        <p v-if="item.takenBy" class="muted small">{{ item.takenBy }} has it</p>
       </div>
       <div class="row">
         <button type="button" @click="addItem">Add an item</button>
@@ -182,12 +211,12 @@ function deletePlace() {
           Points so far
           <input v-model.number="draft.progress" type="number" min="0" class="narrow" />
         </label>
-        <button type="button" :disabled="draft.progress === 0" @click="draft.progress = 0">Start over</button>
+        <button type="button" :disabled="draft.progress === 0" @click="startOver">Start over</button>
       </div>
     </div>
 
     <div class="row between wrap">
-      <button type="submit" class="primary" :disabled="!draft.name.trim() || !unsaved">Save</button>
+      <SaveButton :why="saveProblem(draft.name, unsaved)" />
       <button type="button" class="danger" @click="deletePlace">{{ saved ? 'Delete' : 'Discard' }}</button>
     </div>
   </form>

@@ -1,13 +1,8 @@
-import { DIE_COST, DIE_SIZES, MAX_DICE } from '@/data/rules'
+import { DIE_SIZES, diceCost, maxDiceFor } from '@/data/rules'
 import type { DieSize, RollRequirement } from '@/types'
 
-/** Levels the dice cost together. */
-export function diceCost(dice: DieSize[]): number {
-  return dice.reduce((sum, die) => sum + DIE_COST[die], 0)
-}
-
 export function canAddDie(dice: DieSize[], levels: number): boolean {
-  return dice.length < MAX_DICE && diceCost(dice) + 1 <= levels
+  return dice.length < maxDiceFor(levels) && diceCost(dice) + 1 <= levels
 }
 
 export function canUpgrade(dice: DieSize[], index: number, levels: number): boolean {

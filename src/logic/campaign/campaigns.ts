@@ -1,7 +1,7 @@
 import { ref, watch } from 'vue'
 import { DEFAULT_LEVELS, MAX_LEVELS, MIN_LEVELS } from '@/data/rules'
-import { copyCharacter, newId } from '@/logic/character/character'
-import { findHomebrew } from '@/logic/homebrew/homebrew'
+import { copyCharacter, newId, withIds } from '@/logic/character/character'
+import { findHomebrew, replacedKinds, type HomebrewKind, type UsedHomebrew } from '@/logic/homebrew/homebrew'
 import { rulesetFor, STANDARD_RULESET, type Ruleset } from '@/logic/rulesets/rulesets'
 import { checkedTraitRules, DEFAULT_TRAIT_RULES, type TraitRules } from '@/logic/rulesets/traitRules'
 import {
@@ -12,6 +12,7 @@ import {
   type RunningDowntime,
 } from '@/logic/downtime/downtime'
 import { toEncounterEnemy, type Encounter, type EncounterEnemy } from '@/logic/encounters/encounters'
+import { toFight, type Fight } from '@/logic/encounters/fight'
 import type { Character } from '@/types'
 
 // GM mode: the GM's campaigns, saved in the GM's browser.
@@ -29,8 +30,13 @@ export interface CampaignCharacter {
 export interface CampaignSettings {
   /** Players may bring their own characters, and make new ones. Off: they play the ready-to-go characters the GM sends. */
   ownCharacters: boolean
-  /** The homebrew dataset the campaign uses, on top of the game's data: one of the GM's (logic/homebrew/homebrew). */
+  /** The homebrew dataset the campaign uses: one of the GM's (logic/homebrew/homebrew). */
   homebrew: string | null
+  /**
+   * The kinds of data the dataset's entries are used for instead of the game's own ("vanilla") ones: "Keep vanilla data"
+   * is off for these. For the others both are there. Another dataset starts with all vanilla data kept.
+   */
+  replaces: HomebrewKind[]
   /** The levels new characters start with. */
   startingLevels: number
   /** How players get their traits: the draft mode, and its numbers. */
@@ -40,6 +46,7 @@ export interface CampaignSettings {
 export const DEFAULT_SETTINGS: CampaignSettings = {
   ownCharacters: true,
   homebrew: null,
+  replaces: [],
   startingLevels: DEFAULT_LEVELS,
   traits: DEFAULT_TRAIT_RULES,
 }
@@ -54,6 +61,7 @@ export function checkedSettings(settings: (Partial<CampaignSettings> & OldSettin
   return {
     ownCharacters: all.ownCharacters !== false,
     homebrew: typeof all.homebrew === 'string' && all.homebrew ? all.homebrew : null,
+    replaces: replacedKinds(settings),
     startingLevels: Number.isFinite(n) ? Math.min(MAX_LEVELS, Math.max(MIN_LEVELS, n)) : DEFAULT_LEVELS,
     traits: checkedTraitRules(settings?.traits, settings ?? {}),
   }
@@ -77,9 +85,15 @@ export interface CreationRules {
 /** Outside a campaign: the Standard ruleset. */
 export const FREE_CREATION: CreationRules = { ruleset: STANDARD_RULESET, maker: 'free', homebrew: null, campaign: null }
 
+/** The campaign's homebrew, as its settings use it. Null: the game's own data. */
+export function campaignHomebrew(campaign: Campaign): UsedHomebrew | null {
+  const dataset = findHomebrew(campaign.settings.homebrew)
+  return dataset ? { ...dataset, replaces: campaign.settings.replaces } : null
+}
+
 /** A campaign's ruleset: its settings for new characters, and what its homebrew gives at character creation. */
 export function campaignRuleset(campaign: Campaign): Ruleset {
-  return rulesetFor(campaign.name, campaign.settings, findHomebrew(campaign.settings.homebrew))
+  return rulesetFor(campaign.name, campaign.settings, campaignHomebrew(campaign))
 }
 
 export type LoreKind = 'location' | 'person' | 'group' | 'creature' | 'history' | 'other'
@@ -124,6 +138,8 @@ export interface Campaign {
   lore: LoreEntry[]
   /** Encounters (draft). Their enemies are made from the campaign's creatures: data, like its weapons. */
   encounters: Encounter[]
+  /** The fight going on, or null. */
+  fight: Fight | null
   /** Downtime: places to explore, things to study, planned downtimes, and the one going on. */
   downtime: CampaignDowntime
   createdAt: string
@@ -132,13 +148,13 @@ export interface Campaign {
 
 const STORAGE_KEY = 'growth.campaigns'
 
-/** Campaigns saved by an older version miss the newer parts. */
+/** Campaigns saved by an older version miss the newer parts, and have names where there are ids now. */
 function complete(campaign: Partial<Campaign>): Campaign {
   return {
     ...(campaign as Campaign),
     settings: checkedSettings(campaign.settings),
-    characters: campaign.characters ?? [],
-    ready: campaign.ready ?? [],
+    characters: (campaign.characters ?? []).map((copy) => ({ ...copy, character: withIds(copy.character) })),
+    ready: (campaign.ready ?? []).map(withIds),
     lore: campaign.lore ?? [],
     encounters: (campaign.encounters ?? []).map((encounter) => ({
       ...encounter,
@@ -146,6 +162,7 @@ function complete(campaign: Partial<Campaign>): Campaign {
         .map(toEncounterEnemy)
         .filter((enemy): enemy is EncounterEnemy => enemy !== null),
     })),
+    fight: toFight(campaign.fight),
     downtime: toCampaignDowntime(campaign.downtime),
   }
 }
@@ -206,7 +223,12 @@ export function useCampaigns() {
   }
 
   function setSettings(id: string, settings: Partial<CampaignSettings>) {
-    change(id, (campaign) => Object.assign(campaign.settings, checkedSettings({ ...campaign.settings, ...settings })))
+    change(id, (campaign) => {
+      // Another dataset: all of the game's data next to it, unless told otherwise.
+      const other = 'homebrew' in settings && settings.homebrew !== campaign.settings.homebrew
+      const replaces = other ? [] : campaign.settings.replaces
+      Object.assign(campaign.settings, checkedSettings({ ...campaign.settings, replaces, ...settings }))
+    })
   }
 
   function remove(id: string) {
@@ -280,9 +302,33 @@ export function useCampaigns() {
     change(campaignId, (campaign) => upsert(campaign.encounters, plain(encounter)))
   }
 
+  /** Moves an encounter up (-1) or down (1) the list: the GM's own order. */
+  function moveEncounter(campaignId: string, encounterId: string, by: -1 | 1) {
+    change(campaignId, ({ encounters }) => {
+      const from = encounters.findIndex((encounter) => encounter.id === encounterId)
+      const to = from + by
+      if (from < 0 || to < 0 || to >= encounters.length) return
+      encounters.splice(to, 0, ...encounters.splice(from, 1))
+    })
+  }
+
   function removeEncounter(campaignId: string, encounterId: string) {
     change(campaignId, (campaign) => {
       campaign.encounters = campaign.encounters.filter((encounter) => encounter.id !== encounterId)
+    })
+  }
+
+  /** Starts a fight, or ends the one going on (null). */
+  function setFight(campaignId: string, fight: Fight | null) {
+    change(campaignId, (campaign) => {
+      campaign.fight = fight ? plain(fight) : null
+    })
+  }
+
+  /** Changes the fight going on: a new turn, or what an enemy does. */
+  function changeFight(campaignId: string, apply: (fight: Fight) => void) {
+    change(campaignId, (campaign) => {
+      if (campaign.fight) apply(campaign.fight)
     })
   }
 
@@ -345,7 +391,10 @@ export function useCampaigns() {
     saveLore,
     removeLore,
     saveEncounter,
+    moveEncounter,
     removeEncounter,
+    setFight,
+    changeFight,
     savePlace,
     removePlace,
     forgetStudied,

@@ -1,17 +1,54 @@
 [
-  { "name": "Tough", "rarity": "common", "description": "Takes a beating and keeps going.", "effects": "+3 Constitution", "mods": { "Constitution": 3 } },
-  { "name": "Ox-Strong", "rarity": "common", "description": "Carries what others drag.", "effects": "+3 Strength", "mods": { "Strength": 3 } },
-  { "name": "Nimble", "rarity": "common", "description": "Light on their feet.", "effects": "+2 Dexterity, +2 Climbing, +1 Jumping", "mods": { "Dexterity": 2, "Climbing": 2, "Jumping": 1 } },
   {
+    "id": "7359e73a-6ae9-85d9-a1bd-7baf24246a86",
+    "name": "Tough",
+    "rarity": "common",
+    "description": "Takes a beating and keeps going.",
+    "effects": "+3 Constitution",
+    "mods": { "Constitution": 3 }
+  },
+  {
+    "id": "87e6dd32-ca08-825a-ae89-8f22b2177ffb",
+    "name": "Ox-Strong",
+    "rarity": "common",
+    "description": "Carries what others drag.",
+    "effects": "+3 Strength",
+    "mods": { "Strength": 3 }
+  },
+  {
+    "id": "8e68ea92-121d-8e67-a144-9eabfb0cf3ef",
+    "name": "Nimble",
+    "rarity": "common",
+    "description": "Light on their feet.",
+    "effects": "+2 Dexterity, +2 Climbing, +1 Jumping",
+    "mods": { "Dexterity": 2, "Climbing": 2, "Jumping": 1 }
+  },
+  {
+    "id": "e4292329-9e16-8442-af72-e1375cf2af60",
     "name": "Bookworm",
     "rarity": "common",
     "description": "Has read everything they could find.",
     "effects": "+2 Intelligence, +3 History, −1 Strength",
     "mods": { "Intelligence": 2, "History": 3, "Strength": -1 }
   },
-  { "name": "Charming", "rarity": "common", "description": "Easy to like.", "effects": "+2 Charisma, +2 Persuasion", "mods": { "Charisma": 2, "Persuasion": 2 } },
-  { "name": "Fleet-Footed", "rarity": "common", "description": "Always the first to arrive.", "effects": "+4 Sprinting, +1 Jumping", "mods": { "Sprinting": 4, "Jumping": 1 } },
   {
+    "id": "196f7997-e8c9-86af-a4f2-2e69d4e91219",
+    "name": "Charming",
+    "rarity": "common",
+    "description": "Easy to like.",
+    "effects": "+2 Charisma, +2 Persuasion",
+    "mods": { "Charisma": 2, "Persuasion": 2 }
+  },
+  {
+    "id": "7749e0ae-0bd6-899d-ad69-0ce6b7362754",
+    "name": "Fleet-Footed",
+    "rarity": "common",
+    "description": "Always the first to arrive.",
+    "effects": "+4 Sprinting, +1 Jumping",
+    "mods": { "Sprinting": 4, "Jumping": 1 }
+  },
+  {
+    "id": "b3cb1e7c-c583-8fe4-a89a-22c8427e8f63",
     "name": "Cat-Footed",
     "rarity": "common",
     "description": "Moves without a sound.",
@@ -19,6 +56,7 @@
     "mods": { "Sneaking": 3, "Dexterity": 1 }
   },
   {
+    "id": "73d8de0b-872b-8700-a6cd-64ce9e0bd14e",
     "name": "Green-Fingered",
     "rarity": "common",
     "description": "Plants grow for them.",
@@ -26,6 +64,7 @@
     "mods": { "Survival": 3, "Medicine": 2 }
   },
   {
+    "id": "0c3a984f-66ff-8c8f-a8c7-dc48917ff01e",
     "name": "Beast Friend",
     "rarity": "common",
     "description": "Animals trust them.",
@@ -33,26 +72,67 @@
     "mods": { "Animal handling": 4, "Riding": 2 }
   },
   {
+    "id": "fe197e22-9beb-8321-a276-1a2328e6be7b",
     "name": "Tinkerer",
     "rarity": "common",
     "description": "Can't leave a broken machine alone.",
     "effects": "+3 Engineering, +2 Crafting. Will stop to fix any broken machine they come across",
     "mods": { "Engineering": 3, "Crafting": 2 }
   },
-  { "name": "Steady Hands", "rarity": "common", "description": "Never shakes.", "effects": "+3 Lockpicking, +2 Bows, +2 Crossbows", "mods": { "Lockpicking": 3, "Bows": 2, "Crossbows": 2 } },
   {
+    "id": "39b433b2-2a61-8709-af61-f3f46406fb8f",
+    "name": "Steady Hands",
+    "rarity": "common",
+    "description": "Never shakes.",
+    "effects": "+3 Lockpicking, +2 Bows, +2 Crossbows",
+    "mods": { "Lockpicking": 3, "Bows": 2, "Crossbows": 2 }
+  },
+  {
+    "id": "0ed08f94-39f5-81b7-a466-ffdf374c053a",
     "name": "Brawler",
     "rarity": "common",
     "description": "Prefers to settle things up close.",
     "effects": "+3 Unarmed, +2 Blunt weapons, +1 Strength. −2 Bows, −2 Crossbows, −2 Firearms",
     "mods": { "Unarmed": 3, "Blunt weapons": 2, "Strength": 1, "Bows": -2, "Crossbows": -2, "Firearms": -2 }
   },
-  { "name": "Iron-Willed", "rarity": "common", "description": "Hard to scare, hard to sway.", "effects": "Checks to resist fear, intimidation or mind magic (including black magic) are 3 easier" },
-  { "name": "Night Owl", "rarity": "common", "description": "Comes alive after dark.", "effects": "At night, all checks are 2 easier. In bright daylight, Perception checks are 2 harder" },
-  { "name": "Light Sleeper", "rarity": "common", "description": "Wakes at the faintest sound.", "effects": "Can't be caught asleep. Needs only half a night's sleep" },
-  { "name": "Lucky", "rarity": "common", "description": "Things just tend to work out.", "effects": "Once a day, reroll one check or one energy die" },
-  { "name": "Gourmand", "rarity": "common", "description": "Lives to eat.", "effects": "+4 Cooking. Skip a proper meal and all checks are 1 harder until you eat one", "mods": { "Cooking": 4 } },
   {
+    "id": "bcaa975b-3378-83ab-afb1-3c1e0dc24992",
+    "name": "Iron-Willed",
+    "rarity": "common",
+    "description": "Hard to scare, hard to sway.",
+    "effects": "Checks to resist fear, intimidation or mind magic (including black magic) are 3 easier"
+  },
+  {
+    "id": "0a58dea9-23ed-856b-a05c-9981c2313eb7",
+    "name": "Night Owl",
+    "rarity": "common",
+    "description": "Comes alive after dark.",
+    "effects": "At night, all checks are 2 easier. In bright daylight, Perception checks are 2 harder"
+  },
+  {
+    "id": "ba32dd60-de36-86ef-a917-c04c7677ac46",
+    "name": "Light Sleeper",
+    "rarity": "common",
+    "description": "Wakes at the faintest sound.",
+    "effects": "Can't be caught asleep. Needs only half a night's sleep"
+  },
+  {
+    "id": "ebbba9e0-730c-8f10-a9a0-45e52b6397d0",
+    "name": "Lucky",
+    "rarity": "common",
+    "description": "Things just tend to work out.",
+    "effects": "Once a day, reroll one check or one energy die"
+  },
+  {
+    "id": "e7ad476d-d34d-80d7-abf0-49b90f92f432",
+    "name": "Gourmand",
+    "rarity": "common",
+    "description": "Lives to eat.",
+    "effects": "+4 Cooking. Skip a proper meal and all checks are 1 harder until you eat one",
+    "mods": { "Cooking": 4 }
+  },
+  {
+    "id": "98c74ddf-8e2a-8558-a7a3-75c392e5898e",
     "name": "Striking",
     "rarity": "common",
     "description": "Impossible to forget.",
@@ -60,12 +140,14 @@
     "mods": { "Charisma": 3, "Disguise": -3 }
   },
   {
+    "id": "4e2b4f88-eee5-8d68-a82e-86d041fd662c",
     "name": "Good Student",
     "rarity": "common",
     "description": "Listens closely, and asks the right questions.",
     "effects": "A tutor only needs to be 2 levels better than you, instead of 3"
   },
   {
+    "id": "be082d39-7138-8882-a536-a64d836b3bd5",
     "name": "Open Book",
     "rarity": "uncommon",
     "description": "Can't tell a lie, and everyone can tell.",
@@ -74,12 +156,14 @@
     "fixed": { "Deception": 0 }
   },
   {
+    "id": "44658186-9f63-87c8-a31d-de7c932619f2",
     "name": "Battle Fury",
     "rarity": "uncommon",
     "description": "Sees red once blood flows.",
     "effects": "After you take damage in a fight, your attacks deal +2 damage for the rest of it. Until the fight ends, you can't flee and can't spend dice on defending"
   },
   {
+    "id": "85ff3264-3786-85f6-ad33-1f91961c7ced",
     "name": "Restless",
     "rarity": "uncommon",
     "description": "Never stops moving.",
@@ -87,6 +171,7 @@
     "bonusDice": [4]
   },
   {
+    "id": "85eaeba5-ac68-82a9-ac43-88574bdf5c2e",
     "name": "Frail Genius",
     "rarity": "uncommon",
     "description": "Brilliant mind, fragile body.",
@@ -94,6 +179,7 @@
     "mods": { "Intelligence": 4, "Wands and staves": 3, "Constitution": -3, "Strength": -2 }
   },
   {
+    "id": "53a9aff7-c577-8667-aa12-c7695b9592bd",
     "name": "Giant",
     "rarity": "uncommon",
     "description": "Ducks through every doorway.",
@@ -101,24 +187,28 @@
     "mods": { "Strength": 3, "Constitution": 2, "Sneaking": -3, "Dexterity": -2 }
   },
   {
+    "id": "315bc479-0a28-8a21-a9ac-d402f433e7bd",
     "name": "Demon-Touched",
     "rarity": "uncommon",
     "description": "Met a demon and walked away, but something stuck.",
     "effects": "You feel it when demons are near: the DM tells you. Demons find you interesting, and people who know your past are uneasy around you"
   },
   {
+    "id": "1f75d6f0-8049-89cd-a712-cfc6c2c02c84",
     "name": "Gifted Talent",
     "rarity": "uncommon",
     "description": "Sees something done once, and can do it.",
     "effects": "A tutor only needs to be 1 level better than you, instead of 3"
   },
   {
+    "id": "147a499f-05fa-8791-aa5e-9d92e82875cc",
     "name": "Pyromaniac",
     "rarity": "rare",
     "description": "Loves fire a little too much.",
     "effects": "Fire attacks (fire spells, fire-enchanted weapons) deal +2 damage. When there's something good to burn, the DM can ask for an Intelligence check at d20 − 5 to resist setting it alight"
   },
   {
+    "id": "beb1736a-1cb3-8596-aeb8-35fbb39078e5",
     "name": "Kleptomaniac",
     "rarity": "rare",
     "description": "Shiny things end up in their pockets.",
@@ -126,6 +216,7 @@
     "mods": { "Pickpocketing": 3 }
   },
   {
+    "id": "7aacf11b-7450-8120-aeae-85f35b0e1d58",
     "name": "Coward",
     "rarity": "rare",
     "description": "Brave, right up until they aren't.",
@@ -133,6 +224,7 @@
     "mods": { "Sprinting": 4 }
   },
   {
+    "id": "cce28ebc-dbac-8d94-a2c6-e86014c91d41",
     "name": "Loudmouth",
     "rarity": "rare",
     "description": "Has never whispered in their life.",
@@ -140,32 +232,78 @@
     "mods": { "Intimidation": 3, "Performance": 2 }
   },
   {
+    "id": "f44273b7-5de3-8f81-a3c3-dcb090b9dd70",
     "name": "Superstitious",
     "rarity": "rare",
     "description": "Sees omens everywhere.",
     "effects": "Must do a small ritual before any big decision. After a good omen (the DM decides), checks are 2 easier for the day; after a bad one, 2 harder"
   },
   {
+    "id": "d596d257-ff79-88ab-a316-029dc8ef95a9",
     "name": "Squire",
     "rarity": "common",
     "description": "Trained by a knight, mostly to carry things.",
     "effects": "+2 Swords, +2 Shields, +1 Riding",
     "mods": { "Swords": 2, "Shields": 2, "Riding": 1 }
   },
-  { "name": "Hunter", "rarity": "common", "description": "Grew up putting food on the table.", "effects": "+3 Bows, +2 Survival", "mods": { "Bows": 3, "Survival": 2 } },
-  { "name": "Woodcutter", "rarity": "common", "description": "Has split more logs than anyone.", "effects": "+3 Axes, +1 Strength", "mods": { "Axes": 3, "Strength": 1 } },
-  { "name": "Militia", "rarity": "common", "description": "Stood in the town's spear line.", "effects": "+3 Polearms, +1 Constitution", "mods": { "Polearms": 3, "Constitution": 1 } },
   {
+    "id": "89a9c982-ade4-8f90-a09b-5405ff6998fb",
+    "name": "Hunter",
+    "rarity": "common",
+    "description": "Grew up putting food on the table.",
+    "effects": "+3 Bows, +2 Survival",
+    "mods": { "Bows": 3, "Survival": 2 }
+  },
+  {
+    "id": "1bbee6e7-834b-8798-adbe-c93f154f7b9f",
+    "name": "Woodcutter",
+    "rarity": "common",
+    "description": "Has split more logs than anyone.",
+    "effects": "+3 Axes, +1 Strength",
+    "mods": { "Axes": 3, "Strength": 1 }
+  },
+  {
+    "id": "acb231e3-87e7-8558-a003-61251ea04ea4",
+    "name": "Militia",
+    "rarity": "common",
+    "description": "Stood in the town's spear line.",
+    "effects": "+3 Polearms, +1 Constitution",
+    "mods": { "Polearms": 3, "Constitution": 1 }
+  },
+  {
+    "id": "cdc496ee-8d27-8f66-a1b7-5e1ca430898a",
     "name": "Forge-Raised",
     "rarity": "common",
     "description": "Grew up next to the anvil.",
     "effects": "+2 Blunt weapons, +2 Crafting, +1 Strength",
     "mods": { "Blunt weapons": 2, "Crafting": 2, "Strength": 1 }
   },
-  { "name": "Back-Alley Blade", "rarity": "common", "description": "Learned to fight where nobody fights fair.", "effects": "+3 Daggers, +1 Sneaking", "mods": { "Daggers": 3, "Sneaking": 1 } },
-  { "name": "Shield-Bearer", "rarity": "common", "description": "Always first in the line.", "effects": "+3 Shields, +1 Constitution", "mods": { "Shields": 3, "Constitution": 1 } },
-  { "name": "Wall Guard", "rarity": "common", "description": "Spent years on a city wall with a crossbow.", "effects": "+3 Crossbows, +1 Perception", "mods": { "Crossbows": 3, "Perception": 1 } },
   {
+    "id": "05543ece-d9f1-8976-af3b-73a5107c7b92",
+    "name": "Back-Alley Blade",
+    "rarity": "common",
+    "description": "Learned to fight where nobody fights fair.",
+    "effects": "+3 Daggers, +1 Sneaking",
+    "mods": { "Daggers": 3, "Sneaking": 1 }
+  },
+  {
+    "id": "c2256242-8b00-8cef-abaa-a322c44aaadf",
+    "name": "Shield-Bearer",
+    "rarity": "common",
+    "description": "Always first in the line.",
+    "effects": "+3 Shields, +1 Constitution",
+    "mods": { "Shields": 3, "Constitution": 1 }
+  },
+  {
+    "id": "2dcb6dcd-e723-8de1-a109-42f2bc7087d6",
+    "name": "Wall Guard",
+    "rarity": "common",
+    "description": "Spent years on a city wall with a crossbow.",
+    "effects": "+3 Crossbows, +1 Perception",
+    "mods": { "Crossbows": 3, "Perception": 1 }
+  },
+  {
+    "id": "1165718d-47e6-8476-a667-49bc543f4243",
     "name": "Circus-Raised",
     "rarity": "common",
     "description": "Juggled knives before they could read.",
@@ -173,12 +311,14 @@
     "mods": { "Thrown weapons": 3, "Jumping": 1, "Performance": 1 }
   },
   {
+    "id": "e8e39f2c-5a75-8499-a3dd-a90d9de9f5b8",
     "name": "Quick Draw",
     "rarity": "common",
     "description": "The weapon is out before anyone saw them reach for it.",
     "effects": "Drawing a sheathed weapon costs no die"
   },
   {
+    "id": "2783d0c1-46a1-877d-a9df-5321b4536c08",
     "name": "Duelist",
     "rarity": "uncommon",
     "description": "Fights face to face. Anything else is cowardice.",
@@ -187,6 +327,7 @@
     "fixed": { "Bows": 0, "Crossbows": 0, "Thrown weapons": 0 }
   },
   {
+    "id": "12120b78-30c6-82b6-a379-2bf3ae5f2a15",
     "name": "All Offense",
     "rarity": "uncommon",
     "description": "Defense is for people who miss.",
@@ -195,6 +336,7 @@
     "fixed": { "Shields": 0 }
   },
   {
+    "id": "2c882b7a-7ea3-847d-a76b-fd64ae56cffa",
     "name": "Dead Eye",
     "rarity": "uncommon",
     "description": "Never misses from afar, hates it up close.",
@@ -202,6 +344,7 @@
     "mods": { "Bows": 4, "Perception": 2, "Strength": -2, "Constitution": -1 }
   },
   {
+    "id": "a3fa73ae-c3a7-801e-a0d6-8f9765db5f42",
     "name": "Pacifist",
     "rarity": "rare",
     "description": "Hates hurting anyone.",
@@ -209,6 +352,7 @@
     "mods": { "Persuasion": 3, "Medicine": 3 }
   },
   {
+    "id": "7c20268e-d336-8a9b-a4c2-22ac0a5bf84f",
     "name": "Butterfingers",
     "rarity": "rare",
     "description": "Things just slip out of their hands.",
@@ -216,6 +360,7 @@
     "mods": { "Charisma": 2, "Performance": 2 }
   },
   {
+    "id": "9c1c9646-e4ed-83df-a30a-8a197eb625b4",
     "name": "Spark-Touched",
     "rarity": "common",
     "description": "Set their own crib on fire as a baby.",
@@ -223,6 +368,7 @@
     "mods": { "Fire magic": 3, "Blue magic": 3, "Intelligence": 1 }
   },
   {
+    "id": "5274bd98-8c20-8daf-a461-71782a7f5fe1",
     "name": "Apprentice",
     "rarity": "common",
     "description": "Spent years carrying an illusionist's books, and read a few.",
@@ -230,6 +376,7 @@
     "mods": { "Illusion magic": 2, "Blue magic": 2, "History": 2, "Intelligence": 1 }
   },
   {
+    "id": "23d39a2e-8e56-88a2-a5e6-b1a635b3e810",
     "name": "Hedge Witch",
     "rarity": "common",
     "description": "Learned herbs and old charms from the village witch.",
@@ -237,6 +384,7 @@
     "mods": { "Green magic": 3, "Medicine": 2 }
   },
   {
+    "id": "ec39772b-5729-859b-afb5-86cef49ef639",
     "name": "Crystal Miner",
     "rarity": "common",
     "description": "Grew up in the yellow crystal mines.",
@@ -244,11 +392,19 @@
     "mods": { "Yellow magic": 2, "Climbing": 2, "Constitution": 1 }
   },
   {
+    "id": "0ac229af-7ed1-89f8-a012-7e338d22b5ea",
     "name": "Overflowing",
     "rarity": "uncommon",
     "description": "More magic than they can hold in.",
     "effects": "+4 Lightning magic, +2 Fire magic, +6 Blue magic, −1 Constitution. The magic crackles off them as a faint glow: Sneaking checks are 3 harder",
     "mods": { "Lightning magic": 4, "Fire magic": 2, "Blue magic": 6, "Constitution": -1 }
   },
-  { "name": "Slowed", "rarity": "common", "flags": ["obtainable", "curse"], "description": "Every step is a struggle.", "effects": "You always move at half your normal speed: getting anywhere takes twice as long" }
+  {
+    "id": "b7a95ea9-6093-88cb-a943-a2494a9ac9b9",
+    "name": "Slowed",
+    "rarity": "common",
+    "flags": ["obtainable", "curse"],
+    "description": "Every step is a struggle.",
+    "effects": "You always move at half your normal speed: getting anywhere takes twice as long"
+  }
 ]

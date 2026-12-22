@@ -5,6 +5,7 @@ import { useCampaigns, type Campaign } from '@/logic/campaign/campaigns'
 import { newId } from '@/logic/character/character'
 import { describeStudyCheck } from '@/data/items'
 import {
+  carriedStudies,
   describeLength,
   describeUnits,
   findStudyThing,
@@ -35,8 +36,12 @@ const plans = computed(() => byName(downtime.value.plans))
 const places = computed(() => byName(downtime.value.places))
 /** Items and weapons in the data that can be studied. */
 const studies = computed(() => studyableThings())
-/** What the party found exploring that can be studied: they have it, so it's in by default. */
-const found = computed(() => foundStudies(downtime.value))
+/** What the party found exploring or carries that can be studied: they have it, so it's in by default. */
+const found = computed(() => {
+  const brought = hosted.value?.players.flatMap((player) => (player.characterId ? [player.characterId] : [])) ?? []
+  const characters = props.campaign.characters.map((copy) => copy.character).filter(({ id }) => brought.includes(id))
+  return [...new Set([...foundStudies(downtime.value), ...carriedStudies(characters)])]
+})
 
 // ---------- Starting one ----------
 
@@ -178,7 +183,7 @@ function end() {
           <label v-for="thing in studies" :key="thing.key" class="inline">
             <input type="checkbox" :checked="setup.studies.includes(thing.key)" @change="toggle('studies', thing.key)" />
             {{ thing.name }}
-            <span v-if="found.includes(thing.key)" class="muted small">(found)</span>
+            <span v-if="found.includes(thing.key)" class="muted small">(they have it)</span>
           </label>
         </fieldset>
       </div>
@@ -202,7 +207,7 @@ function end() {
           <span class="row tight">
             <button type="button" class="small" :aria-label="`Take a time unit from ${c.name}`" :disabled="c.left === 0" @click="giveUnits(c.id, -1)">−</button>
             <strong class="downtime-left">{{ c.left }}</strong>
-            <span class="muted small">of {{ running.units }}</span>
+            <span v-if="c.left <= running.units" class="muted small">of {{ running.units }}</span>
             <button type="button" class="small" :aria-label="`Give ${c.name} a time unit`" @click="giveUnits(c.id, 1)">+</button>
           </span>
         </li>
@@ -219,7 +224,9 @@ function end() {
                 {{ foundItems(place).length }} of {{ place.items.length }} found
               </span>
             </span>
-            <span v-if="foundItems(place).length" class="small">Found: {{ foundItems(place).map((i) => i.name).join(', ') }}</span>
+            <span v-if="foundItems(place).length" class="small">
+              Found: {{ foundItems(place).map((i) => (i.takenBy ? `${i.name} (${i.takenBy} has it)` : i.name)).join(', ') }}
+            </span>
           </li>
         </ul>
       </template>

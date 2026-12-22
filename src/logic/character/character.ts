@@ -1,18 +1,23 @@
 import { DEFAULT_LEVELS, experienceForNextLevel, MAX_PROFICIENCY, NO_WEAPON_UNARMED, spellSlotsFor } from '@/data/rules'
 import { findBackground } from '@/data/backgrounds'
 import { isMagicName, MAGIC_NAMES } from '@/data/magic'
+import { findArmor } from '@/data/armors'
+import { newId, toId } from '@/data/ids'
 import { ALL_PROFICIENCIES } from '@/data/proficiencies'
 import { speciesStart } from '@/data/species'
 import { findSpell } from '@/data/spells'
 import { STATS } from '@/data/stats'
-import { TRAITS } from '@/data/traits'
+import { findTrait } from '@/data/traits'
 import { findCard, FISTS, isUnarmed, moreToLearn, visibleActions } from '@/data/weapons'
+import { readInventory, weightOf } from './inventory'
 import { takesPoints } from './points'
 import type {
   Background,
   Character,
   CharacterSheet,
+  DataKind,
   DieSize,
+  EntryId,
   EquippedCard,
   MagicName,
   SourceLine,
@@ -22,10 +27,7 @@ import type {
   Weapon,
 } from '@/types'
 
-export function newId(): string {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
+export { newId }
 
 export function newCharacter(): Character {
   const now = new Date().toISOString()
@@ -40,12 +42,41 @@ export function newCharacter(): Character {
     dice: [4, 4],
     weapon: null,
     shield: null,
+    armor: null,
     spells: [],
     extraPoints: {},
     experience: {},
     createdAt: now,
     updatedAt: now,
   }
+}
+
+/**
+ * A character from an older save or file, which has its traits, weapons, spells and backgrounds by name: with the ids
+ * that belong to them. One that has ids stays as it is. One in play from before there were inventories gets what a
+ * character starts with; a draft's isn't kept (logic/character/inventory).
+ */
+export function withIds(character: Character): Character {
+  const all = <K extends DataKind>(kind: K, list: EntryId<K>[]) => [...new Set(list.map((value) => toId(kind, value)))]
+  const { childhood, youngAdult, givenTraits, weapon, shield, spells, known, learning, studiedWeapons } = character
+  const updated: Character = {
+    ...character,
+    childhood: childhood && toId('backgrounds', childhood, 'childhood'),
+    youngAdult: youngAdult && toId('backgrounds', youngAdult, 'young adult'),
+    traits: all('traits', character.traits ?? []),
+    weapon: weapon ? toId('weapons', weapon) : null,
+  }
+  if (givenTraits) updated.givenTraits = all('traits', givenTraits)
+  if (shield) updated.shield = toId('weapons', shield)
+  if (isInPlay(character)) updated.inventory = readInventory(character.inventory, updated)
+  else delete updated.inventory
+  if (spells) updated.spells = all('spells', spells)
+  if (known) updated.known = all('spells', known)
+  if (learning) {
+    updated.learning = Object.fromEntries(Object.entries(learning).map(([spell, units]) => [toId('spells', spell), units]))
+  }
+  if (studiedWeapons) updated.studiedWeapons = all('weapons', studiedWeapons)
+  return updated
 }
 
 /** A plain copy, safe to edit without touching the original. */
@@ -62,14 +93,17 @@ export function isInPlay(character: Character): boolean {
 }
 
 /**
- * A new character from another, as it was at character creation: a new id, and nothing from play (the traits the GM
- * gave, downtime, being given or in play).
+ * A new character from another, as it was at character creation: a new id, and nothing from play (the traits and things
+ * it got, downtime, being given or in play).
  */
 export function freshCopy(character: Character): Character {
   const copy = copyCharacter(character)
   const given = new Set(copy.givenTraits ?? [])
-  copy.traits = copy.traits.filter((name) => !given.has(name))
-  for (const key of ['givenTraits', 'known', 'learning', 'experience', 'gained', 'givenBy', 'studiedWeapons', 'campaign'] as const) {
+  copy.traits = copy.traits.filter((id) => !given.has(id))
+  Object.assign(copy, copy.startGear)
+  for (const key of [
+    'inventory', 'givenTraits', 'known', 'learning', 'experience', 'gained', 'givenBy', 'studiedWeapons', 'startGear', 'campaign',
+  ] as const) {
     delete copy[key]
   }
   const now = new Date().toISOString()
@@ -83,9 +117,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
  * Every change is also written down in `sources`, so the sheet can show where a number comes from.
  */
 export function computeSheet(character: Character): CharacterSheet {
-  const traits = character.traits
-    .map((name) => TRAITS.find((trait) => trait.name === name))
-    .filter((trait): trait is Trait => trait !== undefined)
+  const traits = character.traits.map(findTrait).filter((trait): trait is Trait => trait !== undefined)
 
   let health = 0
   let movement = 0
@@ -140,16 +172,17 @@ export function computeSheet(character: Character): CharacterSheet {
   }
 
   // Backgrounds, childhood then young adult: add to proficiencies, and a few to magic values.
-  const backgrounds = [
-    findBackground(character.childhood, 'childhood'),
-    findBackground(character.youngAdult, 'young adult'),
-  ].filter((background): background is Background => background !== undefined)
+  const backgrounds = [findBackground(character.childhood), findBackground(character.youngAdult)].filter(
+    (background): background is Background => background !== undefined,
+  )
   for (const background of backgrounds) {
     for (const [name, change] of Object.entries(background.mods)) add(name, background.name, change)
   }
 
-  // No weapon: you fight with your fists, and start with more Unarmed (Rules/Equipment/Weapons#Fighting with your fists).
-  if (isUnarmed(character.weapon)) add(findCard(FISTS)?.proficiency ?? 'Unarmed', 'No weapon', NO_WEAPON_UNARMED)
+  // Made without a weapon: you fight with your fists, and start with more Unarmed (Rules/Equipment/Weapons#Fighting with
+  // your fists). Putting a weapon away in play doesn't give it, and getting one doesn't take it.
+  if (isUnarmed((character.startGear ?? character).weapon))
+    add(findCard(FISTS)?.proficiency ?? 'Unarmed', 'Made without a weapon', NO_WEAPON_UNARMED)
 
   // Extra points: stats and proficiencies only.
   for (const [name, amount] of Object.entries(character.extraPoints ?? {})) {
@@ -204,7 +237,7 @@ export function computeSheet(character: Character): CharacterSheet {
   const spells = (character.spells ?? [])
     .map(findSpell)
     .filter((spell): spell is Spell => spell !== undefined)
-  const knownSpells = knownSpellNames(character)
+  const allKnown = knownSpells(character)
     .map(findSpell)
     .filter((spell): spell is Spell => spell !== undefined)
 
@@ -220,14 +253,17 @@ export function computeSheet(character: Character): CharacterSheet {
     traits,
     bonusDice,
     cards,
+    armor: findArmor(character.armor) ?? null,
+    weight: weightOf(character),
+    maxWeight: stats.Strength,
     spells,
-    known: knownSpells,
+    known: allKnown,
     spellSlots: spellSlotsFor(character.levels),
   }
 }
 
-/** Every spell the character knows, by name: the prepared ones first. */
-export function knownSpellNames(character: Character): string[] {
+/** Every spell the character knows: the prepared ones first. */
+export function knownSpells(character: Character): EntryId<'spells'>[] {
   return [...new Set([...(character.spells ?? []), ...(character.known ?? [])])]
 }
 
@@ -271,7 +307,11 @@ export function equippedCards(character: Character, held: 'hand' | 'dropped' | '
  * Your proficiency with a card's weapon type unlocks its actions. Damage is on each action. `studied`: the cards the
  * character studied, for the note that there's more to learn on the others.
  */
-export function withLevels(cards: Weapon[], proficiencies: Record<string, number>, studied?: string[]): EquippedCard[] {
+export function withLevels(
+  cards: Weapon[],
+  proficiencies: Record<string, number>,
+  studied?: EntryId<'weapons'>[],
+): EquippedCard[] {
   return cards.map((card) => ({
     card,
     level: proficiencies[card.proficiency] ?? 0,

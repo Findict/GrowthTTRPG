@@ -1,7 +1,8 @@
 [
   {
+    "id": "48bf09e9-b5f3-81f4-a07c-d2615f672170",
     "name": "Local history book",
-    "weight": 1,
+    "weight": 0,
     "description": "A worn book about the region: its towns, its families, and what happened there.",
     "study": {
       "check": "History",
@@ -10,8 +11,9 @@
     }
   },
   {
+    "id": "36dcb8be-2785-8f75-abe3-abe52815282a",
     "name": "Old locket",
-    "weight": 0.1,
+    "weight": 0,
     "description": "A tarnished silver locket that won't quite open.",
     "study": {
       "check": "Perception",
@@ -20,8 +22,9 @@
     }
   },
   {
+    "id": "27da0992-97b1-8443-a231-4c24d3983e8f",
     "name": "Strangely shaped key",
-    "weight": 0.1,
+    "weight": 0,
     "description": "A key with three bits and a twisted shaft. No lock you know of takes it.",
     "study": {
       "check": "Lockpicking",
@@ -31,19 +34,21 @@
     }
   },
   {
+    "id": "097290cb-44e5-874f-a10b-d07f1c7b168f",
     "name": "Fire primer",
-    "weight": 1.5,
+    "weight": 0,
     "description": "A thin book of exercises for beginning fire mages, its pages singed at the edges.",
     "study": {
       "check": "Intelligence",
       "reward": "The first exercises of fire magic, written plainly.",
       "experience": { "Fire magic": 10 },
-      "spells": ["Light", "Spark"]
+      "spells": ["bcd260d3-9b6f-821e-ab45-0b57ef2ac5af", "c38b8347-a492-8ed1-a672-04593dcf2150"]
     }
   },
   {
+    "id": "1f4aa1b5-fafb-8d67-acb2-5f7a1061c08f",
     "name": "Field journal",
-    "weight": 0.5,
+    "weight": 0,
     "description": "A ranger's notebook: tracks, plants and weather, sketched in pencil.",
     "study": {
       "check": "Survival",
@@ -52,13 +57,42 @@
     }
   },
   {
+    "id": "bb47f1f1-4a9e-86f0-a657-267ded10e114",
     "name": "Primitive medical kit",
-    "weight": 1,
-    "description": "Bandages, a needle and thread, and a few herbs. Makes Medicine checks 3 easier."
+    "weight": 0,
+    "medicine": 3,
+    "description": "Bandages, a needle and thread, and a few herbs."
   },
   {
+    "id": "0c15c739-714d-86b6-a10f-9a5026c9ae21",
+    "name": "Advanced medical kit",
+    "weight": 0,
+    "medicine": 6,
+    "description": "Clean bandages, a set of needles, salves, and splints."
+  },
+  {
+    "id": "e799cbfc-b324-8013-a681-077fff2725ab",
+    "name": "Professional medical kit",
+    "weight": 0,
+    "medicine": 10,
+    "description": "A surgeon's case: scalpels, clamps, stitches, and tinctures against pain and rot."
+  },
+  {
+    "id": "58aa3aff-e916-8cfc-af63-9c95712ea213",
     "name": "Rope",
-    "weight": 2,
+    "weight": 1,
     "description": "Ten meters of hemp rope."
+  },
+  {
+    "id": "5362afad-fb13-82eb-a005-fbfdbacd32b2",
+    "name": "Arrow",
+    "weight": 0,
+    "description": "A wooden shaft with a steel tip and goose feathers. For bows."
+  },
+  {
+    "id": "24da85c8-ef9b-8ad6-a74d-5ea2ba5f9d41",
+    "name": "Bolt",
+    "weight": 0,
+    "description": "Short, thick and heavy. For crossbows."
   }
 ]
