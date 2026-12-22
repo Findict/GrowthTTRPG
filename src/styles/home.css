@@ -1,0 +1,77 @@
+/* The start screen, and the player's and the GM's homes */
+
+/* A player's drafts: a dashed outline in the list */
+
+.character-list li.draft {
+  outline: 1.5px dashed rgba(95, 75, 45, 0.45);
+  outline-offset: -7px;
+}
+
+/* Start: Player or GM */
+.mode-choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+}
+
+button.mode-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1.4rem 1.3rem;
+  text-align: left;
+  color: var(--parchment-ink);
+  border: 1px solid var(--parchment-edge);
+}
+
+button.mode-card strong {
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-size: 1.6rem;
+}
+
+button.mode-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+/* The homes: big buttons for what to do, and the player's sections */
+
+.action-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 1rem;
+}
+
+button.action-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1.1rem 1.2rem;
+  text-align: left;
+  color: var(--parchment-ink);
+  border: 1px solid var(--parchment-edge);
+}
+
+button.action-card strong {
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-size: 1.35rem;
+}
+
+button.action-card:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+button.action-card:disabled {
+  opacity: 0.6;
+}
+
+.campaign-description {
+  margin: -0.4rem 0 0;
+  color: var(--page-muted);
+  white-space: pre-wrap;
+}
+
+h2.section-title {
+  margin: 0.3rem 0 0;
+}

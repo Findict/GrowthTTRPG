@@ -2,7 +2,7 @@ import { shallowReactive } from 'vue'
 import weaponsFile from './json/weapons.json'
 import { readStudy } from './items'
 import { DATA_PROBLEMS, PROFICIENCY_NAMES, readList, replaceAll, type Entry } from './load'
-import type { RollRequirement, Weapon, WeaponAction } from '../types'
+import type { RollRequirement, Weapon, WeaponAction } from '@/types'
 
 // Weapon and shield cards: data/json/weapons.json, from the rules notes
 // Rules/Combat/Attacking/Melee Weapons, Ranged Weapons and Rules/Combat/Defending/Shields.
@@ -78,7 +78,7 @@ export const FISTS = 'Fists'
 if (!GAME_WEAPONS.some((card) => card.name === FISTS && card.kind === 'weapon'))
   DATA_PROBLEMS.push(`weapons.json: there's no "${FISTS}" weapon card. Characters without a weapon fight with it.`)
 
-/** The cards in use: the game's, with homebrew on top when a campaign has some (logic/homebrew). */
+/** The cards in use: the game's, with homebrew on top when a campaign has some (logic/homebrew/homebrew). */
 export const WEAPONS = shallowReactive<Weapon[]>([])
 export const WEAPON_CARDS = shallowReactive<Weapon[]>([])
 export const SHIELD_CARDS = shallowReactive<Weapon[]>([])

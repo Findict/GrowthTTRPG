@@ -1,4 +1,4 @@
-import type { ProficiencyGroup } from '../types'
+import type { ProficiencyGroup } from '@/types'
 
 /**
  * From Rules/Characters/Proficiencies. Everyone starts at 0: the species sets the starting values.

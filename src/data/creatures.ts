@@ -4,7 +4,7 @@ import { DATA_PROBLEMS, PROFICIENCY_NAMES, readList, replaceAll, STAT_NAMES, typ
 import { GAME_PERSONALITIES } from './personalities'
 import { DIE_SIZES } from './rules'
 import { GAME_WEAPONS } from './weapons'
-import type { Creature, Personality, Weapon } from '../types'
+import type { Creature, Personality, Weapon } from '@/types'
 
 // Creatures: data/json/creatures.json, from Rules/World Lore/Other Creatures. What a GM's enemies are made from.
 // "weapon" and "shield" are card names (leave out or null for none). "personalities" are the ones it can draw at
@@ -56,7 +56,7 @@ for (const creature of GAME_CREATURES) {
   DATA_PROBLEMS.push(...creatureProblems(creature, where, GAME_WEAPONS, GAME_PERSONALITIES))
 }
 
-/** The creatures in use: the game's, with homebrew on top when a campaign has some (logic/homebrew). */
+/** The creatures in use: the game's, with homebrew on top when a campaign has some (logic/homebrew/homebrew). */
 export const CREATURES = shallowReactive<Creature[]>([])
 
 export function setCreatures(list: readonly Creature[]) {

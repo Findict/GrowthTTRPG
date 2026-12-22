@@ -1,4 +1,4 @@
-import type { DieSize, TraitRarity } from '../types'
+import type { DieSize, TraitRarity } from '@/types'
 
 // Numbers from the rules notes (Documentation/Rules).
 // Placeholders for things that aren't decided yet are marked.
@@ -68,7 +68,7 @@ export const MEDICAL_KITS: { name: string; easier: number }[] = [
   { name: 'Professional kit', easier: 10 },
 ]
 
-// How players get their traits at character creation: the draft modes (logic/traitRules), and their defaults.
+// How players get their traits at character creation: the draft modes (logic/rulesets/traitRules), and their defaults.
 // Each is a campaign setting (Rules/Characters/Character Creation/_Character Creation#Traits).
 
 /** Random draft, the usual way: draw 10 random traits, pick 3. */

@@ -267,10 +267,10 @@ export interface Character {
   givenBy?: { campaignId: string; readyId: string }
   /** Weapon and shield cards the character studied in downtime, by name: their hidden actions are unlocked. */
   studiedWeapons?: string[]
-  /** The homebrew dataset it was made with, a campaign's (logic/homebrew): its traits, weapons and so on. */
+  /** The homebrew dataset it was made with, a campaign's (logic/homebrew/homebrew): its traits, weapons and so on. */
   homebrew?: string
   /**
-   * The ruleset it was made with, by its hash (logic/rulesets): to check quickly that it can join a campaign. Older
+   * The ruleset it was made with, by its hash (logic/rulesets/rulesets): to check quickly that it can join a campaign. Older
    * saves get the Standard ruleset's.
    */
   ruleset?: string

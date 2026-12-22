@@ -1,0 +1,154 @@
+/* Lobbies: the GM's lobby, the codes, being connected, and the player's lobby bar */
+
+/* The GM's lobby: a player asking for a reroll of their traits, and giving traits in play */
+
+.reroll-request {
+  border-left: 3px solid var(--gold);
+  padding: 0.4rem 0 0.4rem 0.8rem;
+}
+
+.give-menu {
+  border-left: 3px solid var(--line);
+  padding: 0.2rem 0 0.2rem 0.8rem;
+}
+
+ul.give-held li {
+  align-items: center;
+}
+
+/* Lobby codes: big, spaced, easy to read out */
+.lobby-code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 2.6rem;
+  font-weight: 700;
+  letter-spacing: 0.35em;
+  color: var(--oxblood);
+}
+
+.lobby-code-inline,
+input.code-input {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  letter-spacing: 0.15em;
+}
+
+input.code-input {
+  text-transform: uppercase;
+  font-size: 1.3rem;
+  max-width: 12rem;
+}
+
+.lobby-link {
+  word-break: break-all;
+}
+
+/* Connected or not: a dot */
+.lobby-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.status-dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: #9a8a70;
+  flex: none;
+}
+
+.status-dot.on,
+.is-joined .status-dot,
+.is-open .status-dot {
+  background: #3f8a3a;
+  box-shadow: 0 0 0 3px rgba(63, 138, 58, 0.25);
+}
+
+.is-connecting .status-dot,
+.is-starting .status-dot,
+.is-reconnecting .status-dot {
+  background: var(--gold);
+}
+
+.is-lost .status-dot,
+.is-error .status-dot,
+.is-refused .status-dot {
+  background: var(--bad);
+}
+
+/* A player's lobby bar, above their screens */
+.lobby-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--page-line);
+  border-left: 4px solid #3f8a3a;
+  border-radius: 6px;
+  background: rgba(20, 16, 12, 0.6);
+}
+
+.lobby-bar.is-lost,
+.lobby-bar.is-error,
+.lobby-bar.is-refused {
+  border-left-color: var(--bad);
+}
+
+.lobby-bar.is-connecting {
+  border-left-color: var(--gold);
+}
+
+.lobby-bar-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1.1rem;
+}
+
+.lobby-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.lobby-bar p {
+  margin: 0;
+}
+
+.lobby-bar-error {
+  color: #f0a08f;
+}
+
+.lobby-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  background: rgba(200, 150, 46, 0.12);
+}
+
+.lobby-pick {
+  margin: 0.6rem 0 0;
+  padding: 0.5rem 0.8rem;
+  border-left: 4px solid var(--gold);
+  background: rgba(200, 150, 46, 0.12);
+  border-radius: 4px;
+}
+
+.character-list li.brought {
+  outline: 2px solid #3f8a3a;
+}
+
+.brought-tag {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #2f6b2a;
+  background: #e6efdc;
+  border: 1px solid #9fbd88;
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+}

@@ -221,7 +221,7 @@ export function readList<T extends { name: string }>(
 
 /**
  * Replaces what's in a list, keeping the list itself: whatever imported it sees the change. The data in use is the
- * game's, or the game's with a campaign's homebrew (logic/homebrew), and changes with what's on screen.
+ * game's, or the game's with a campaign's homebrew (logic/homebrew/homebrew), and changes with what's on screen.
  */
 export function replaceAll<T>(list: T[], items: readonly T[]) {
   list.splice(0, list.length, ...items)

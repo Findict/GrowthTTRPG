@@ -1,7 +1,7 @@
 import { shallowReactive } from 'vue'
 import personalitiesFile from './json/personalities.json'
 import { readList, replaceAll, type Entry } from './load'
-import type { Personality } from '../types'
+import type { Personality } from '@/types'
 
 // Enemy personalities: data/json/personalities.json, from Rules/World Systems/Encounters/Enemy Personalities.
 // Each is a name and a description that guide the GM in playing one enemy. Creatures list the ones they can draw.
@@ -13,7 +13,7 @@ export function readPersonality(entry: Entry): Personality {
 /** The game's own personalities. */
 export const GAME_PERSONALITIES: Personality[] = readList('personalities.json', personalitiesFile, readPersonality)
 
-/** The personalities in use: the game's, with homebrew on top when a campaign has some (logic/homebrew). */
+/** The personalities in use: the game's, with homebrew on top when a campaign has some (logic/homebrew/homebrew). */
 export const PERSONALITIES = shallowReactive<Personality[]>([])
 
 export function setPersonalities(list: readonly Personality[]) {

@@ -4,7 +4,7 @@ import { MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, readList, replaceAll, type Entry 
 import { defaultLearnTime } from './rules'
 import { isMagicName, spellColor } from './magic'
 import { MAGIC_PROFICIENCIES } from './proficiencies'
-import type { CharacterSheet, Spell } from '../types'
+import type { CharacterSheet, Spell } from '@/types'
 
 // Spells: data/json/spells.json, from Rules/World Lore/Magic/Spells. How casting works: Rules/Combat/Casting Spells.
 // "needs": the proficiencies or magic values you must have to hold the spell. "damage": a number, or null when it
@@ -42,7 +42,7 @@ export function readSpell(spell: Entry): Spell {
 /** The game's own spells. */
 export const GAME_SPELLS: Spell[] = readList('spells.json', spellsFile, readSpell)
 
-/** The spells in use: the game's, with homebrew on top when a campaign has some (logic/homebrew). */
+/** The spells in use: the game's, with homebrew on top when a campaign has some (logic/homebrew/homebrew). */
 export const SPELLS = shallowReactive<Spell[]>([])
 
 export function findSpell(name: string): Spell | undefined {

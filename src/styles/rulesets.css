@@ -1,0 +1,50 @@
+/* Rulesets: the draft mode's numbers, a player's rulesets, and a campaign's files */
+
+/* Campaign settings: a number for each rarity. Homebrew: a trait's flags. */
+
+fieldset.rarity-numbers,
+fieldset.trait-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.5rem 0.8rem 0.7rem;
+}
+
+fieldset.trait-flags {
+  flex-direction: column;
+}
+
+fieldset.rarity-numbers legend,
+fieldset.trait-flags legend {
+  font-size: 0.9rem;
+  padding: 0 0.3rem;
+}
+
+/* Rulesets, and a campaign's files */
+
+ul.ruleset-list,
+ul.export-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+ul.ruleset-list li + li {
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+}
+
+ul.ruleset-list p {
+  margin: 0.2rem 0 0;
+}
+
+ul.export-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
