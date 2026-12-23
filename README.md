@@ -171,6 +171,7 @@ A lobby runs in the GM's browser tab. Players connect to it directly, browser to
 | `growth.homebrew` | The GM's homebrew datasets |
 | `growth.homebrew.received` | Datasets a player got from a lobby, kept for their characters, and the homebrew of their rulesets |
 | `growth.rulesets` | A player's rulesets: loaded from a file, or of a campaign they joined |
+| `growth.unreadable.…` | What couldn't be read from one of the others, just as it was, until you remove it at the top of the page. Everything saved goes through `src/logic/shared/saved.ts` |
 | `growth.player-name` | The name a player joins with |
 
 The tab's lobby is kept in `sessionStorage` (`growth.lobby-session`) for reloads. Saves from when the game was called Tomes and Homes (`tomes-and-homes.*`) are moved to these keys the first time the app opens. Campaigns from before creatures were data had their own enemies: each one becomes a creature in the campaign's homebrew dataset (a new "<campaign> creatures" dataset if it had none), and the encounters use those. In saves and files from before 0.1.13 everything goes by name, and a dataset says itself whether it's used instead of the game's data. Names become the ids that belong to them (always the same id for the same name, so it works out the same in every browser), and what the dataset said moves to the campaigns that use it.

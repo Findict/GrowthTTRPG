@@ -18,6 +18,7 @@ import { GAME_SPELLS, readSpell, setSpells, SPELLS } from '@/data/spells'
 import { GAME_TRAITS, readTrait, setTraits, TRAITS } from '@/data/traits'
 import { cardItemProblems, FISTS, GAME_WEAPONS, readCard, setWeapons, WEAPONS } from '@/data/weapons'
 import { formatJson } from '@/logic/shared/files'
+import { loadList, loadRecord, save } from '@/logic/shared/saved'
 import type { Armor, Background, BackgroundKind, Creature, DataKind, Item, Personality, Spell, Trait, Weapon } from '@/types'
 
 // Homebrew: a GM's own weapons and shields, armor, spells, traits, backgrounds, items, creatures and enemy personalities,
@@ -201,35 +202,14 @@ const OWN_KEY = 'growth.homebrew'
 /** Datasets that came with a campaign joined as a player, or a ruleset, by id: characters made for it need them later too. */
 const RECEIVED_KEY = 'growth.homebrew.received'
 
-function loadOwn(): Homebrew[] {
-  try {
-    const raw = localStorage.getItem(OWN_KEY)
-    return raw ? (JSON.parse(raw) as unknown[]).map(toHomebrew).filter((d): d is Homebrew => d !== null) : []
-  } catch {
-    return []
-  }
-}
-
-function loadReceived(): Record<string, UsedHomebrew> {
-  try {
-    const raw = localStorage.getItem(RECEIVED_KEY)
-    const all = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
-    const kept: Record<string, UsedHomebrew> = {}
-    for (const value of Object.values(all)) {
-      const dataset = toUsedHomebrew(value)
-      if (dataset) kept[dataset.id] = dataset
-    }
-    return kept
-  } catch {
-    return {}
-  }
-}
+const loadOwn = () => loadList(OWN_KEY, 'your homebrew', 'Homebrew dataset', toHomebrew)
+const loadReceived = () => loadRecord(RECEIVED_KEY, 'Homebrew from a campaign or ruleset', toUsedHomebrew)
 
 const own = ref<Homebrew[]>(loadOwn())
 const received = ref<Record<string, UsedHomebrew>>(loadReceived())
 
-watch(own, (list) => localStorage.setItem(OWN_KEY, JSON.stringify(list)), { deep: true })
-watch(received, (all) => localStorage.setItem(RECEIVED_KEY, JSON.stringify(all)), { deep: true })
+watch(own, (list) => save(OWN_KEY, list), { deep: true })
+watch(received, (all) => save(RECEIVED_KEY, all), { deep: true })
 
 // The app open in another tab: keep up with its changes, so neither overwrites the other.
 window.addEventListener('storage', (event) => {

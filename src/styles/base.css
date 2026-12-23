@@ -602,6 +602,10 @@ table.sources tr.total td {
   padding-left: 1.2rem;
 }
 
+.data-problems li button {
+  margin: 0.1rem 0 0.1rem 0.5rem;
+}
+
 /* More form fields and layout: long text, buttons that look like links, filling a row */
 
 textarea {

@@ -2,6 +2,7 @@ import { ref, watch } from 'vue'
 import { DEFAULT_LEVELS, MAX_LEVELS, MIN_LEVELS } from '@/data/rules'
 import { isDraft } from '@/data/traits'
 import { canonicalJson, sha256 } from '@/logic/shared/hash'
+import { loadList, readFields, save } from '@/logic/shared/saved'
 import {
   findName,
   keepReceived,
@@ -353,25 +354,19 @@ export interface SavedRuleset {
 
 const STORAGE_KEY = 'growth.rulesets'
 
-function load(): SavedRuleset[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    const list = raw ? (JSON.parse(raw) as Partial<SavedRuleset>[]) : []
-    return list.flatMap((saved) => {
-      const ruleset = readRuleset(saved.ruleset)
-      if (!ruleset) return []
-      const kept: SavedRuleset = { ruleset, from: String(saved.from ?? ''), savedAt: String(saved.savedAt ?? '') }
-      if (typeof saved.campaignId === 'string') kept.campaignId = saved.campaignId
-      return [kept]
-    })
-  } catch {
-    return []
-  }
-}
+const load = () =>
+  loadList(STORAGE_KEY, 'your rulesets', 'Ruleset', (value) => {
+    const saved = readFields<Partial<SavedRuleset>>(value)
+    const ruleset = readRuleset(saved?.ruleset)
+    if (!saved || !ruleset) return null
+    const kept: SavedRuleset = { ruleset, from: String(saved.from ?? ''), savedAt: String(saved.savedAt ?? '') }
+    if (typeof saved.campaignId === 'string') kept.campaignId = saved.campaignId
+    return kept
+  })
 
 const saved = ref<SavedRuleset[]>(load())
 
-watch(saved, (list) => localStorage.setItem(STORAGE_KEY, JSON.stringify(list)), { deep: true })
+watch(saved, (list) => save(STORAGE_KEY, list), { deep: true })
 
 // The app open in another tab: keep up with its changes, so neither overwrites the other.
 window.addEventListener('storage', (event) => {

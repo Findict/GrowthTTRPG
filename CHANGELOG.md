@@ -4,6 +4,12 @@ What changed in Growth, newest first: the app, and the rules notes it follows.
 
 Versions are `major.minor.build`. For a new version, add a section at the top with its number and date, sorted into Added, Changed, Fixed and Removed, and set the same number as `version` in `package.json`. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.14 - 2026-12-24
+
+### Fixed
+- **One thing in your saves that can't be read no longer costs you the rest.** Before, one broken character made all of them disappear, and the next change was saved over them. The same went for campaigns, homebrew, rulesets and the Play tab. Now everything else loads, and what can't be read is set aside just as it was: the top of the page says what it is, to download or remove. A broken copy, lore entry or encounter in a campaign doesn't take the campaign with it.
+- When the browser can't save, e.g. because its storage is full, the app says so. Before, changes were lost without a word.
+
 ## 0.1.13 - 2026-12-22
 
 ### Added

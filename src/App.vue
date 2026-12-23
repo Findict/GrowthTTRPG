@@ -15,6 +15,7 @@ import HostLobby from './components/lobby/HostLobby.vue'
 import JoinLobby from './components/lobby/JoinLobby.vue'
 import PlayerHome, { type PlayerTab } from './components/home/PlayerHome.vue'
 import PlayerLobbyBar from './components/lobby/PlayerLobbyBar.vue'
+import SaveProblems from './components/shared/SaveProblems.vue'
 import StartScreen from './components/home/StartScreen.vue'
 import { DATA_PROBLEMS } from './data/load'
 import { campaignHomebrew, campaignRuleset, useCampaigns, type CreationRules } from './logic/campaign/campaigns'
@@ -330,6 +331,8 @@ function goToStart() {
           <li v-for="problem in DATA_PROBLEMS" :key="problem">{{ problem }}</li>
         </ul>
       </div>
+
+      <SaveProblems />
 
       <!-- A player in a lobby: shown on every player screen but the join screen -->
       <PlayerLobbyBar

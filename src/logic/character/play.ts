@@ -5,6 +5,7 @@ import { signed } from '@/data/spells'
 import { STATS } from '@/data/stats'
 import { newId } from '@/data/ids'
 import { nameOf } from '@/logic/homebrew/homebrew'
+import { loadRecord, readFields, save } from '@/logic/shared/saved'
 import type {
   ActionType,
   Character,
@@ -20,7 +21,7 @@ import { rollDie } from './dice'
 import { addThing } from './inventory'
 import { concentrationHit, type HeldSpell, type MagicState } from './magic'
 import { unspentOf } from './paying'
-import { loadSaved, useCondition, useMagic, useWeaponState, type WeaponState } from './playState'
+import { useCondition, useMagic, useWeaponState, type WeaponState } from './playState'
 import { changeCharacter } from './storage'
 import {
   bleedingOut,
@@ -147,8 +148,8 @@ export const freshTurn = (): TurnState => ({
 })
 
 const TURN_KEY = 'growth.play.turn'
-const turns = reactive<Record<string, TurnState>>(loadSaved<TurnState>(TURN_KEY))
-watch(turns, (all) => localStorage.setItem(TURN_KEY, JSON.stringify(all)), { deep: true })
+const turns = reactive<Record<string, TurnState>>(loadRecord(TURN_KEY, 'Turn in a fight', readFields<TurnState>))
+watch(turns, (all) => save(TURN_KEY, all), { deep: true })
 /** Made whole since the app opened: see playState. */
 const wholeTurns = new Set<string>()
 
