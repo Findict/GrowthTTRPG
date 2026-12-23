@@ -5,7 +5,8 @@ import TraitChips from '@/components/character/TraitChips.vue'
 import { RARITIES } from '@/data/rules'
 import { creationTraits, describeRarity, DRAFT_TRAITS, isCurse, TRAITS } from '@/data/traits'
 import type { CreationRules } from '@/logic/campaign/campaigns'
-import { askReroll, clearReroll, joined } from '@/logic/lobby/lobby'
+import { joined } from '@/logic/lobby/joinState'
+import { askReroll, clearReroll } from '@/logic/lobby/receiving'
 import {
   describeTraitRules,
   drawTraits,

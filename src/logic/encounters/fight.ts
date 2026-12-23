@@ -1,7 +1,17 @@
 import { findCreature } from '@/data/creatures'
 import { newId } from '@/data/ids'
-import { FISTS, findCard, unlockedActions } from '@/data/weapons'
-import { payOptions, shortText, targetOf, unspentOf } from '@/logic/character/paying'
+import { FISTS, findCard } from '@/data/weapons'
+import {
+  cardActions,
+  closeWound,
+  DODGE,
+  MOVE,
+  RECOVER,
+  TREAT,
+  waysToPay as waysWith,
+  type BaseAbility,
+} from '@/logic/character/abilities'
+import { unspentOf } from '@/logic/character/paying'
 import {
   closingName,
   healBy,
@@ -25,16 +35,15 @@ import {
   takeHit,
   type Condition,
   type ConditionState,
-  type SevereWound,
 } from '@/logic/character/wounds'
 import { nameOf } from '@/logic/homebrew/homebrew'
-import type { ActionType, RolledDie, RollRequirement } from '@/types'
+import type { RolledDie } from '@/types'
 import { enemyNumber, enemyNumbers, toEncounterEnemy, type Encounter, type EncounterEnemy } from './encounters'
 import { moveInitiative, startInitiative, toInitiative, type Initiative, type Side, type SideState } from './initiative'
 
 // A fight going on (draft): an encounter being played, with who has the initiative, and each enemy's health, dice and
 // what it did. The GM runs it from their lobby, and it's kept in the campaign, so a reload doesn't lose it. The players'
-// side is on their own devices (logic/character/play): the GM sees it through the lobby (logic/lobby/lobby).
+// side is on their own devices (logic/character/play): the GM sees it through the lobby (logic/lobby/hostFight).
 // Health and wounds work for enemies as they do for players (logic/character/wounds): at 0 health an enemy is down.
 
 /** Something an enemy did or that happened to it this turn. */
@@ -212,45 +221,16 @@ export function rollFor(enemy: FightEnemy) {
 
 // ---------- What an enemy can do ----------
 
-export interface EnemyAbility {
-  key: string
-  name: string
-  type: ActionType
-  /** Left out: any die will do, as for moving. */
-  roll?: RollRequirement
-  perTurn: number | 'unlimited'
+export interface EnemyAbility extends BaseAbility {
   damage: number | null
   effect: string
-  /** The roll has to be hit exactly: a dodge. */
-  exact?: boolean
-  /** Keeping this severe wound closed. */
-  wound?: SevereWound
   /** A Medicine check on this enemy's wound: its own, or another's. */
   patient?: string
 }
 
-/** What anyone can do without a card (Rules/Combat). */
-const MOVE: EnemyAbility = {
-  key: 'anyone/Move',
-  name: 'Move',
-  type: 'action',
-  perTurn: 'unlimited',
-  damage: null,
-  effect: 'Moves further: what the die shows, in meters.',
-}
-const DODGE: EnemyAbility = {
-  key: 'anyone/Dodge',
-  name: 'Dodge',
-  type: 'reaction',
-  roll: { dice: 'combined', opponentPlus: 0 },
-  exact: true,
-  perTurn: 'unlimited',
-  damage: null,
-  effect: 'Gets out of the way of the attack.',
-}
-
-/** The Medicine checks with a die, on its own wound or another enemy's. */
-const TREAT = { type: 'action', roll: { dice: 'single', min: 1 }, perTurn: 'unlimited', damage: null } as const
+/** What anyone can do without a card. */
+const MOVES: EnemyAbility = { ...MOVE, damage: null, effect: 'Moves further: what the die shows, in meters.' }
+const DODGES: EnemyAbility = { ...DODGE, damage: null, effect: 'Gets out of the way of the attack.' }
 
 const numbersOf = (enemy: FightEnemy) => {
   const creature = findCreature(enemy.creature)
@@ -272,31 +252,25 @@ export function enemyAbilities(enemy: FightEnemy, others: readonly FightEnemy[] 
   const wounds = enemy.condition.severe
     .filter((wound) => enemy.dueIds.includes(wound.id))
     .map((wound): EnemyAbility => ({
-      key: `wound/${wound.id}`,
-      name: closingName(enemy.condition, wound),
-      type: 'action',
-      roll: { dice: 'combined', min: wound.severity },
-      perTurn: 1,
+      ...closeWound(enemy.condition, wound),
       damage: null,
       effect: `Severity ${wound.severity}: it deals that much damage when the turn ends, unless it's kept closed.`,
-      wound,
     }))
   if (state === 'down') {
     const recover: EnemyAbility = {
-      ...TREAT,
-      key: 'anyone/Recover',
-      name: 'Recover',
+      ...RECOVER,
+      damage: null,
       effect: 'A Medicine check: pass, and its wound goes down by what the die shows.',
       patient: enemy.id,
     }
-    return [MOVE, ...(canTreat ? [recover] : []), ...wounds]
+    return [MOVES, ...(canTreat ? [recover] : []), ...wounds]
   }
   const { proficiencies } = enemyNumbers(creature, enemy.changes)
   const cards = [findCard(creature.weapon ?? FISTS), findCard(creature.shield)].filter((card) => card !== null)
   const own = cards.flatMap((card) =>
-    unlockedActions(card, proficiencies[card.proficiency] ?? 0).map(
-      ({ name, type, roll, perTurn, damage, effect }): EnemyAbility => ({
-        key: `${card.id}/${name}`,
+    cardActions(card, proficiencies[card.proficiency] ?? 0).map(
+      ({ key, action: { name, type, roll, perTurn, damage, effect } }): EnemyAbility => ({
+        key,
         name,
         type,
         roll,
@@ -310,12 +284,13 @@ export function enemyAbilities(enemy: FightEnemy, others: readonly FightEnemy[] 
     .filter((other) => canTreat && other !== enemy && !other.waiting && ['down', 'incapacitated'].includes(stateOfEnemy(other)))
     .map((other): EnemyAbility => ({
       ...TREAT,
-      key: `anyone/Treat/${other.id}`,
+      key: `${TREAT.key}/${other.id}`,
       name: `Treat ${other.name}`,
+      damage: null,
       effect: `A Medicine check: pass, and ${other.name}'s wound goes down by what the die shows.`,
       patient: other.id,
     }))
-  const all = [...own, MOVE, ...treat, ...wounds, DODGE]
+  const all = [...own, MOVES, ...treat, ...wounds, DODGES]
   return [...all.filter((a) => a.type === 'action'), ...all.filter((a) => a.type === 'reaction')]
 }
 
@@ -332,16 +307,13 @@ export function abilityStatus(fight: Fight, enemy: FightEnemy, ability: EnemyAbi
 }
 
 function waysToPay(enemy: FightEnemy, ability: EnemyAbility, theirRoll: number | null): EnemyStatus {
-  const left = unspentOf(enemy.dice)
-  if (ability.perTurn !== 'unlimited' && (enemy.uses[ability.key] ?? 0) >= ability.perTurn) {
-    return { why: ability.wound ? 'Closed for this turn' : `Used ${ability.perTurn}× this turn` }
-  }
-  if (left.length === 0) return { why: 'No dice left' }
+  // Any die: dice showing the same are one way to pay, as for everything else it does.
   const roll = ability.roll ?? { dice: 'single', min: 1 }
-  const target = targetOf(roll, theirRoll)
-  if (target === null) return { why: 'Needs their roll' }
-  const { options } = payOptions(left, roll, target, ability.exact)
-  return options.length ? { options } : { why: shortText(roll, target, ability.exact ?? false) }
+  const ways = waysWith({ ...ability, roll }, { rolled: enemy.dice, uses: enemy.uses }, theirRoll)
+  if (ways.kind === 'ready') return { options: ways.options }
+  if (ways.kind === 'used') return { why: ways.text }
+  if (unspentOf(enemy.dice).length === 0) return { why: 'No dice left' }
+  return { why: ways.kind === 'their-roll' ? 'Needs their roll' : ways.text }
 }
 
 /** The dice it can still do something with. Down, moving doesn't count: only recovering and closing wounds do. */

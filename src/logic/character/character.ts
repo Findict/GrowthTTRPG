@@ -91,7 +91,7 @@ export function copyCharacter(character: Character): Character {
 }
 
 /**
- * In play in a campaign: tagged with it (logic/lobby/lobby). Only its name can change, then: playing and the GM change the
+ * In play in a campaign: tagged with it (logic/lobby/bringing). Only its name can change, then: playing and the GM change the
  * rest. A character that isn't is a draft: a template, edited freely, that can't be played. A copy of it can be.
  */
 export function isInPlay(character: Character): boolean {

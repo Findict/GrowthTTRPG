@@ -20,7 +20,8 @@ import {
   type Slot,
 } from '@/logic/character/inventory'
 import { useWeaponState } from '@/logic/character/playState'
-import { fightOf, handTo, othersOf } from '@/logic/lobby/lobby'
+import { fightOf, othersOf } from '@/logic/lobby/joinFight'
+import { handTo } from '@/logic/lobby/receiving'
 import type { Character, CharacterSheet, Thing } from '@/types'
 
 // Everything a character has: what they wear and hold first, then the rest. In play, the player changes what they wear

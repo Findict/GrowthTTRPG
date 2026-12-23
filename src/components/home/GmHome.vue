@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useCampaigns } from '@/logic/campaign/campaigns'
 import { useHomebrew } from '@/logic/homebrew/homebrew'
-import { hosted } from '@/logic/lobby/lobby'
+import { hosted } from '@/logic/lobby/hostState'
 
 // The GM's start: their campaigns, hosting a lobby, and their homebrew.
 

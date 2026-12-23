@@ -6,6 +6,9 @@ Versions are `major.minor.build`. For a new version, add a section at the top wi
 
 ## 0.1.14 - 2026-12-24
 
+### Changed
+- Under the hood: the lobby and the Play tab, the two largest parts of the code, are split into smaller files, and characters and enemies share the rules for what anyone can do in a fight. Nothing should look or work differently.
+
 ### Fixed
 - **One thing in your saves that can't be read no longer costs you the rest.** Before, one broken character made all of them disappear, and the next change was saved over them. The same went for campaigns, homebrew, rulesets and the Play tab. Now everything else loads, and what can't be read is set aside just as it was: the top of the page says what it is, to download or remove. A broken copy, lore entry or encounter in a campaign doesn't take the campaign with it.
 - When the browser can't save, e.g. because its storage is full, the app says so. Before, changes were lost without a word.

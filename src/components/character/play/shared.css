@@ -1,0 +1,91 @@
+/* What more than one part of the Play tab uses. Each of them takes it in scoped, next to its own styles. */
+
+/* Fighting, back up, down, incapacitated or dead */
+.play-state {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--parchment-edge);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.play-state.is-up {
+  border-color: rgba(63, 138, 58, 0.55);
+  background: #eef6e6;
+  color: #2f6b2a;
+}
+
+.play-state.is-down {
+  border-color: var(--gold);
+  background: #fbf0d8;
+  color: var(--warn);
+}
+
+.play-state.is-incapacitated,
+.play-state.is-dead {
+  border-color: var(--bad);
+  background: var(--bad);
+  color: #fff;
+}
+
+/* Needs doing now: the Constitution check */
+button.play-alert {
+  border-color: var(--bad);
+  background: var(--bad);
+  color: #fff;
+  font-weight: 600;
+}
+
+button.play-alert:hover,
+button.play-alert:focus-visible {
+  background: #a8281d;
+}
+
+.play-movement-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.play-subhead {
+  margin: 0.2rem 0 0;
+  font-size: 0.88rem;
+}
+
+.play-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+}
+
+.play-form label {
+  white-space: nowrap;
+}
+
+.play-wounds {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.play-wounds li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.8rem;
+}
+
+.play-wounds li > button {
+  margin-left: auto;
+}
+
+.play-todo {
+  color: var(--warn);
+  font-weight: 600;
+}

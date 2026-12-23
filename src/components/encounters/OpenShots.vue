@@ -13,7 +13,8 @@ import {
   type FightEnemy,
   type Shot,
 } from '@/logic/encounters/fight'
-import { aimAt, answerShot, openAttacks, type LobbyPlayer } from '@/logic/lobby/lobby'
+import { aimAt, answerShot, openAttacks } from '@/logic/lobby/hostFight'
+import type { LobbyPlayer } from '@/logic/lobby/hostState'
 
 // What's still open this turn (draft), for the GM, on top of the fight: attacks on enemies that can still stop them,
 // enemies that can attack back, and the players who have to answer an enemy's attack or can attack back.

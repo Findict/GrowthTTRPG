@@ -13,7 +13,8 @@ import { DEFAULT_TRAIT_RULES } from '@/logic/rulesets/traitRules'
 import HelpButton from '@/components/shared/HelpButton.vue'
 import TraitRulesEditor from '@/components/rulesets/TraitRulesEditor.vue'
 import { findHomebrew, HOMEBREW_KINDS, readImport, useHomebrew, type HomebrewKind } from '@/logic/homebrew/homebrew'
-import { closeLobby, hosted, hostLobby } from '@/logic/lobby/lobby'
+import { closeLobby, hostLobby } from '@/logic/lobby/host'
+import { hosted } from '@/logic/lobby/hostState'
 import type { TraitRules } from '@/logic/rulesets/traitRules'
 
 // One campaign, for the GM, in tabs: its lobby and settings, its characters, its lore, encounters (draft) and

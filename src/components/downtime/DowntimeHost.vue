@@ -17,7 +17,7 @@ import {
   type RunningDowntime,
   type StudyThing,
 } from '@/logic/downtime/downtime'
-import { hosted } from '@/logic/lobby/lobby'
+import { hosted } from '@/logic/lobby/hostState'
 import { describeClock } from '@/logic/shared/time'
 
 // Downtime in the GM's lobby: start one (from a plan, or set up on the spot), and follow it while players spend their

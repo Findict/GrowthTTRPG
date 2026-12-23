@@ -43,7 +43,7 @@ import {
 
 // A character's turn in a fight (draft): this turn's dice, what was used, and what happened to them. Kept outside the
 // Play tab, so it's still there when the player looks elsewhere, and so the GM can change their health from the lobby
-// (logic/lobby/lobby). Saved in the browser, like health, wounds and charge (playState): a phone that reloads the page
+// (logic/lobby/joinFight). Saved in the browser, like health, wounds and charge (playState): a phone that reloads the page
 // halfway a turn goes on with the same dice.
 
 /** What something used this turn does to whoever it's aimed at. The GM sees it, to use on an enemy. */
@@ -200,7 +200,7 @@ export const snap = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
 /**
  * Takes back the last thing this turn: an ability's dice and use, and any change to health, wounds and magic. Returns
- * it: what it did to someone else has to be taken back there (logic/lobby/lobby).
+ * it: what it did to someone else has to be taken back there (logic/lobby/joinFight).
  */
 export function undoLast({ id, condition, magic, turn }: Play): TurnEntry | undefined {
   const last = turn.log.at(-1)

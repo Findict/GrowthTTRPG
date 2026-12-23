@@ -18,7 +18,8 @@ import {
 import { enemyNumber } from '@/logic/encounters/encounters'
 import { moveInitiative, type Side } from '@/logic/encounters/initiative'
 import { nameOf } from '@/logic/homebrew/homebrew'
-import { closeTurn, hosted, openAttacks, turnOver } from '@/logic/lobby/lobby'
+import { closeTurn, openAttacks, turnOver } from '@/logic/lobby/hostFight'
+import { hosted } from '@/logic/lobby/hostState'
 
 // Running a fight (draft), in the GM's lobby: started from one of the campaign's encounters. Who has the initiative, the
 // players' characters and how they're doing, and a card for each enemy. Without a fight, the characters are still here:
@@ -89,7 +90,7 @@ function changeEnemy(id: string, apply: (enemy: FightEnemy, running: Fight) => v
   })
 }
 
-// ---------- The initiative: it moves by itself (logic/lobby/lobby), and the GM can always change it ----------
+// ---------- The initiative: it moves by itself (logic/lobby/hostFight), and the GM can always change it ----------
 
 const SIDES: { side: Side; label: string }[] = [
   { side: 'players', label: 'Players' },
