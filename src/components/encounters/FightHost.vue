@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import EnemyCard, { type PlayerStrike } from './EnemyCard.vue'
+import FightExperience from './FightExperience.vue'
 import FighterCard from './FighterCard.vue'
 import OpenShots from './OpenShots.vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
@@ -38,9 +39,12 @@ const chosen = computed(() => encounters.value.find((encounter) => encounter.id 
 /** The enemies left out for now, by id: reinforcements, or ones the party avoided. */
 const leftOut = ref<string[]>([])
 const first = ref<Side>('players')
+/** The side without the initiative didn't see it coming. */
+const surprise = ref(false)
 watch(encounterId, () => {
   leftOut.value = []
   first.value = 'players'
+  surprise.value = false
 })
 
 /** The encounter's enemies, by the name they'll go by in the fight. */
@@ -58,11 +62,14 @@ function toggle(id: string) {
 }
 
 function start() {
-  if (chosen.value) setFight(props.campaign.id, startFight(chosen.value, first.value, leftOut.value))
+  if (chosen.value) setFight(props.campaign.id, startFight(chosen.value, first.value, leftOut.value, surprise.value))
 }
 
+/** Asking what experience it gives, before it ends. */
+const ending = ref(false)
+
 function end() {
-  if (!confirm("End the fight? The enemies' health and dice are gone. The players keep their health and wounds.")) return
+  ending.value = false
   changeFight(props.campaign.id, closeTurn)
   setFight(props.campaign.id, null)
   encounterId.value = ''
@@ -109,13 +116,15 @@ function passEnemies() {
 
 // ---------- The players' characters ----------
 
-const nameOfCharacter = (id: string | null) =>
-  props.campaign.characters.find((copy) => copy.character.id === id)?.character.name || 'Unnamed'
+const characterOf = (id: string | null) => props.campaign.characters.find((copy) => copy.character.id === id)?.character
 
 const fighters = computed(() =>
   (hosted.value?.players ?? [])
     .filter((player) => player.characterId !== null)
-    .map((player) => ({ player, name: nameOfCharacter(player.characterId) })),
+    .map((player) => {
+      const character = characterOf(player.characterId)
+      return { player, character, name: character?.name || 'Unnamed' }
+    }),
 )
 
 const targets = computed(() =>
@@ -156,7 +165,8 @@ const standing = computed(() => inFight.value.filter((enemy) => stateOfEnemy(ene
       <p>
         <strong>Initiative:</strong> the side that has it acts. The other side can only react, or attack back with one
         action when an attack isn't stopped. It moves by itself: to a side that stops an attack, and away from one that
-        passes or runs out of dice. It stays where it is when the turn ends. You can always change it by hand.
+        passes or runs out of dice. A side that's <strong>surprised</strong> can't react until it gets the initiative, or until the
+        second turn. It stays where it is when the turn ends. You can always change it by hand.
       </p>
       <p>
         <strong>Enemies:</strong> each action shows the dice that can pay for it: click some to use it. Then aim it at a
@@ -177,7 +187,7 @@ const standing = computed(() => inFight.value.filter((enemy) => stateOfEnemy(ene
       </p>
       <p>
         <strong>At 0 health</strong> an enemy is down, with a wound, just like a character. Once they're all down you can
-        end the fight there. That also ends it for characters who are incapacitated: back up if their wound is healed, or
+        end the fight there, and give experience: everyone gets as much, divided over the proficiencies you tick. That also ends it for characters who are incapacitated: back up if their wound is healed, or
         still down.
       </p>
     </HelpButton>
@@ -210,6 +220,10 @@ const standing = computed(() => inFight.value.filter((enemy) => stateOfEnemy(ene
             <input v-model="first" type="radio" name="initiative" :value="side" />
             {{ label }}
           </label>
+          <label class="inline" title="They can't react until they get the initiative, or until the second turn">
+            <input v-model="surprise" type="checkbox" />
+            {{ first === 'players' ? 'The enemies are' : 'The players are' }} surprised
+          </label>
         </fieldset>
         <div class="row">
           <button type="button" class="primary" @click="start">Start the fight</button>
@@ -219,8 +233,9 @@ const standing = computed(() => inFight.value.filter((enemy) => stateOfEnemy(ene
     <template v-else>
       <div v-if="inFight.length && standing === 0" class="incoming-attack outgoing-attack" role="status">
         <strong>Every enemy is down</strong>
-        <button type="button" class="small primary" @click="end">End the fight</button>
+        <button v-if="!ending" type="button" class="small primary" @click="ending = true">End the fight</button>
       </div>
+      <FightExperience v-if="ending" :fight="fight" :fighters="fighters" @end="end" @cancel="ending = false" />
       <div class="row between wrap">
         <div class="row wrap initiative" role="group" aria-label="Initiative">
           <span class="muted small">Initiative</span>
@@ -238,11 +253,14 @@ const standing = computed(() => inFight.value.filter((enemy) => stateOfEnemy(ene
             </button>
           </span>
           <button v-if="fight.initiative.side === 'enemies' && !turnOver" type="button" class="small" @click="passEnemies">Pass</button>
+          <span v-if="fight.initiative.surprise" class="small fight-due">
+            {{ fight.initiative.side === 'players' ? 'The enemies are' : 'The players are' }} surprised: no reactions yet
+          </span>
           <span v-if="turnOver" class="small fight-due">Both sides are done</span>
         </div>
         <div class="row wrap">
           <button type="button" :class="{ primary: turnOver }" @click="newTurn">New turn</button>
-          <button v-if="!inFight.length || standing > 0" type="button" class="small" @click="end">End the fight</button>
+          <button v-if="!inFight.length || standing > 0" type="button" class="small" @click="ending = true">End the fight</button>
         </div>
       </div>
       <OpenShots :fight="fight" :fighters="fighters" @change="changeEnemy" />

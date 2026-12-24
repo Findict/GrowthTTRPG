@@ -14,6 +14,8 @@ import {
   abilityStatus,
   bringIn,
   changeHealth,
+  enemyArmor,
+  hitByHand,
   enemyAbilities,
   killEnemy,
   rollFor,
@@ -64,6 +66,9 @@ const against = ref('')
 const picked = computed(() => props.strikes.find((strike) => strike.key === against.value))
 const damage = ref<number | ''>('')
 const typedRoll = ref<number | ''>('')
+/** Its armor counts against a hit typed in: not for a spell, or what ignores it. */
+const armorCounts = ref(true)
+const armor = computed(() => enemyArmor(props.enemy))
 const theirRoll = computed(() => picked.value?.strike.roll ?? (Number(typedRoll.value) || null))
 
 function hit() {
@@ -72,11 +77,13 @@ function hit() {
   else if (Number(damage.value) > 0) {
     const by = Math.round(Number(damage.value))
     const roll = Number(typedRoll.value) || 0
-    emit('change', (enemy) => changeHealth(enemy, -by, `Hit for ${by}`, roll))
+    const counts = armorCounts.value
+    emit('change', (enemy) => hitByHand(enemy, by, roll, counts))
   } else return
   against.value = ''
   damage.value = ''
   typedRoll.value = ''
+  armorCounts.value = true
 }
 
 // ---------- What it does ----------
@@ -148,7 +155,7 @@ function undo() {
           >
             −
           </button>
-          <strong>{{ condition.health }}</strong><span class="muted small">/ {{ enemy.maxHealth }} health</span>
+          <strong>{{ condition.health }}</strong><span class="muted small">/ {{ enemy.maxHealth }} health<template v-if="armor || enemy.marks.armorLess"> · armor {{ armor }}</template></span>
           <button
             type="button"
             class="small"
@@ -200,6 +207,10 @@ function undo() {
         <label class="inline">
           Their roll
           <input v-model.number="typedRoll" type="number" min="1" class="narrow" />
+        </label>
+        <label v-if="armor" class="inline" title="Not for a spell, or an attack that ignores armor">
+          <input v-model="armorCounts" type="checkbox" />
+          Armor counts
         </label>
       </template>
       <button type="submit" class="small" :disabled="!picked && !(Number(damage) > 0)">

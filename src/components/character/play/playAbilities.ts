@@ -1,16 +1,18 @@
 import { computed } from 'vue'
 import { MAGIC_VALUES } from '@/data/magic'
-import { idFromName } from '@/data/ids'
 import { missingNeeds } from '@/data/spells'
 import { ammoOf, findCard, isUnarmed, nextUnlock, unlockedActions } from '@/data/weapons'
 import { cardActions, closeWound, DODGE, MOVE, RECOVER, TREAT, type BaseAbility } from '@/logic/character/abilities'
 import { equippedCards, withLevels } from '@/logic/character/character'
 import { countOf } from '@/logic/character/inventory'
-import { log } from '@/logic/character/play'
-import { useWeaponState, type WeaponState } from '@/logic/character/playState'
+import { ignoredArmor, isLoadable, loweredArmor } from '@/logic/character/cardText'
+import { cantUse, leftToThrow } from '@/logic/character/marks'
+import { log, openPart } from '@/logic/character/play'
+import { extraDamage } from '@/logic/character/traitEffects'
+import { freeWeaponMove, weaponMoves, type WeaponMove } from '@/logic/character/weaponMoves'
 import { othersOf } from '@/logic/lobby/joinFight'
 import type { PartyFighter } from '@/logic/lobby/protocol'
-import type { Character, CharacterSheet, Item, MagicColor, Spell } from '@/types'
+import type { Character, CharacterSheet, Item, MagicColor, Spell, Weapon, WeaponAction } from '@/types'
 import type { Fighter } from './fighter'
 
 // Everything the character on the Play tab can do: what's on their cards, magic, wounds, and what anyone can do. Whether
@@ -34,8 +36,13 @@ export interface Ability extends BaseAbility {
   spell?: Spell
   /** Treating this character's wound: someone else in the lobby. */
   patient?: PartyFighter
-  /** Sheathing, drawing or picking up your weapon: where it is afterwards. */
-  weapon?: WeaponState
+  /** Sheathing, drawing or picking up a weapon. */
+  weapon?: WeaponMove
+  /** The card it's on, and the action there. */
+  from?: { card: Weapon; action: WeaponAction }
+  /** What it does to armor. */
+  ignores?: number
+  lowers?: number
 }
 
 /** What anyone can do (logic/character/abilities), as a player reads it. */
@@ -56,11 +63,8 @@ const TREATS: Ability = {
 /** Recover or Treat: a Medicine check, that can use up a medical kit. */
 export const isMedicine = (key: string) => key === RECOVER.key || key.startsWith(TREAT.key)
 
-/** The trait that makes drawing a sheathed weapon free: it had this name when it got its id. */
-const QUICK_DRAW = idFromName('traits', 'Quick Draw')
-
 export function useAbilities(props: { character: Character; sheet: CharacterSheet }, fighter: Fighter) {
-  const { chargeMax, condition, isDown, turn } = fighter
+  const { chargeMax, condition, isDown, marks, play, turn, weaponState } = fighter
 
   /** In a lobby: one for each of the others with a wound, to pick whose to treat. */
   const treatAbilities = computed<Ability[]>(() => {
@@ -76,23 +80,20 @@ export function useAbilities(props: { character: Character; sheet: CharacterShee
     }))
   })
 
-  /** Each severe wound: every turn, its own dice adding up to at least its severity, or it deals damage. */
+  /** Each severe wound: every turn, its own dice. What they don't reach of its severity, it deals. */
   const woundAbilities = computed(() =>
-    condition.severe.map(
-      (wound): Ability => ({
-        ...closeWound(condition, wound),
+    condition.severe.map((wound): Ability => {
+      const open = openPart(turn, wound)
+      return {
+        ...closeWound(condition, wound, open),
         source: 'Severe wound',
-        effect: `Severity ${wound.severity}: spend dice adding up to ${wound.severity} or more, or it deals damage this turn.`,
-      }),
-    ),
+        effect: `Severity ${wound.severity}: it deals that much damage when the turn ends, less what the dice you spend on it add up to. ${open} still open.`,
+      }
+    }),
   )
-
-  const weaponState = useWeaponState(props.character.id)
 
   /** The weapon card picked: null when that's no weapon, your fists already. */
   const ownWeapon = computed(() => (isUnarmed(props.character.weapon) ? null : findCard(props.character.weapon)))
-
-  const quickDraw = computed(() => props.character.traits.includes(QUICK_DRAW))
 
   /** What you fight with now: your fists while your weapon is dropped (with your shield) or sheathed (without). */
   const cards = computed(() =>
@@ -101,37 +102,26 @@ export function useAbilities(props: { character: Character; sheet: CharacterShee
       : props.sheet.cards,
   )
 
-  /** Whether a shield goes away with the weapon when it's sheathed. */
-  const shieldToo = computed(() => props.sheet.cards.some(({ card }) => card.kind === 'shield'))
+  /** What to do with your weapons: for any die, or for free, which are buttons instead. */
+  const moves = computed(() => weaponMoves(props.character, weaponState.value, marks))
+  const freeMoves = computed(() => moves.value.filter((move) => move.free))
+  const weaponAbilities = computed(() =>
+    moves.value.filter((move) => !move.free).map(
+      (move): Ability => ({
+        key: move.key, name: move.name, type: 'action', source: 'Your weapons', roll: { dice: 'single', min: 1 },
+        perTurn: 'unlimited', effect: move.effect, weapon: move,
+      }),
+    ),
+  )
 
-  /** Sheathing, picking up or drawing your weapon: any die will do. Drawing with Quick Draw is free: a button instead. */
-  const weaponAbilities = computed<Ability[]>(() => {
-    const weapon = ownWeapon.value
-    if (!weapon) return []
-    const base = { type: 'action' as const, source: weapon.name, roll: { dice: 'single' as const, min: 1 }, perTurn: 'unlimited' as const }
-    if (weaponState.value === 'hand') {
-      return [
-        {
-          ...base,
-          key: 'weapon/sheathe',
-          name: shieldToo.value ? `Sheathe your ${weapon.name} and shield` : `Sheathe your ${weapon.name}`,
-          effect: `Any die: put it away${shieldToo.value ? ', with your shield,' : ''} and fight with your fists. Drawing it again costs a die${quickDraw.value ? ', but not with Quick Draw' : ''}.`,
-          weapon: 'sheathed',
-        },
-      ]
-    }
-    if (weaponState.value === 'dropped') {
-      return [{ ...base, key: 'weapon/pick-up', name: `Pick up your ${weapon.name}`, effect: 'Any die: stand next to it, and have it back in your hands.', weapon: 'hand' }]
-    }
-    if (quickDraw.value) return []
-    return [{ ...base, key: 'weapon/draw', name: `Draw your ${weapon.name}`, effect: `Any die: have it back in your hands${shieldToo.value ? ', with your shield' : ''}.`, weapon: 'hand' }]
-  })
+  /** In this turn's list, so Undo takes it back. */
+  const moveFree = (move: WeaponMove) => freeWeaponMove(play, props.character, move)
 
-  /** Dropping it costs nothing, and neither does drawing it with Quick Draw: in this turn's list, so Undo takes it back. */
-  function moveWeapon(to: WeaponState, name: string) {
-    const weaponBefore = weaponState.value
-    weaponState.value = to
-    log(turn, { key: `weapon/${to}`, name, dice: [], ability: false, weaponBefore })
+  /** Outside a fight, it costs nothing. */
+  function backInHand() {
+    const name = `${ownWeapon.value?.name} back in hand`
+    log(turn, { key: 'weapon/back', name, dice: [], ability: false, weaponBefore: weaponState.value })
+    weaponState.value = 'hand'
   }
 
   /** Only the actions your proficiency unlocks (Rules/Equipment/Weapons#Unlocking actions), each with its damage. */
@@ -146,7 +136,11 @@ export function useAbilities(props: { character: Character; sheet: CharacterShee
         roll: action.roll,
         perTurn: action.perTurn,
         effect: action.effect,
-        damage: action.damage ?? undefined,
+        damage: action.damage === null ? undefined : action.damage + extraDamage(props.character, marks),
+        ignores: ignoredArmor(action.effect),
+        lowers: loweredArmor(action.effect),
+        from: { card, action },
+        cant: cantUse(card, action, marks) ?? undefined,
         ammo: item && action.ammo > 0 ? { item, count: action.ammo } : undefined,
         aimed: action.damage !== null || (action.type === 'action' && /\b(they|them|their)\b/i.test(action.effect)),
       }))
@@ -168,10 +162,13 @@ export function useAbilities(props: { character: Character; sheet: CharacterShee
       if (level === 0) return `${card.proficiency} 0: you can't use your ${card.name} yet.`
       const next = nextUnlock(card, level)
       const ammo = ammoOf(card)
+      const left = leftToThrow(card, marks)
       return [
         `${card.name}: ${unlockedActions(card, level).length} of ${card.actions.length} actions at ${card.proficiency} ${level}.`,
         next ? `Next: ${next.name}, at ${next.unlock}.` : '',
         ammo ? `${howMany(ammo)} × ${ammo.name} left.` : '',
+        isLoadable(card) ? (marks.unloaded.includes(card.id) ? 'Not loaded.' : 'Loaded.') : '',
+        left !== null ? `${left} left to throw.` : '',
       ].filter(Boolean).join(' ')
     }),
   )
@@ -202,7 +199,7 @@ export function useAbilities(props: { character: Character; sheet: CharacterShee
         source: spell.group,
         perTurn: 1,
         effect: spell.description,
-        damage: spell.damage ?? undefined,
+        damage: spell.damage === null ? undefined : spell.damage + extraDamage(props.character, marks, spell),
         aimed: spell.damage !== null || spell.save !== null,
         spell,
         cant: missing.length ? `Missing ${missing.join(', ')}` : undefined,
@@ -245,7 +242,7 @@ export function useAbilities(props: { character: Character; sheet: CharacterShee
   ].filter((column) => column.abilities.length > 0))
 
   return {
-    cardAbilities, cardNotes, cards, columns, moveWeapon, ownWeapon, quickDraw, shortOf, weaponState,
+    backInHand, cardAbilities, cardNotes, cards, columns, freeMoves, moveFree, ownWeapon, shortOf,
   }
 }
 

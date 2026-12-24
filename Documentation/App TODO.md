@@ -1,22 +1,24 @@
 # 0.1.15: Mechanical polishing
-The rules that come up in the first fight or right after it, and what the app needs to follow them.
-## To decide first
-The basics, and armor: the rules don't have an answer yet, and the app can't do them without one.
-- [ ] Ranges in meters: Close, Reach, Short and Long on the [[Weapons|weapon cards]], and every [[Spells|spell]] (none has one). Also how far "a step back" is.
-- [ ] What surprise does, besides having the [[_Combat#Initiative|initiative]] first. [[Ambush]], [[Observation]] and [[Infiltration]] are empty.
-- [ ] How much experience a fight gives. See [[Proficiencies#Gaining experience]].
-- [ ] Decide what [[Equipment/Armor|armor]] does: how many points each one has, what they do against an attack, and whether heavy armor makes anything harder. There are five, without effects.
-## Rules
-- [ ] Show the ranges in meters on the weapon cards and spells, in the app and the rules notes, once they're decided.
-- [ ] Give experience after a fight: the GM ticks which proficiencies get it, like the rules say. Only downtime gives experience now. How much is still to decide, above.
-- [ ] Make armor work in a fight, for characters and enemies: its points against an attack, and the attacks that ignore some or all of it. Enemies can't wear any yet: let creatures have it, and let the GM change it for each enemy in an encounter, to make a fight easier or harder. Update [[Defending/Armor]] and [[Equipment/Armor]] with it.
-- [ ] Keep a severe wound partly closed: dice that add up to less than its severity take that much off the damage it deals at the end of the turn. With severity 3 and a 2 spent on it, it deals 1. For enemies too, and for the dice that go to it by themselves while incapacitated. Update [[Health and Wounds#Severe wounds]] with it.
-- [ ] Carrying more than your Strength: you can't move or use any dice until you've dropped enough, and the app asks what to drop. After that you go on with the dice you have left, without a lasting penalty. It has to work during a fight as well, also for what you hold and wear (the inventory doesn't allow that now), and however it came about: the GM gave something, or Strength went down. Update [[Inventory#Weight]] with it.
-- [ ] Switch to another weapon you carry during a fight, for the dice it costs (see [[Weapons#Fighting with your fists]]). For now only outside a fight, in the inventory.
-- [ ] Trait effects in a fight: only their numbers count now. For example Pyromaniac's extra fire damage, Lucky's reroll, and Butterfingers dropping a weapon.
-- [ ] Keep track of whether the crossbow is loaded (it does use up bolts), and of how many throwing knives are left. The knives can use what arrows use now: an item the card comes with and uses up. But they can be picked up again.
-- [ ] Roll a check by clicking a stat or proficiency, with the GM's modifier. Saving throws can be rolled; for the rest, a real d20 until then.
-- [ ] Drop or hand over several of the same thing at once in the inventory, e.g. 10 arrows. Now it's one at a time; only the GM can give more.
+The rules that come up in the first fight or right after it, and what the app needs to follow them. The first round is built: this is what came out of it.
+## To confirm
+The app works with these, but I haven't decided them: they're filled in to get going.
+- [ ] Armor: each point takes 1 off a hit, but at least 1 damage gets through. Padded and leather armor have 1 point, chain and scale 2, plate 3. Scale weighs more than chain and does the same: give one of them something. See [[Defending/Armor]].
+- [ ] Spells ignore armor. See [[Defending/Armor]].
+- [ ] Ranges: Close 1 meter, Reach 2, Short 10, Long 30, and a step back is 1. See [[Weapons#Range]].
+- [ ] Surprise: that side can't use reactions or attack back until it gets the initiative, or until the second turn. See [[_Combat#Initiative]].
+- [ ] Battle Fury: the +2 counts for spells that deal damage too. "Can't flee" is only text: the app can't tell fleeing from moving.
+- [ ] Coward: the die that goes on moving away can be spent without the initiative, and until then nothing else can be done with dice, defending included.
+- [ ] Slowed also halves the meters from dice, rounded down.
+- [ ] Sheathing puts away the weapon and the shield together, for one die.
+## Left over
+- [ ] Decide whether armor can be put on or taken off during a fight. Now it can't, except to leave it behind when carrying too much.
+- [ ] Do more of what the cards say by themselves: pushing, losing a die, "can't be parried", hitting several enemies. Now the GM and the players do those by hand; only damage and armor go by themselves.
+- [ ] Enemies: trait effects, and running out of bolts, knives or strength to carry. They have none of it now.
+- [ ] Show the GM the checks players roll by clicking a stat or proficiency. Now only the player sees the result.
+- [ ] Lucky's "once a day": the player says when a new day starts. Decide whether the GM should, or a downtime.
+- [ ] Pyromaniac: also for fire-enchanted weapons, once there are any. Now only for fire spells.
+- [ ] Carrying too much: dice can still be crossed off by hand by clicking them, on the Play tab and the Equipment tab. Decide whether that has to stop too.
+- [ ] Write [[Ambush]], [[Observation]] and [[Infiltration]]: still empty, now that surprise has a rule.
 # 0.1.16: The mobile update
 Players will mostly have a phone at the table. The app has to be as good there as on a computer, and forgive a wrong tap.
 - [ ] Play tab: keep the dice and health in view, in a small bar. The page is over four screens long, and the bar scrolls away.
@@ -73,6 +75,7 @@ Leave these out of the first playtest, so they don't hold it up: bleeding and po
 ## First drafts to go over
 - [ ] Go over which stats each proficiency is trained with: the "Trained with" column in [[Proficiencies]] is a first draft, also used by the app. See [[Down Time#Training]].
 - [ ] Go over how many time units each spell takes to learn: the "Learning time" column in [[Spells]] is a first draft (about 1.75 × the cost, at least 2), also used by the app.
+- [ ] Go over how far each spell reaches: the "Range" column in [[Spells]] is a first draft, also used by the app.
 - [ ] Go over the first-draft [[Items]] and what studying them gives (in `items.json`), and the weights I filled in myself: hand axe, mace, hammer, spear, bows and rope 1, battle axe, polearm, crossbow and sturdy shield 2, scale armor 3.
 - [ ] Go over the first-draft [[Enemy Personalities|enemy personalities]], and which ones each creature can draw.
 ## To playtest

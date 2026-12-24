@@ -7,14 +7,15 @@ import {
   combatOver,
   fullHealth,
   heldName,
-  isClosed,
   killingBlow,
+  openPart,
   outcomeText,
   removeSevere,
   takeAttack,
   takeHealing,
 } from '@/logic/character/play'
 import { othersOf } from '@/logic/lobby/joinFight'
+import { armorText, throughArmor } from '@/logic/character/armor'
 import { hitOutcome, inDanger, type SevereWound } from '@/logic/character/wounds'
 import type { Character, CharacterSheet } from '@/types'
 import { isMedicine } from './playAbilities'
@@ -24,6 +25,7 @@ import { usePlayTab } from './context'
 
 const props = defineProps<{ character: Character; sheet: CharacterSheet }>()
 const {
+  armor, marks,
   canSave, condition, diceText, isDown, isDue, kitId, kits, lastEntry, lastSave, magic, medicine,
   medicineText, needsSave, onTheirRoll, opponentRoll, play, rollSave, rolled, state, stateLabel,
   stateText, turn, turnLog, undo,
@@ -46,9 +48,12 @@ const lastChange = computed(() => {
 
 /** The damage typed in under Health, and what the hit would do. */
 const hitDamage = ref<number | null>(null)
+/** How many points of armor don't count against it. */
+const ignores = ref<number | ''>('')
+const through = computed(() => throughArmor(hitDamage.value ?? 0, armor.value, { ignores: Number(ignores.value) || 0 }))
 
 const hitPreview = computed(() =>
-  hitDamage.value && state.value !== 'dead' ? hitOutcome(condition, hitDamage.value, turn.theirRoll ?? 0) : null,
+  hitDamage.value && state.value !== 'dead' ? hitOutcome(condition, through.value, turn.theirRoll ?? 0) : null,
 )
 
 /** What the hit typed in under Health would do to the held spells. */
@@ -72,8 +77,12 @@ function numberFrom(event: Event): number | null {
 
 function onTakeHit() {
   if (!hitDamage.value) return
-  takeAttack(play, hitDamage.value, turn.theirRoll ?? 0)
+  takeAttack(play, hitDamage.value, turn.theirRoll ?? 0, undefined, {
+    armor: props.sheet.armor?.points ?? 0,
+    ignores: Number(ignores.value) || 0,
+  })
   hitDamage.value = null
+  ignores.value = ''
 }
 
 /** Someone else passed a Medicine check on you. */
@@ -90,9 +99,10 @@ const lastMedicine = computed(() => lastEntry((entry) => isMedicine(entry.key)))
 
 /** How a severe wound is doing this turn, under Health. */
 function woundStatus(wound: SevereWound): { text: string; tone: 'ok' | 'todo' | 'muted' } {
-  if (isClosed(turn, wound)) return { text: 'Closed this turn', tone: 'ok' }
+  const open = openPart(turn, wound)
+  if (open === 0) return { text: 'Closed this turn', tone: 'ok' }
   if (!isDue(wound)) return { text: 'Starts next turn', tone: 'muted' }
-  return { text: `Open: ${wound.severity} damage when this turn ends`, tone: 'todo' }
+  return { text: `${open < wound.severity ? 'Partly closed' : 'Open'}: ${open} damage when this turn ends`, tone: 'todo' }
 }
 
 const isFull = computed(() => state.value === 'up' && condition.health === props.sheet.health)
@@ -109,6 +119,11 @@ const isFull = computed(() => state.value === 'up' && condition.health === props
         <span>Health</span>
         <strong :class="{ zero: condition.health === 0 }">{{ condition.health }}</strong>
         <span>of {{ sheet.health }}</span>
+      </span>
+      <span v-if="sheet.armor" class="mini-stat">
+        <span>Armor</span>
+        <strong :class="{ zero: armor === 0 }">{{ armor }}</strong>
+        <span v-if="marks.armorLess">{{ marks.armorLess }} less for this fight</span>
       </span>
       <span v-if="condition.down" class="mini-stat play-wound-stat">
         <span>Wound</span>
@@ -128,9 +143,13 @@ const isFull = computed(() => state.value === 'up' && condition.health === props
         Their roll
         <input class="narrow" type="number" min="1" :value="opponentRoll ?? ''" @input="onTheirRoll" />
       </label>
+      <label v-if="armor > 0" class="inline small" title="From the attack, e.g. &quot;ignores 2 armor&quot;. A spell ignores all of it.">
+        Ignores armor
+        <input v-model.number="ignores" class="narrow" type="number" min="0" placeholder="0" />
+      </label>
       <button type="submit" class="small" :disabled="!hitPreview">Take the hit</button>
     </form>
-    <p v-if="hitPreview" class="small play-preview">This hit: {{ outcomeText(hitPreview, true) }}</p>
+    <p v-if="hitPreview" class="small play-preview">This hit: {{ [armorText(hitDamage ?? 0, through), outcomeText(hitPreview, true)].filter(Boolean).join(', ') }}</p>
     <p v-if="concentrationPreview" class="small play-preview">Concentration: {{ concentrationPreview }}</p>
 
     <!-- Someone else treating you. In a lobby, they do it from their own Play tab. -->

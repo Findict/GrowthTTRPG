@@ -41,6 +41,7 @@ const pool = computed(() => drawPool(props.creature))
     <p class="small">{{ creature.description }}</p>
     <div class="creature-numbers small">
       <span :class="{ changed: changed('Health') }"><strong>Health</strong> {{ numbers.health }}</span>
+      <span :class="{ changed: changed('Armor') }"><strong>Armor</strong> {{ numbers.armor }}</span>
       <span><strong>Level</strong> {{ creatureLevel(creature) }}</span>
       <span><strong>Energy dice</strong> {{ describeDice(creature.dice) }}</span>
       <span v-for="(value, stat) in numbers.stats" :key="stat" :class="{ changed: changed(String(stat)) }">

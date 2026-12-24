@@ -18,7 +18,7 @@ import {
 import { settle, type Initiative, type Side, type SideState } from '@/logic/encounters/initiative'
 import { changeThing } from './hostGiving'
 import { hosted, playerConnections, type HostedLobby, type LobbyPlayer, type SentAttack } from './hostState'
-import { send, type Attack, type AttackAnswer, type FightInfo, type PartyFighter, type ToGm } from './protocol'
+import { MOST_AT_ONCE, send, type Attack, type AttackAnswer, type FightInfo, type PartyFighter, type ToGm } from './protocol'
 
 // The fight in a lobby, as the GM: who has the initiative, players' attacks on enemies, and enemies' attacks on players.
 
@@ -29,7 +29,7 @@ export function fightInfo(fight: Fight | null): FightInfo | null {
   return {
     id,
     turn,
-    initiative: { side: initiative.side, nth: initiative.nth },
+    initiative: { side: initiative.side, nth: initiative.nth, surprise: initiative.surprise },
     over: turnOver.value,
     enemies: inFight(fight).map((enemy) => ({ id: enemy.id, name: enemy.name, state: stateOfEnemy(enemy) })),
   }
@@ -101,7 +101,7 @@ watch(
 export function partyNow(lobby: HostedLobby, campaign: Campaign): PartyFighter[] {
   return lobby.players.flatMap(({ connected, characterId, play }) => {
     if (!connected || !characterId || play?.characterId !== characterId) return []
-    const { condition, health } = play
+    const { condition, health, hurt } = play
     const character = campaign.characters.find((copy) => copy.character.id === characterId)?.character
     const sheet = character && computeSheet(character)
     return [
@@ -114,6 +114,7 @@ export function partyNow(lobby: HostedLobby, campaign: Campaign): PartyFighter[]
         wound: condition.wound,
         severe: condition.severe.length,
         room: sheet ? Math.max(0, sheet.maxWeight - sheet.weight) : 0,
+        hurt,
       },
     ]
   })
@@ -181,9 +182,10 @@ export function passThing(lobby: HostedLobby, from: LobbyPlayer, message: Extrac
   const giver = useCampaigns()
     .find(lobby.campaignId)
     ?.characters.find((copy) => copy.character.id === from.characterId)?.character
-  if (!thing || !to || to === from || !giver || !hasThing(giver, thing)) return
-  if (changeThing(to.id, 'give', thing, characterName(lobby, from.characterId)))
-    changeThing(from.id, 'take', thing, characterName(lobby, to.characterId))
+  const count = Math.min(MOST_AT_ONCE, Math.max(1, Math.round(Number(message.count)) || 1))
+  if (!thing || !to || to === from || !giver || !hasThing(giver, thing, count)) return
+  if (changeThing(to.id, 'give', thing, characterName(lobby, from.characterId), count))
+    changeThing(from.id, 'take', thing, characterName(lobby, to.characterId), count)
 }
 
 /** A player is back, e.g. after their phone was locked: attacks they hadn't answered yet are sent again. */
@@ -219,9 +221,9 @@ export function sendAttack(playerId: string, who: string, attack: Attack): boole
 /** Aims what an enemy did at a player's character. */
 export function aimAt(enemyName: string, entry: EnemyEntry, playerId: string, who: string): boolean {
   if (!entry.strike) return false
-  const { roll, damage } = entry.strike
+  const { roll, damage, ignores, lowers } = entry.strike
   const effect = entry.effect ?? ''
-  return sendAttack(playerId, who, { id: entry.id, from: enemyName, name: entry.name, roll, damage, effect })
+  return sendAttack(playerId, who, { id: entry.id, from: enemyName, name: entry.name, roll, damage, effect, ignores, lowers })
 }
 
 /** What a player did about an enemy's attack. Stopping it gives the players the initiative; taking that back undoes it. */

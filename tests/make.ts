@@ -25,6 +25,7 @@ export const aCharacter = (more: Partial<Character> = {}): Character => ({
 })
 
 export const weapon = (name: string) => idFromName('weapons', name)
+export const armor = (name: string) => idFromName('armors', name)
 export const item = (name: string) => idFromName('items', name)
 export const trait = (name: string) => idFromName('traits', name)
 export const spell = (name: string) => idFromName('spells', name)

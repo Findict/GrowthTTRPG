@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
 import HomebrewEntryForm from './HomebrewEntryForm.vue'
 import { newId } from '@/data/ids'
-import { armorLabel } from '@/data/armors'
+import { armorLabel, usualPoints } from '@/data/armors'
 import { describeWeight } from '@/data/items'
 import { describeAmounts, isVanilla } from '@/data/load'
 import { diceCost } from '@/data/rules'
@@ -104,6 +104,7 @@ function summary(entry: RawEntry): string {
     case 'armors':
       return [
         armorLabel(entry.type as ArmorType),
+        `stops ${entry.points ?? usualPoints(String(entry.id), entry.type as ArmorType)}`,
         weight,
         entry.start === false ? 'only in play' : '',
       ].filter(Boolean).join(' · ')

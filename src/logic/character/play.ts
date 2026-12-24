@@ -3,26 +3,33 @@ import { magicOf } from '@/data/magic'
 import { DIE_SIZES, SEVERITY_DIVISOR, WOUND_BASE } from '@/data/rules'
 import { signed } from '@/data/spells'
 import { STATS } from '@/data/stats'
+import { isUnarmed } from '@/data/weapons'
 import { newId } from '@/data/ids'
 import { nameOf } from '@/logic/homebrew/homebrew'
 import { loadRecord, readFields, save } from '@/logic/shared/saved'
 import type {
   ActionType,
+  Carried,
   Character,
   CharacterSheet,
   DieSize,
+  Gear,
   ItemCount,
   MagicColor,
   RolledDie,
   RollRequirement,
   SpellSave,
 } from '@/types'
+import { armorLeft, armorText, throughArmor, type AgainstArmor } from './armor'
+import { ALL_ARMOR } from './cardText'
 import { rollDie } from './dice'
-import { addThing } from './inventory'
+import { addThing, wearAgain } from './inventory'
 import { concentrationHit, type HeldSpell, type MagicState } from './magic'
+import { freshMarks, type FightMarks } from './marks'
 import { unspentOf } from './paying'
-import { useCondition, useMagic, useWeaponState, type WeaponState } from './playState'
+import { useCondition, useLuckUsed, useMagic, useMarks, useWeaponState, type WeaponState } from './playState'
 import { changeCharacter } from './storage'
+import { fumbles } from './traitEffects'
 import {
   bleedingOut,
   closeByThemselves,
@@ -47,7 +54,7 @@ import {
 // halfway a turn goes on with the same dice.
 
 /** What something used this turn does to whoever it's aimed at. The GM sees it, to use on an enemy. */
-export interface Strike {
+export interface Strike extends AgainstArmor {
   /** What its dice add up to, or the charge a spell used: "their roll" for whoever it hits. */
   roll: number
   /** Null: it deals none, e.g. a spell that only holds them. */
@@ -96,6 +103,16 @@ export interface TurnEntry {
   magicBefore?: MagicState
   /** Where your weapon was, when it moved it: Undo puts it back. */
   weaponBefore?: WeaponState
+  /** What they wore and held before, when they took another weapon or left something behind: Undo puts it back. */
+  gearBefore?: Gear
+  /** What they left behind: Undo gives it back. */
+  left?: Carried
+  /** What the fight had left on them before, when it changed that: Undo puts it back. */
+  marksBefore?: FightMarks
+  /** A die that was rolled again: what it showed. */
+  dieBefore?: { index: number; value: number }
+  /** It took today's luck: Undo gives it back. */
+  lucky?: boolean
   /** What it used up: a medical kit, or arrows. Undo gives it back. */
   usedUp?: ItemCount
   /** An attack or a spell: what it does to whoever it's aimed at. */
@@ -168,11 +185,13 @@ export interface Play {
   condition: Condition
   magic: MagicState
   turn: TurnState
+  /** What the fight left on them so far. */
+  marks: FightMarks
 }
 
 /** `health`: the most they can have. The first time, they start with that. */
 export function usePlay(id: string, health: number): Play {
-  return { id, condition: useCondition(id, health), magic: useMagic(id), turn: useTurn(id) }
+  return { id, condition: useCondition(id, health), magic: useMagic(id), turn: useTurn(id), marks: useMarks(id) }
 }
 
 /** Back up with as much health as your Constitution (no more than your health). */
@@ -190,7 +209,7 @@ export function record(
   key: string,
   name: string,
   before: Condition | undefined,
-  more: Pick<TurnEntry, 'note' | 'detail' | 'check' | 'magicBefore' | 'treatedBy'> = {},
+  more: Pick<TurnEntry, 'note' | 'detail' | 'check' | 'magicBefore' | 'marksBefore' | 'treatedBy'> = {},
 ) {
   log(turn, { key, name, dice: [], ability: false, before, ...more })
 }
@@ -202,7 +221,7 @@ export const snap = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
  * Takes back the last thing this turn: an ability's dice and use, and any change to health, wounds and magic. Returns
  * it: what it did to someone else has to be taken back there (logic/lobby/joinFight).
  */
-export function undoLast({ id, condition, magic, turn }: Play): TurnEntry | undefined {
+export function undoLast({ id, condition, magic, turn, marks }: Play): TurnEntry | undefined {
   const last = turn.log.at(-1)
   if (!last) return undefined
   for (const i of last.dice) {
@@ -216,7 +235,12 @@ export function undoLast({ id, condition, magic, turn }: Play): TurnEntry | unde
     syncLockedDice(magic, turn.rolled)
   }
   if (last.weaponBefore) useWeaponState(id).value = last.weaponBefore
-  const { usedUp } = last
+  if (last.marksBefore) Object.assign(marks, snap(last.marksBefore))
+  const { usedUp, left, gearBefore, dieBefore } = last
+  if (left) changeCharacter(id, (character) => addThing(character, left, left.count))
+  if (gearBefore) changeCharacter(id, (character) => wearAgain(character, gearBefore))
+  if (dieBefore && turn.rolled[dieBefore.index]) turn.rolled[dieBefore.index].value = dieBefore.value
+  if (last.lucky) useLuckUsed(id).value = false
   if (usedUp) changeCharacter(id, (character) => addThing(character, { kind: 'items', id: usedUp.id }, usedUp.count))
   if (last.counterBefore !== undefined) turn.mayCounter = last.counterBefore
   if (last.key === CHECK) turn.saveDue = true
@@ -240,39 +264,60 @@ export function closingName(condition: Condition, wound: SevereWound): string {
   return `Keep wound ${condition.severe.findIndex((other) => other.id === wound.id) + 1} closed`
 }
 
+/** What came of dice on a severe wound: "2 left open". Empty when it's closed, unless it did that by itself. */
+export const closedText = (open: number, byItself = false) =>
+  [byItself ? 'by itself' : '', open > 0 ? `${open} left open` : ''].filter(Boolean).join(', ')
+
 /** A reaction that stops an attack: it has to beat (or match) their roll. Not one that covers someone else. */
 export const stopsAttack = ({ type, roll, effect }: { type: ActionType; roll?: RollRequirement; effect: string }) =>
   type === 'reaction' && roll?.opponentPlus !== undefined && !/ on someone next to you/i.test(effect)
 
-/** Whether it hits more than one: then it can be aimed at more than one enemy. */
-export const hitsMore = (effect: string) => /\b(every|each|two|four|anyone|nearby)\b/i.test(effect)
+/** Whether it hits more than once: then it can be aimed again, at the same enemy or another. */
+export const hitsMore = (effect: string) => /\b(every|each|two|four|twice|three times|anyone|nearby)\b/i.test(effect)
 
 /** What keeping wounds closed goes by: a character's turn, or an enemy's (logic/encounters/fight). */
-type WoundTurn = Pick<TurnState, 'uses' | 'dueIds'>
+interface WoundTurn {
+  dueIds: readonly number[]
+  rolled: readonly RolledDie[]
+  log: readonly { key: string; dice: readonly number[] }[]
+}
 
-export const isClosed = (turn: WoundTurn, wound: SevereWound) => (turn.uses[`wound/${wound.id}`] ?? 0) > 0
+/** How much of a severe wound is still open this turn: its severity, less the dice spent on it. */
+export function openPart({ rolled, log }: Omit<WoundTurn, 'dueIds'>, wound: SevereWound): number {
+  const on = log.filter((entry) => entry.key === `wound/${wound.id}`).flatMap((entry) => entry.dice)
+  return Math.max(0, wound.severity - on.reduce((sum, i) => sum + (rolled[i]?.value ?? 0), 0))
+}
+
+export const isClosed = (turn: Omit<WoundTurn, 'dueIds'>, wound: SevereWound) => openPart(turn, wound) === 0
+
+/** A severe wound that isn't closed, and how much of it is open: what it deals. */
+export interface OpenWound extends SevereWound {
+  open: number
+}
 
 /** The severe wounds that deal damage when this turn ends: the ones you had when it started, and didn't keep closed. */
-export function openWounds({ condition, turn }: { condition: Condition; turn: WoundTurn }): SevereWound[] {
+export function openWounds({ condition, turn }: { condition: Condition; turn: WoundTurn }): OpenWound[] {
   if (stateOf(condition) === 'dead') return []
-  return condition.severe.filter((wound) => turn.dueIds.includes(wound.id) && !isClosed(turn, wound))
+  return condition.severe
+    .filter((wound) => turn.dueIds.includes(wound.id))
+    .map((wound) => ({ ...wound, open: openPart(turn, wound) }))
+    .filter(({ open }) => open > 0)
 }
 
 /**
  * The dice they can still do something with, for the initiative. Down, moving doesn't count: only recovering, and
- * closing a severe wound they have enough for.
+ * keeping a severe wound closed, also partly.
  */
 export function diceLeft({ condition, turn }: Play, medicine: number): number {
   const left = unspentOf(turn.rolled)
   const state = stateOf(condition)
   if (state === 'up') return left.length
   if (state !== 'down') return 0
-  const total = left.reduce((sum, die) => sum + die.value, 0)
-  return medicine > 0 || openWounds({ condition, turn }).some((wound) => wound.severity <= total) ? left.length : 0
+  return medicine > 0 || openWounds({ condition, turn }).length > 0 ? left.length : 0
 }
 
-/** How much damage an open severe wound deals isn't decided yet: its severity, for now. */
-export const openDamage = (wounds: SevereWound[]) => wounds.reduce((sum, wound) => sum + wound.severity, 0)
+/** What they deal when the turn ends: as much as is open. */
+export const openDamage = (wounds: OpenWound[]) => wounds.reduce((sum, wound) => sum + wound.open, 0)
 
 export const CHECK = 'event/save'
 
@@ -296,7 +341,7 @@ export function constitutionCheck({ condition, turn }: Play, sheet: CharacterShe
  * it isn't a hit. Everything used can be used again. The dice are gone: the new ones are rolled with startTurn.
  */
 export function beginTurn(play: Play, sheet: CharacterSheet, fight: FightTurn | null = null) {
-  const { condition, magic, turn } = play
+  const { condition, magic, turn, marks } = play
   const open = openWounds(play)
   const checkDue = turn.saveDue && bleedingOut(condition) && condition.hurting
   Object.assign(turn, freshTurn(), { fight })
@@ -306,8 +351,11 @@ export function beginTurn(play: Play, sheet: CharacterSheet, fight: FightTurn | 
     const before = snap(condition)
     const amount = openDamage(open)
     const outcome = takeHit(condition, amount, 0, false)
+    const marksBefore = snap(marks)
+    marks.hurt = true
     record(turn, 'event/open', open.length > 1 ? `${open.length} open wounds` : 'Open wound', before, {
       note: `${amount} damage, ${outcomeText(outcome)}`,
+      marksBefore,
     })
   }
   turn.saveDue = bleedingOut(condition) && condition.hurting
@@ -316,8 +364,19 @@ export function beginTurn(play: Play, sheet: CharacterSheet, fight: FightTurn | 
 
 /** The fight is over: no more turns, so nothing is due when this one ends. What happened in it stays on the list. */
 export function endTurns({ magic, turn }: Play) {
-  Object.assign(turn, { ...freshTurn(), log: turn.log.map((entry) => ({ ...entry, dice: [], aiming: false })) })
+  const kept = turn.log.map((entry) => ({ ...entry, dice: [], aiming: false, marksBefore: undefined, dieBefore: undefined }))
+  Object.assign(turn, { ...freshTurn(), log: kept })
   for (const held of magic.held) held.dieIndex = null
+}
+
+/**
+ * What the fight left on them is over with it: armor counts in full again, the crossbow is loaded, and what was thrown or
+ * dropped is picked up. A sheathed weapon stays sheathed.
+ */
+export function clearFight({ id, marks }: Play) {
+  Object.assign(marks, freshMarks())
+  const weapon = useWeaponState(id)
+  if (weapon.value === 'dropped') weapon.value = 'hand'
 }
 
 export const sameTurn = (a: FightTurn | null, b: FightTurn | null) => a?.id === b?.id && a?.turn === b?.turn
@@ -332,13 +391,20 @@ export function startTurn(character: Character, sheet: CharacterSheet, fight: Fi
   turn.rolled = rollEnergyDice(character.dice, sheet.bonusDice)
   // Held spells keep their dice: those are out of this turn's roll.
   lockHeldDice(magic, turn.rolled)
+  // Butterfingers.
+  const weapon = useWeaponState(character.id)
+  if (weapon.value === 'hand' && !isUnarmed(character.weapon) && stateOf(condition) === 'up' && fumbles(character, turn.rolled)) {
+    log(turn, { key: 'trait/butterfingers', name: `Butterfingers: dropped your ${nameOf('weapons', character.weapon ?? '')}`, dice: [], ability: false, weaponBefore: 'hand' })
+    weapon.value = 'dropped'
+  }
   // Incapacitated: the dice keep severe wounds closed by themselves, the body trying to save itself.
   if (stateOf(condition) !== 'incapacitated') return
   for (const { wound, dice } of closeByThemselves(unspentOf(turn.rolled), condition.severe)) {
     const key = `wound/${wound.id}`
     for (const i of dice) turn.rolled[i].spent = true
     turn.uses = { ...turn.uses, [key]: 1 }
-    log(turn, { key, name: closingName(condition, wound), dice, ability: true, note: 'by itself' })
+    log(turn, { key, name: closingName(condition, wound), dice, ability: true })
+    turn.log[turn.log.length - 1].note = closedText(openPart(turn, wound), true)
   }
 }
 
@@ -423,15 +489,47 @@ export function outcomeText(outcome: HitOutcome, full = false): string {
   return `${wound}${severe}${outcome.incapacitated ? ', incapacitated' : ''}`
 }
 
-/** An attack that lands: it can leave a severe wound, and break held spells. */
-export function takeAttack(play: Play, damage: number, theirRoll: number, name = `Hit for ${damage}`) {
-  const { condition, magic, turn } = play
+/** An attack that lands, on someone with this many points of armor. */
+export interface Landing extends AgainstArmor {
+  armor?: number
+}
+
+/** The points of armor they have now: less what the fight did to it. */
+export const armorNow = (sheet: Pick<CharacterSheet, 'armor'>, marks: FightMarks) => armorLeft(sheet.armor?.points ?? 0, marks.armorLess)
+
+/** An attack that lands: armor takes some of it off, it can leave a severe wound, and break held spells. */
+export function takeAttack(play: Play, damage: number, theirRoll: number, name = `Hit for ${damage}`, landing: Landing = {}) {
+  const { condition, magic, turn, marks } = play
   if (damage <= 0 || stateOf(condition) === 'dead') return
   const before = snap(condition)
   const magicBefore = magic.held.length ? snap(magic) : undefined
-  const outcome = takeHit(condition, damage, theirRoll)
+  const marksBefore = snap(marks)
+  const through = throughArmor(damage, armorLeft(landing.armor ?? 0, marks.armorLess), landing)
+  const outcome = takeHit(condition, through, theirRoll)
   const held = hitConcentration(play, theirRoll)
-  record(turn, 'event/hit', name, before, { note: [outcomeText(outcome), ...held].join(', '), magicBefore })
+  const lowers = landing.lowers ?? 0
+  Object.assign(marks, { hurt: true, attacked: true, armorLess: marks.armorLess + lowers })
+  const notes = [armorText(damage, through), outcomeText(outcome), ...held, lowers ? `armor counts ${lowers} less` : '']
+  record(turn, 'event/hit', name, before, { note: notes.filter(Boolean).join(', '), magicBefore, marksBefore })
+}
+
+/** They're attacked, whatever comes of it. */
+export function markAttacked({ marks }: Play) {
+  marks.attacked = true
+}
+
+/** Lucky: an unspent die is rolled again. */
+export function rerollDie({ id, turn }: Play, index: number) {
+  const die = turn.rolled[index]
+  const luckUsed = useLuckUsed(id)
+  if (!die || die.spent || die.locked || luckUsed.value) return
+  const { value } = die
+  die.value = rollDie(die.size)
+  luckUsed.value = true
+  log(turn, {
+    key: 'trait/lucky', name: 'Lucky', dice: [], ability: false, note: `d${die.size} ${value} → ${die.value}`,
+    dieBefore: { index, value }, lucky: true,
+  })
 }
 
 const ADJUST = 'event/adjust'
@@ -530,7 +628,8 @@ export function fullHealth({ condition, turn }: Play, max: number) {
 // ---------- What the GM can change from the lobby ----------
 
 export type HealthChange =
-  | { kind: 'hit'; damage: number; roll: number }
+  /** `armor` false: their armor doesn't count against it. */
+  | { kind: 'hit'; damage: number; roll: number; armor?: boolean }
   | { kind: 'adjust'; by: 1 | -1 }
   /**
    * Off the wound while they're down, onto their health while they're up.
@@ -556,7 +655,9 @@ export function applyHealthChange(character: Character, sheet: CharacterSheet, c
   const count = play.turn.log.length
   switch (change?.kind) {
     case 'hit':
-      takeAttack(play, whole(change.damage), whole(change.roll))
+      takeAttack(play, whole(change.damage), whole(change.roll), undefined, {
+        armor: change.armor === false ? 0 : (sheet.armor?.points ?? 0),
+      })
       break
     case 'adjust':
       adjustHealth(play, sheet.health, Number(change.by) < 0 ? -1 : 1)
@@ -616,6 +717,10 @@ export interface PlayInfo {
   passedAt: number | null
   /** What severe wounds that aren't kept closed deal when this turn ends. */
   openDamage: number
+  /** The points of armor they have now. */
+  armor: number
+  /** They took damage in this fight. */
+  hurt: boolean
   /** This turn's list. `strike`: something that isn't aimed at an enemy yet. */
   used: { id: number; name: string; note: string; strike: Strike | null }[]
   /** The last thing on it, when it changed their health: the GM can undo it. */
@@ -626,7 +731,7 @@ const COLORS: MagicColor[] = ['green', 'blue', 'yellow', 'black']
 
 export function playInfo(character: Character, sheet: CharacterSheet): PlayInfo {
   const play = usePlay(character.id, sheet.health)
-  const { condition, magic, turn } = play
+  const { condition, magic, turn, marks } = play
   const last = turn.log.at(-1)
   return snap({
     characterId: character.id,
@@ -642,6 +747,8 @@ export function playInfo(character: Character, sheet: CharacterSheet): PlayInfo 
     mayCounter: turn.mayCounter,
     passedAt: turn.passedAt,
     openDamage: openDamage(openWounds(play)),
+    armor: armorNow(sheet, marks),
+    hurt: marks.hurt,
     used: turn.log.map((entry) => ({
       id: entry.id,
       name: entry.name,
@@ -666,6 +773,8 @@ export function readStrike(value: unknown): Strike | null {
     save: stat
       ? { stat, modifier: Math.round(Number(strike.save?.modifier)) || 0, half: strike.save?.half === true }
       : null,
+    ignores: whole(strike.ignores),
+    lowers: whole(strike.lowers),
   }
 }
 
@@ -710,6 +819,8 @@ export function readPlayInfo(value: unknown): PlayInfo | null {
     mayCounter: info.mayCounter === true,
     passedAt: typeof info.passedAt === 'number' ? whole(info.passedAt, 1e6) : null,
     openDamage: whole(info.openDamage),
+    armor: whole(info.armor),
+    hurt: info.hurt === true,
     used: list(info.used).map((entry) => ({
       id: whole(entry.id, 1e9),
       name: String(entry.name ?? '').slice(0, 120),
@@ -727,9 +838,11 @@ export const aimedText = ({ name, result }: Aimed) => `→ ${name}: ${result ?? 
 export const newMark = (): string => newId()
 
 /** "roll 5, 3 damage", "roll 4, 5 damage, Dexterity save −6 for half" */
-export function strikeText({ roll, damage, save }: Strike): string {
+export function strikeText({ roll, damage, save, ignores = 0 }: Strike): string {
   const parts = [`roll ${roll}`]
   if (damage !== null) parts.push(`${damage} damage`)
+  // A spell has nothing to do with armor.
+  if (damage !== null && !save && ignores) parts.push(ignores >= ALL_ARMOR ? 'ignores armor' : `ignores ${ignores} armor`)
   if (save) parts.push(`${save.stat} save ${signed(save.modifier)}${save.half ? ' for half' : ''}`)
   return parts.join(', ')
 }

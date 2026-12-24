@@ -2,7 +2,7 @@ Weapons are physical **cards**, and the card fully defines the weapon. There are
 
 A card lists:
 - its weapon type, i.e. which [[Proficiencies|proficiency]] it uses
-- how many [[#Hands|hands]] it takes, and its [[#Distance|range]]
+- how many [[#Hands|hands]] it takes, and its [[#Range|range]]
 - its actions, each marked as an action or a reaction
 - the proficiency each action [[#Unlocking actions|unlocks]] at, and the damage it deals
 - the [[_Combat#Energy dice|energy dice]] roll each one needs, and whether dice can be added together
@@ -35,21 +35,39 @@ Your [[Melee Weapons#Fists|fists]] are always with you: they use your Unarmed pr
 
 If you create a character without selecting a weapon, you automatically start with 2 extra unarmed proficiency.
 
+# Switching weapons
 Switching weapons is sheathing/dropping a weapon, and then drawing another (so anywhere between 0 and 2 dice depending on sheathing and/or the quick draw trait).
+
+| What | Costs |
+| --- | --- |
+| Drop your weapon | Nothing |
+| Sheathe your weapon and shield | Any die |
+| Draw a weapon you carry | Any die, or nothing with [[Traits#Weapon traits\|Quick Draw]] |
+| Pick up a weapon you dropped | Any die, standing next to it |
+
+A shield goes away when you draw a weapon that takes 2 hands.
 # Ammunition
 Bows shoot arrows and crossbows shoot bolts. They're [[Items|items]] in your [[Inventory|inventory]], and weigh nothing.
 - Start with a bow and you get 20 arrows with it. A crossbow comes with 20 bolts.
 - Every attack uses up one, whether it hits or not. A few use more: the card says how many.
 - A bolt is used up when you shoot it, not when you load it.
 - Without enough of them, you can't make the attack.
+- A crossbow has to be loaded before each shot, with one of its reload actions. It starts every fight loaded.
+- Throwing knives aren't used up. During a fight, picking one up costs any die, standing next to it. After the fight you get them all back.
 
 > [!question] Not decided yet
 > Whether you can pick arrows and bolts up again after a fight, what they cost, and whether enemies can run out. In the app they never do.
-# Distance
+# Range
 All distances are done in meters, e.g. the standard [[_Combat#Movement|movement]] of 4 is 4 meters. The range a weapon has is defined in meters as well. When you are standing next to another person, your range is considered less than one meter and you can reach each other well. This is considered "close quarters" for weapon ranges. For longer ranges, weapons explicitly define the distance they can reach.
 
-> [!question] Not decided yet
-> Exact distances, and how far a move takes you.
+| Range | Meters | Reaches |
+| --- | --- | --- |
+| Close | 1 | Someone right next to you |
+| Reach | 2 | One step further: past an ally, or someone moving in |
+| Short | 10 | Across a room or a small clearing |
+| Long | 30 | As far as you can see clearly |
+
+[[Spells]] use the same ranges, and two more: yourself, and touch.
 # All cards
 | Card | Proficiency | Hands | Range | Weight |
 | --- | --- | --- | --- | --- |

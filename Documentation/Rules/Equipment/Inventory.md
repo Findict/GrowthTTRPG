@@ -11,6 +11,10 @@ You can carry as much weight as your **Strength**. Everything you have counts, a
 The weights are listed with the [[Weapons#All cards|weapons and shields]], [[Equipment/Armor|armor]] and [[Items|items]].
 
 > **Example**: Bram has Strength 3. A short sword, a basic shield and leather armor weigh 1 each: that's all they can carry, besides small things. For chain armor (2), the shield has to go.
+## Carrying too much
+However it came about, e.g. the GM gave you something heavy or your Strength went down: you can't move or use any dice until you've dropped enough. You choose what to drop. After that you go on with the dice you have left, and there is no lasting penalty.
+- What you hold and wear can be dropped too, also in a fight.
+- A weapon on the ground isn't carried.
 # What you start with
 - Two primitive [[Medical Kits|medical kits]] and a professional one.
 - The equipment you pick when you make your character. It can't weigh more than you can carry.
@@ -19,7 +23,4 @@ The weights are listed with the [[Weapons#All cards|weapons and shields]], [[Equ
 - What the party finds, anyone in it can take. You can hand things to each other.
 - The GM gives you things, and can take them.
 - You can't take something that's too heavy for you.
-- Outside a fight, change what you hold and wear as you like. In a fight, switching weapons takes [[_Combat#Energy dice|dice]]: see [[Weapons#Fighting with your fists]].
-
-> [!question] Not decided yet
-> What happens when you carry too much anyway, e.g. when your Strength drops or the GM gives you something heavy.
+- Outside a fight, change what you hold and wear as you like. In a fight, switching weapons takes [[_Combat#Energy dice|dice]]: see [[Weapons#Switching weapons]].

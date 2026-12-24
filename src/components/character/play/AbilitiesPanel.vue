@@ -2,7 +2,9 @@
 import InfoTip from '@/components/shared/InfoTip.vue'
 import { spellColor } from '@/data/magic'
 import { signed } from '@/data/spells'
+import { describeRange } from '@/data/ranges'
 import { MOVE } from '@/logic/character/abilities'
+import { ALL_ARMOR } from '@/logic/character/cardText'
 import { addCharge } from '@/logic/character/magic'
 import type { CharacterSheet, MagicColor, Spell } from '@/types'
 import type { Ability } from './playAbilities'
@@ -14,8 +16,8 @@ import { usePlayTab } from './context'
 defineProps<{ sheet: CharacterSheet }>()
 const {
   cardNotes, cards, chargeDie, chargeMax, columns, diceText, hovered, hoveredDice, magic,
-  moveWeapon, moveWith, movementFromDice, movementNow, ownWeapon, quickDraw, rollText, rolled,
-  status, unspent, use, weaponState,
+  backInHand, fight, freeMoves, isSlowed, moveFree, moveWith, movementFromDice, movementNow, ownWeapon,
+  rollText, rolled, status, tooMuch, unspent, use, weaponState,
 } = usePlayTab()
 
 const readyCount = (abilities: Ability[]) => abilities.filter((a) => status(a).kind === 'ready').length
@@ -31,8 +33,7 @@ function statusText(ability: Ability): string {
         return s.options.length === 1 ? `${uses}, and locks your ${diceText(s.options[0])}` : `${uses}, and locks a die you pick`
       }
       const how = s.options.length === 1 ? `Uses ${diceText(s.options[0])}` : `Pick your dice: ${s.options.length} ways`
-      // A severe wound is once a turn anyway: "1 left" says nothing.
-      const left = s.left !== null && !ability.wound ? ` · ${s.left} left` : ''
+      const left = s.left !== null ? ` · ${s.left} left` : ''
       return `${how}${left}`
     }
     case 'short':
@@ -80,23 +81,22 @@ function chargeTitle(color: MagicColor, value: number): string {
     </div>
     <p v-if="cards.length === 0" class="muted small">No weapon or shield.</p>
     <p v-for="note in cardNotes" :key="note" class="muted small play-unlocks">{{ note }}</p>
-    <div v-if="ownWeapon" class="row wrap play-drop">
-      <template v-if="weaponState === 'hand'">
-        <button type="button" class="small" @click="moveWeapon('dropped', `Dropped your ${ownWeapon.name}`)">
-          Drop your {{ ownWeapon.name }}
-        </button>
-      </template>
-      <template v-else-if="weaponState === 'sheathed' && quickDraw">
-        <button type="button" class="small" @click="moveWeapon('hand', `Drew your ${ownWeapon.name}`)">
-          Draw your {{ ownWeapon.name }}
-        </button>
-      </template>
-      <template v-else>
-        <span class="muted small">{{ ownWeapon.name }}: {{ weaponState === 'dropped' ? 'dropped' : 'sheathed' }}</span>
-        <button type="button" class="small link-button" @click="moveWeapon('hand', `${ownWeapon.name} back in hand`)">
-          Outside a fight: back in your hands
-        </button>
-      </template>
+    <div v-if="ownWeapon || freeMoves.length" class="row wrap play-drop">
+      <span v-if="ownWeapon && weaponState !== 'hand'" class="muted small">{{ ownWeapon.name }}: {{ weaponState }}</span>
+      <button
+        v-for="move in freeMoves"
+        :key="move.key"
+        type="button"
+        class="small"
+        :title="move.effect"
+        :disabled="tooMuch > 0 && move.to !== 'dropped'"
+        @click="moveFree(move)"
+      >
+        {{ move.name }}
+      </button>
+      <button v-if="ownWeapon && weaponState !== 'hand' && !fight" type="button" class="small link-button" @click="backInHand">
+        Outside a fight: back in your hands
+      </button>
     </div>
     <div class="play-columns">
       <section v-for="column in columns" :key="column.title">
@@ -192,13 +192,16 @@ function chargeTitle(color: MagicColor, value: number): string {
               </p>
               <p v-if="ability.key === MOVE.key">
                 Movement this turn: <strong>{{ movementNow }}</strong> ({{ sheet.movement }} from your
-                species<template v-if="movementFromDice"> + {{ movementFromDice }} from dice</template>).
+                species<template v-if="movementFromDice"> + {{ movementFromDice }} from dice</template><template
+                  v-if="isSlowed">, halved</template>).
               </p>
               <p v-else-if="ability.charge">
                 Charge: <strong>{{ magic.charge[ability.charge] }}</strong> of {{ chargeMax(ability.charge) }}.
                 {{ ability.effect }}
               </p>
               <p v-else>{{ ability.effect }}</p>
+              <p v-if="ability.ignores">{{ ability.ignores >= ALL_ARMOR ? 'Armor' : `${ability.ignores} armor` }} doesn't count against it.</p>
+              <p v-if="ability.spell?.range">Range: {{ describeRange(ability.spell.range) }}</p>
               <p v-if="ability.spell?.save">{{ saveText(ability.spell) }}</p>
               <p class="play-tip-status" :class="`is-${status(ability).kind}`">{{ statusText(ability) }}</p>
             </template>

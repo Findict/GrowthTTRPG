@@ -16,7 +16,7 @@ import {
   send,
   type ToPlayer,
 } from './protocol'
-import { takeThingChange, takeTraitChange } from './receiving'
+import { takeExperience, takeThingChange, takeTraitChange } from './receiving'
 import { forget, remember } from './session'
 
 // Joining a lobby, as a player: getting in, getting back in when the connection drops, and what the GM's app sends. What
@@ -112,6 +112,8 @@ export function joinLobby(code: string, player: string, characterId: string | nu
         takeTraitChange(lobby, message.change, String(message.characterId ?? ''), message.trait)
       } else if (message?.type === 'thing') {
         takeThingChange(lobby, message)
+      } else if (message?.type === 'experience') {
+        takeExperience(lobby, String(message.characterId ?? ''), message.experience)
       } else if (message?.type === 'enter') {
         takeEnterAnswer(lobby, String(message.characterId ?? ''), message.allowed === true)
       } else if (message?.type === 'fight') {

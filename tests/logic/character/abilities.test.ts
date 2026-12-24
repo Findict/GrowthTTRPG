@@ -68,10 +68,13 @@ it('moving takes any die, and each is a choice of its own', () => {
   expect(pay(MOVE, ['5'])).toBe('short')
 })
 
-it('a severe wound takes dice adding up to its severity, once a turn', () => {
+it('a severe wound takes dice adding up to its severity, or any fewer to close it partly', () => {
   const wound = { id: 1, severity: 3 }
-  const close = closeWound({ ...freshCondition(0), severe: [wound] }, wound)
-  expect(pay(close, [2, 1])).toEqual([[2, 1]])
-  expect(pay(close, [2])).toBe('short')
-  expect(pay(close, [6], null, { [close.key]: 1 })).toBe('used')
+  const close = (open: number) => closeWound({ ...freshCondition(0), severe: [wound] }, wound, open)
+  expect(pay(close(3), [2, 1])).toEqual([[2, 1], [2], [1]])
+  expect(pay(close(3), [2])).toEqual([[2]])
+  expect(pay(close(3), [4])).toEqual([[4]])
+  // A 2 went on it already: more can go on what's left.
+  expect(pay(close(1), [1], null, { [close(1).key]: 1 })).toEqual([[1]])
+  expect(pay(close(0), [6])).toBe('used')
 })

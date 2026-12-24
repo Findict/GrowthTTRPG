@@ -12,6 +12,7 @@ A turn is one unit of combat: everyone rolls their energy dice once and uses eac
 # Initiative
 Either the players or the enemies have the **initiative**. That side makes the next move, with anyone on it.
 - **At the start of a fight** the DM decides which side has it, e.g. the one that ambushed the other.
+- **Surprise**: when the other side didn't see it coming, the DM can say it's surprised. It can't use reactions or attack back until it gets the initiative, or until the second turn. It still rolls its dice, and saving throws work as always.
 - **Stopping an attack** wins it: block, parry or [[Dodging|dodge]], and your side has the initiative. If your side had it already, it stays there. Resisting a spell with a [[Magical Defense|saving throw]] doesn't win it.
 - **Attacking back** doesn't win it, but it does give you an attack: see [[#Attacking back]].
 - **Out of dice**: when everyone on the side with the initiative is out of dice, it goes to the other side, if they have dice left.
@@ -51,13 +52,15 @@ When you're attacked, you can let it land and answer with a **counteraction** in
 # Movement
 - Every turn you can move as far as your **movement**, in meters, without spending dice. Your [[_Humanoid Species|species]] sets it: **4 meters** is the standard, e.g. for [[Orian]] humans.
 - To go further, spend [[#Energy dice|energy dice]] on it: each die adds what it shows, in meters. Spend a 3 and you move 3 meters further.
+- A **step**, e.g. when a card pushes someone a step back, is 1 meter.
+- Carrying more than you can? Then you can't move or use dice until you've dropped enough: see [[Inventory#Weight|Weight]].
 # Saving energy
 - Dice spent on attacking can't be used to defend. That's your choice to make.
 - Keep some dice back so you can defend when someone attacks you.
 - Spend everything at once and you can't respond to anything for the rest of the turn. The same goes for the DM's enemies.
 # Health and damage
 - Your [[_Humanoid Species|species]] sets your starting health, e.g. humans start with **12 health**.
-- **Damage** is on the card: each attack has its own number, e.g. a short sword's Attack deals 3. There is no damage roll.
+- **Damage** is on the card: each attack has its own number, e.g. a short sword's Attack deals 3. There is no damage roll. [[Defending/Armor|Armor]] takes some of it away.
 - Aim: a [[Goblin]] takes a human down in 3 to 4 hits.
 - At 0 health you're **down**: you get a wound and can only move, recover and keep severe wounds closed. The same goes for enemies. See [[Health and Wounds]].
 

@@ -3,7 +3,9 @@ import { computed } from 'vue'
 import { describeWeight } from '@/data/items'
 import { ammoOf } from '@/data/weapons'
 import { canPay, describeRoll } from '@/logic/character/dice'
-import type { ActionType, Weapon, WeaponAction, WeaponRange } from '@/types'
+import { describeRange, rangeTitle } from '@/data/ranges'
+import { cantUse, type FightMarks } from '@/logic/character/marks'
+import type { ActionType, Weapon, WeaponAction } from '@/types'
 
 const props = defineProps<{
   weapon: Weapon
@@ -14,6 +16,8 @@ const props = defineProps<{
   /** With `unspent`: how many of what its attacks use up they have. */
   ammoLeft?: number
   opponentRoll?: number | null
+  /** With `unspent`: what the fight left, e.g. a crossbow that isn't loaded. */
+  marks?: FightMarks
   /** A player who hasn't studied it yet: "it looks like there is more to learn…" */
   moreToLearn?: boolean
 }>()
@@ -21,14 +25,6 @@ const props = defineProps<{
 const TYPE_ICON: Record<ActionType, { icon: string; title: string }> = {
   action: { icon: '➡️', title: 'Action. Can also be used as a counteraction' },
   reaction: { icon: '↩️', title: "Reaction: interferes with someone else's action" },
-}
-
-/** From Rules/Equipment/Weapons#Range. */
-const RANGE_TITLE: Record<WeaponRange, string> = {
-  close: 'Someone right next to you',
-  reach: 'One step further: past an ally, or someone moving in',
-  short: 'Across a room or a small clearing',
-  long: 'As far as you can see clearly',
 }
 
 const locked = (action: WeaponAction) => action.unlock > props.level
@@ -39,6 +35,8 @@ function availability(action: WeaponAction): string {
   if (!props.unspent) return ''
   if (locked(action)) return '🔒'
   if (ammo.value && action.ammo > (props.ammoLeft ?? Infinity)) return `Needs ${action.ammo} × ${ammo.value.name}`
+  const cant = props.marks && cantUse(props.weapon, action, props.marks)
+  if (cant) return cant
   const result = canPay(action.roll, props.unspent, props.opponentRoll ?? null)
   if (result === null) return 'Enter their roll'
   return result ? '✅' : '—'
@@ -60,7 +58,7 @@ function unlockTitle(action: WeaponAction): string {
     <p class="card-meta small">
       <strong>{{ weapon.proficiency }} {{ level }}</strong>
       · {{ weapon.hands }} {{ weapon.hands === 1 ? 'hand' : 'hands' }}
-      · <span class="range" :title="RANGE_TITLE[weapon.range]">Range: {{ weapon.range }}</span>
+      · <span class="range" :title="rangeTitle(weapon.range)">Range: {{ describeRange(weapon.range) }}</span>
       <template v-if="weapon.weight"> · {{ describeWeight(weapon.weight) }}</template>
       <span v-if="level === 0" class="error"> · You can't use this yet ({{ weapon.proficiency }} 0)</span>
     </p>

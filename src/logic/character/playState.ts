@@ -2,6 +2,7 @@ import { computed, reactive, watch } from 'vue'
 import { toId } from '@/data/ids'
 import { loadRecord, readFields, save } from '@/logic/shared/saved'
 import { freshMagic, type MagicState } from './magic'
+import { toMarks, type FightMarks } from './marks'
 import { freshCondition, type Condition } from './wounds'
 
 // Play tab (draft): each character's health and wounds, and their charge and held spells, saved in the browser so a
@@ -41,6 +42,31 @@ export function useMagic(id: string): MagicState {
   }
   return magics[id]
 }
+
+// What the fight they're in left on them (logic/character/marks).
+const MARKS_KEY = 'growth.play.marks'
+const marks = reactive<Record<string, FightMarks>>(loadRecord(MARKS_KEY, 'What a fight left', toMarks))
+watch(marks, (all) => save(MARKS_KEY, all), { deep: true })
+
+/** What the fight left on the character so far. The same object every time. */
+export function useMarks(id: string): FightMarks {
+  marks[id] ??= toMarks(null)
+  return marks[id]
+}
+
+// Lucky: whether today's reroll is used. A day is the players' to say.
+const LUCK_KEY = 'growth.play.lucky'
+const luck = reactive<Record<string, boolean>>(loadRecord(LUCK_KEY, "Whether today's luck is used", Boolean))
+watch(luck, (all) => save(LUCK_KEY, all), { deep: true })
+
+export const useLuckUsed = (id: string) =>
+  computed({
+    get: () => luck[id] === true,
+    set: (used: boolean) => {
+      if (used) luck[id] = true
+      else delete luck[id]
+    },
+  })
 
 // Your weapon in a fight (Rules/Equipment/Weapons#Fighting with your fists): in your hands, dropped (for free), or
 // sheathed with your shield (for a die). Either way you fight with your fists.

@@ -381,7 +381,10 @@ function submit() {
           You can carry as much weight as your <strong>Strength</strong>: {{ sheet.maxWeight }}. Your weapon, shield and
           armor count, and so does everything else you have. Most small things weigh nothing.
         </p>
-        <p>Armor doesn't do anything yet, besides weighing you down.</p>
+        <p>
+          Armor takes its points off the damage of an attack that hits you, but at least 1 gets through. You can't dodge
+          in heavy armor.
+        </p>
       </HelpButton>
       <div class="three-columns">
         <label>

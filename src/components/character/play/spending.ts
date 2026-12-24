@@ -7,11 +7,19 @@ import { changeCharacter } from '@/logic/character/storage'
 import { describeRoll } from '@/logic/character/dice'
 import { addCharge } from '@/logic/character/magic'
 import { payOptions, targetOf } from '@/logic/character/paying'
+import { canDodgeIn } from '@/logic/character/armor'
+import { afterUse } from '@/logic/character/marks'
+import { heldBack, mustFlee } from '@/logic/character/traitEffects'
+import { doWeaponMove } from '@/logic/character/weaponMoves'
 import {
+  CHECK,
+  closedText,
+  constitutionCheck,
   healBy,
   hitsMore,
   isClosed,
   log,
+  openPart,
   snap,
   stopsAttack,
   strikeText,
@@ -19,7 +27,7 @@ import {
   type Strike,
   type TurnEntry,
 } from '@/logic/character/play'
-import { attacksOn, stopAttack, treat } from '@/logic/lobby/joinFight'
+import { allyHurt, attacksOn, isCaughtOut, stopAttack, treat } from '@/logic/lobby/joinFight'
 import type { Attack } from '@/logic/lobby/protocol'
 import { describeCheck, rollCheck } from '@/logic/character/wounds'
 import type { Character, CharacterSheet, MagicColor, RollRequirement, Spell } from '@/types'
@@ -37,17 +45,17 @@ export type Status =
   | { kind: 'undecided' }
 
 /** What casting it does to a target: the charge it uses is its roll. */
-export function strikeOf(spell: Spell): Strike {
-  const { cost, damage, save } = spell
+export function strikeOf(spell: Spell, damage = spell.damage): Strike {
+  const { cost, save } = spell
   return { roll: cost, damage, save: save && { stat: save.stat, modifier: saveModifier(spell, save), half: save.half } }
 }
 
 export function useSpending(props: { character: Character; sheet: CharacterSheet }, fighter: Fighter, abilities: Abilities) {
   const {
-    backUpWith, chargeMax, condition, diceText, enemies, isDue, kit, kits, magic, medicine, rolled,
-    state, totalOf, turn, unspent, waits,
+    backUpWith, chargeMax, condition, diceText, enemies, isDue, isLucky, kit, kits, luckUsed, magic,
+    marks, medicine, play, rolled, state, tooMuch, totalOf, turn, undo, unspent, waits,
   } = fighter
-  const { cardAbilities, columns, shortOf, weaponState } = abilities
+  const { cardAbilities, columns, shortOf } = abilities
 
   /** Why your health stops you from using it right now, or null. Down: only moving, recovering and severe wounds. */
   function blockedBy(ability: Ability): string | null {
@@ -63,6 +71,23 @@ export function useSpending(props: { character: Character; sheet: CharacterSheet
     }
   }
 
+  /** Why something else stops them from using it: too much to carry, armor, a trait, or being surprised. Or null. */
+  function heldBackFrom(ability: Ability): string | null {
+    if (tooMuch.value > 0) return 'You carry too much: drop something first'
+    if (ability.type === 'reaction' && isCaughtOut(props.character.id)) return "Surprised: you can't react yet"
+    if (ability.key === DODGES.key && !canDodgeIn(props.sheet.armor)) return "You can't dodge in heavy armor"
+    const deed = {
+      moves: ability.key === MOVE.key,
+      defends: ability.type === 'reaction',
+      attacks: ability.type === 'action' && ability.aimed,
+      free: ability.spell !== undefined && !ability.spell.concentration,
+    }
+    return heldBack(props.character, marks, deed, allyHurt(play))
+  }
+
+  /** Coward: running away can't wait for the initiative. */
+  const fleesNow = (ability: Ability) => ability.key === MOVE.key && mustFlee(props.character, marks)
+
   function statusOf(ability: Ability): Status {
     if (ability.cant) return { kind: 'cant', text: ability.cant }
     // Closed: also when the dice did it by themselves, while incapacitated.
@@ -71,7 +96,9 @@ export function useSpending(props: { character: Character; sheet: CharacterSheet
     }
     const blocked = blockedBy(ability)
     if (blocked) return { kind: 'cant', text: blocked }
-    if (waits.value && ability.type === 'action') return { kind: 'cant', text: 'The enemies have the initiative' }
+    const held = heldBackFrom(ability)
+    if (held) return { kind: 'cant', text: held }
+    if (waits.value && ability.type === 'action' && !fleesNow(ability)) return { kind: 'cant', text: 'The enemies have the initiative' }
     if (isMedicine(ability.key) && medicine.value <= 0) return { kind: 'cant', text: "Medicine 0: you can't" }
     // A severe wound you got this turn: it starts next turn.
     if (ability.wound && turn.rolled.length && !isDue(ability.wound)) return { kind: 'used', text: 'Starts next turn' }
@@ -161,6 +188,7 @@ export function useSpending(props: { character: Character; sheet: CharacterSheet
   function defencesFor(attack: Attack): { key: string; name: string; use: () => void }[] {
     if (state.value !== 'up') return []
     return [...cardAbilities.value, DODGES].filter(stopsAttack).flatMap((ability) => {
+      if (ability.cant || heldBackFrom(ability)) return []
       const ways = waysToPay(ability, turn, attack.roll)
       if (ways.kind !== 'ready' || shortOf(ability)) return []
       const cost = ways.options.length === 1 ? diceText(ways.options[0]) : `${ways.options.length} ways`
@@ -186,7 +214,8 @@ export function useSpending(props: { character: Character; sheet: CharacterSheet
     hovered.value = null
   }
 
-  function spend(ability: Ability, dice: number[]) {
+  /** `lucky`: it's the same check again, with today's luck. */
+  function spend(ability: Ability, dice: number[], lucky = false) {
     const before = snap(condition)
     const magicBefore = snap(magic)
     const roll = totalOf(dice)
@@ -196,7 +225,13 @@ export function useSpending(props: { character: Character; sheet: CharacterSheet
     }
     turn.uses = { ...turn.uses, [ability.key]: (turn.uses[ability.key] ?? 0) + 1 }
     const entry: Omit<TurnEntry, 'id'> = { key: ability.key, name: ability.name, dice, ability: true }
-    if (ability.type === 'action') {
+    if (lucky) {
+      entry.lucky = true
+      luckUsed.value = true
+    }
+    const marksBefore = snap(marks)
+    if (fleesNow(ability)) marks.fled = true
+    else if (ability.type === 'action') {
       // Without the initiative, one action to attack back. Acting also means not passing after all.
       if (turn.mayCounter) entry.counterBefore = true
       turn.mayCounter = false
@@ -208,10 +243,12 @@ export function useSpending(props: { character: Character; sheet: CharacterSheet
     }
     if (ability.spell) {
       entry.magicBefore = magicBefore
-      entry.note = cast(ability.spell, dice[0])
+      entry.note = cast(ability.spell, dice[0], ability.damage)
     }
     if (ability.aimed) {
-      entry.strike = ability.spell ? strikeOf(ability.spell) : { roll, damage: ability.damage ?? null, save: null }
+      entry.strike = ability.spell
+        ? strikeOf(ability.spell, ability.damage ?? null)
+        : { roll, damage: ability.damage ?? null, save: null, ignores: ability.ignores, lowers: ability.lowers }
       entry.note ??= strikeText(entry.strike)
       entry.aiming = enemies.value.length > 0
       entry.several = hitsMore(ability.effect)
@@ -221,10 +258,11 @@ export function useSpending(props: { character: Character; sheet: CharacterSheet
       entry.usedUp = { id: item.id, count }
       changeCharacter(props.character.id, (character) => takeThing(character, { kind: 'items', id: item.id }, count))
     }
-    if (ability.weapon) {
-      entry.weaponBefore = weaponState.value
-      weaponState.value = ability.weapon
-    }
+    if (ability.from) Object.assign(marks, snap(afterUse(ability.from.card, ability.from.action, marks)))
+    // Outside a lobby, defending is how the app knows they were attacked.
+    if (stopsAttack(ability)) marks.attacked = true
+    if (JSON.stringify(marksBefore) !== JSON.stringify(marks)) entry.marksBefore = marksBefore
+    if (ability.weapon) doWeaponMove(play, props.character, ability.weapon, entry)
     // Recover and Treat: the app rolls the Medicine check. It uses up the picked medical kit.
     if (isMedicine(ability.key)) {
       const used = kit.value
@@ -258,11 +296,37 @@ export function useSpending(props: { character: Character; sheet: CharacterSheet
       stopAttack(props.character.id, attack, entry)
     }
     log(turn, entry)
+    if (ability.wound) turn.log[turn.log.length - 1].note = closedText(openPart(turn, ability.wound)) || 'closed'
+    lastSpent = { ability, dice }
+  }
+
+  /** What was used last: Lucky can do its check again. */
+  let lastSpent: { ability: Ability; dice: number[] } | null = null
+
+  /** Lucky: the last thing was a check that failed, and today's reroll is left. */
+  const canReroll = computed(() => {
+    const last = turn.log.at(-1)
+    return isLucky.value && !luckUsed.value && last?.check?.passed === false && (last.key === CHECK || lastSpent?.ability.key === last.key)
+  })
+
+  /** Rolls that check again: as if the first time didn't happen. */
+  function rerollCheck() {
+    if (!canReroll.value) return
+    const again = lastSpent
+    const isConstitution = turn.log.at(-1)?.key === CHECK
+    undo()
+    if (!isConstitution) {
+      if (again) spend(again.ability, again.dice, true)
+      return
+    }
+    constitutionCheck(play, props.sheet)
+    luckUsed.value = true
+    turn.log[turn.log.length - 1].lucky = true
   }
 
   /** Spends one die on moving further. */
   function moveWith(index: number) {
-    if (turn.rolled[index]?.spent !== false) return
+    if (turn.rolled[index]?.spent !== false || status(MOVES).kind !== 'ready') return
     hoveredDice.value = null
     spend(MOVES, [index])
   }
@@ -283,11 +347,11 @@ export function useSpending(props: { character: Character; sheet: CharacterSheet
   }
 
   /** Casting: it takes its cost in charge. A concentration spell also locks a die: `lock`, by its place in the roll. */
-  function cast(spell: Spell, lock: number | undefined): string {
+  function cast(spell: Spell, lock: number | undefined, damage: number | undefined): string {
     const color = spellColor(spell)
     magic.charge[color] -= spell.cost
     const parts = [`${spell.cost} ${color} charge`]
-    if (spell.damage !== null) parts.push(`${spell.damage} damage`)
+    if (damage !== undefined) parts.push(`${damage} damage`)
     const die = lock === undefined ? undefined : turn.rolled[lock]
     if (spell.concentration && die && lock !== undefined) {
       const id = Math.max(0, ...magic.held.map((held) => held.id)) + 1
@@ -299,6 +363,7 @@ export function useSpending(props: { character: Character; sheet: CharacterSheet
   }
 
   return {
+    canReroll, rerollCheck,
     chargeDie, defencesFor, hovered, hoveredDice, moveWith, outlined, pickFor, rollText, spend,
     status, stopPicking, use,
   }

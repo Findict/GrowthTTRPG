@@ -4,6 +4,25 @@ What changed in Growth, newest first: the app, and the rules notes it follows.
 
 Versions are `major.minor.build`. For a new version, add a section at the top with its number and date, sorted into Added, Changed, Fixed and Removed, and set the same number as `version` in `package.json`. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.15 - 2026-12-24
+
+Mechanical polishing: the rules that come up in the first fight or right after it. Everyone in a lobby needs this version.
+
+### Added
+- **Armor works**: each point takes 1 off a hit, but at least 1 damage gets through. Attacks that ignore armor, or make it count less for the rest of the fight, do so by themselves. Spells ignore it, and you can't dodge in heavy armor. Creatures can have armor, and the GM can change it for each enemy in an encounter.
+- **Ranges in meters** on the weapon cards, and a range for every spell (a first draft). Homebrew spells can have one too.
+- **Experience after a fight**: when the GM ends one, the app suggests 5 for every level of the enemies. The GM ticks what each character used, and it's divided over that.
+- **Surprise**: the GM can start a fight with one side surprised. It can't react until it gets the initiative, or until the second turn.
+- **Switching weapons in a fight**: drop, sheathe, draw or pick up any weapon you carry, for the dice it costs.
+- **Traits that do something in a fight** now do it in the app: Lucky, Battle Fury, Pyromaniac, Coward, Pacifist, Butterfingers and Slowed. Quick Draw counts for every weapon you draw.
+- **Crossbows have to be loaded**, and **throwing knives run out**: pick them up for a die each, or get them all back after the fight.
+- **Roll a check** by clicking a stat or proficiency, with the GM's modifier.
+- Drop or hand over **several of the same thing** at once.
+
+### Changed
+- **Severe wounds can be kept partly closed**: dice that add up to less than the severity take that much off the damage. For enemies too.
+- **Carrying too much**: you can't move or use abilities until you've dropped enough, and the app asks what to drop. That works during a fight, also for what you hold and wear.
+
 ## 0.1.14 - 2026-12-24
 
 ### Changed

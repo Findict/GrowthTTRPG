@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import MagicDiamond from '@/components/character/MagicDiamond.vue'
+import FightState from './FightState.vue'
 import IncomingAttacks from './IncomingAttacks.vue'
 import { describeDice } from '@/logic/character/dice'
 import {
   adjustHealth,
   aimedText,
+  rerollDie,
   heldName,
   isClosed,
   openDamage,
@@ -21,6 +23,7 @@ import PlayHelp from './PlayHelp.vue'
 
 const props = defineProps<{ character: Character; sheet: CharacterSheet }>()
 const {
+  armor, canReroll, isLucky, isSlowed, luckUsed, rerollCheck,
   canCharge, chargeByName, condition, defencesFor, diceText, dueWounds, enemies, fight, initiative,
   magic, movementFromDice, movementNow, mustRoll, needsSave, onTheirRoll, open, opponentRoll,
   outlined, passed, play, roll, rollSave, rolled, state, stateLabel, stateText, turn, turnLog, undo,
@@ -33,6 +36,16 @@ const healthLow = computed(() => condition.health <= Math.ceil(props.sheet.healt
 const toAim = computed(() => turn.log.filter((entry) => entry.aiming && entry.strike))
 
 const closedCount = computed(() => dueWounds.value.filter((wound) => isClosed(turn, wound)).length)
+
+/** Lucky: the next die clicked is rolled again. */
+const rerolling = ref(false)
+function clickDie(index: number) {
+  const die = rolled.value[index]
+  if (!die || die.locked) return
+  if (rerolling.value && !die.spent) rerollDie(play, index)
+  else die.spent = !die.spent
+  rerolling.value = false
+}
 
 /** What the die is locked for. */
 function lockedFor(dieIndex: number): string {
@@ -53,7 +66,7 @@ function lockedFor(dieIndex: number): string {
         </span>
       </div>
       <div class="play-vitals">
-        <div class="play-movement-now" :title="`${sheet.movement} from your species, + ${movementFromDice} from dice`">
+        <div class="play-movement-now" :title="`${sheet.movement} from your species, + ${movementFromDice} from dice${isSlowed ? ', halved' : ''}`">
           <span class="muted small">Movement</span>
           <strong>{{ movementNow }}</strong>
         </div>
@@ -64,6 +77,10 @@ function lockedFor(dieIndex: number): string {
         >
           <span class="muted small">Wounds closed</span>
           <strong :class="{ open: closedCount < dueWounds.length }">{{ closedCount }}/{{ dueWounds.length }}</strong>
+        </div>
+        <div v-if="sheet.armor" class="play-movement-now" title="Taken off the damage of an attack that hits you, but at least 1 gets through">
+          <span class="muted small">Armor</span>
+          <strong>{{ armor }}</strong>
         </div>
         <div v-if="state === 'up'" class="play-health" :class="{ low: healthLow, zero: condition.health === 0 }">
           <span class="muted small">Health</span>
@@ -97,6 +114,7 @@ function lockedFor(dieIndex: number): string {
       </div>
     </div>
 
+    <FightState :character="character" />
     <IncomingAttacks :character-id="character.id" :defences="defencesFor" />
 
     <!-- An attack or a spell, in the GM's fight: at whom? -->
@@ -142,9 +160,11 @@ function lockedFor(dieIndex: number): string {
                 ? `Locked: holding ${lockedFor(i)}. Let go of it under Magic`
                 : die.spent
                   ? 'Used. Click to take it back'
-                  : 'Click to mark it used'
+                  : rerolling
+                    ? 'Click to roll it again'
+                    : 'Click to mark it used'
             "
-            @click="die.locked || (die.spent = !die.spent)"
+            @click="clickDie(i)"
           >
             <span v-if="die.locked" class="play-lock" aria-hidden="true">🔒</span>{{ die.value }}<small>d{{ die.size }}</small>
           </button>
@@ -153,6 +173,15 @@ function lockedFor(dieIndex: number): string {
       <span v-if="rolled.length" class="play-left" :class="{ none: unspent.length === 0 }">
         {{ unspent.length }} of {{ rolled.length }} left
       </span>
+      <template v-if="isLucky">
+        <button v-if="luckUsed" type="button" class="small link-button" title="Your reroll is back" @click="luckUsed = false">
+          Lucky: used today. New day?
+        </button>
+        <button v-else-if="canReroll" type="button" class="small" @click="rerollCheck">Lucky: roll that check again</button>
+        <button v-else-if="unspent.length" type="button" class="small" :class="{ active: rerolling }" @click="rerolling = !rerolling">
+          {{ rerolling ? 'Click the die to roll again' : 'Lucky: reroll a die' }}
+        </button>
+      </template>
       <span v-if="initiative && !mustRoll" class="play-initiative" :class="`is-${initiative.tone}`" role="status">
         {{ initiative.text }}
         <button v-if="initiative.tone === 'ours' && unspent.length" type="button" class="small" @click="passTurn(play, true)">Pass</button>

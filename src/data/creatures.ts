@@ -8,7 +8,8 @@ import { linkTo } from './ids'
 import type { Creature, DataKind, EntryId, Personality, Weapon } from '@/types'
 
 // Creatures: data/json/creatures.json, from Rules/World Lore/Other Creatures. What a GM's enemies are made from.
-// "weapon" and "shield" are the ids of cards (leave out or null for none). "personalities" are the ids of the ones it can
+// "weapon" and "shield" are the ids of cards (leave out or null for none). "armor" is what it takes off the damage of an
+// attack that hits, its hide or what it wears (left out: 0). "personalities" are the ids of the ones it can
 // draw at random: none, and it draws from all of them.
 
 export function readCreature(entry: Entry): Creature {
@@ -22,6 +23,7 @@ export function readCreature(entry: Entry): Creature {
     proficiencies: entry.has('proficiencies') ? entry.amounts('proficiencies', PROFICIENCY_NAMES, 'proficiency') : {},
     weapon: entry.link('weapon', 'weapons'),
     shield: entry.link('shield', 'weapons'),
+    armor: entry.has('armor') ? entry.number('armor', { min: 0 }) : 0,
     notes: entry.has('notes') ? entry.texts('notes') : [],
     personalities: entry.has('personalities') ? entry.links('personalities', 'personalities') : [],
   }

@@ -1,7 +1,7 @@
 import type { ActionType, RolledDie, RollRequirement, Weapon } from '@/types'
 import { unlockedActions } from '@/data/weapons'
 import { closingName } from './play'
-import { payOptions, shortText, targetOf, unspentOf } from './paying'
+import { payOptions, shortText, targetOf, unspentOf, type LeftDie } from './paying'
 import type { Condition, SevereWound } from './wounds'
 
 // What anyone in a fight can do, characters and enemies alike (Rules/Combat): what's the same for both, and whether their
@@ -17,7 +17,7 @@ export interface BaseAbility {
   perTurn: number | 'unlimited'
   /** The roll has to be hit exactly: more doesn't count (a dodge). */
   exact?: boolean
-  /** Keeping this severe wound closed. */
+  /** Keeping this severe wound closed. Dice that don't reach the roll keep it partly closed. */
   wound?: SevereWound
 }
 
@@ -54,20 +54,30 @@ export const TREAT = {
   perTurn: 'unlimited',
 } as const satisfies BaseAbility
 
-/** Keeping a severe wound closed, once a turn: dice adding up to at least its severity. */
-export const closeWound = (condition: Condition, wound: SevereWound) =>
+/**
+ * Keeping a severe wound closed: dice adding up to at least its severity. Fewer keep it partly closed, and more can go on
+ * it later in the turn. `open`: how much of it still is.
+ */
+export const closeWound = (condition: Condition, wound: SevereWound, open: number) =>
   ({
     key: `wound/${wound.id}`,
     name: closingName(condition, wound),
     type: 'action',
-    roll: { dice: 'combined', min: wound.severity },
-    perTurn: 1,
+    roll: { dice: 'combined', min: open },
+    perTurn: 'unlimited',
     wound,
   }) as const satisfies BaseAbility
 
 /** What a proficiency at this level unlocks on a card, by the key it's used under. */
 export const cardActions = (card: Weapon, level: number) =>
   unlockedActions(card, level).map((action) => ({ key: `${card.id}/${action.name}`, action }))
+
+/** Closing a wound: every way to close all of it, and then each die that closes only part. */
+function closingOptions(dice: readonly LeftDie[], open: number): { options: number[][]; usable: number[] } {
+  const all = payOptions(dice, { dice: 'combined' }, open)
+  const parts = payOptions(dice.filter((die) => die.value < open), { dice: 'single' }, 1)
+  return { options: [...all.options, ...parts.options.reverse()], usable: [...new Set([...all.usable, ...parts.usable])] }
+}
 
 export type WaysToPay =
   /** `options`: each way to pay. `usable`: every die that could. `left`: how often it can still be used, or null. */
@@ -85,7 +95,8 @@ export function waysToPay(
   theirRoll: number | null,
 ): WaysToPay {
   const left = perTurn === 'unlimited' ? null : perTurn - (uses[key] ?? 0)
-  if (left !== null && left <= 0) return { kind: 'used', text: wound ? 'Closed for this turn' : `Used ${perTurn}× this turn` }
+  if (wound && (roll?.min ?? 0) <= 0) return { kind: 'used', text: 'Closed for this turn' }
+  if (left !== null && left <= 0) return { kind: 'used', text: `Used ${perTurn}× this turn` }
   const dice = unspentOf(rolled)
   if (!roll) {
     // It matters which die: each one is a way of its own, also when two show the same.
@@ -94,6 +105,6 @@ export function waysToPay(
   }
   const target = targetOf(roll, theirRoll)
   if (target === null) return { kind: 'their-roll' }
-  const { options, usable } = payOptions(dice, roll, target, exact)
+  const { options, usable } = wound ? closingOptions(dice, target) : payOptions(dice, roll, target, exact)
   return options.length ? { kind: 'ready', options, usable, left } : { kind: 'short', text: shortText(roll, target, exact ?? false) }
 }

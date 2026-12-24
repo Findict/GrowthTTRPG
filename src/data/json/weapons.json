@@ -994,7 +994,7 @@
         "effect": "Hit, ignores 2 armor. Uses up a knife"
       }
     ],
-    "notes": ["A belt of four knives. Thrown knives can be picked up again after the fight."]
+    "notes": ["A belt of four knives. Picking up a thrown knife during the fight costs any die. After the fight you get them all back."]
   },
   {
     "id": "07496bdc-45d5-80fd-a501-65e8a611c737",

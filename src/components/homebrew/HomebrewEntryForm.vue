@@ -3,7 +3,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import AmountsEditor from '@/components/shared/AmountsEditor.vue'
 import NameChips from '@/components/shared/NameChips.vue'
 import SaveButton from '@/components/shared/SaveButton.vue'
-import { ARMOR_TYPES } from '@/data/armors'
+import { ARMOR_TYPES, usualPoints } from '@/data/armors'
+import { describeRange, SPELL_RANGES, WEAPON_RANGES } from '@/data/ranges'
 import { BACKGROUND_KINDS } from '@/data/backgrounds'
 import { newId } from '@/data/ids'
 import { gameMedicine, GAME_ITEMS } from '@/data/items'
@@ -14,7 +15,7 @@ import { GAME_SPELLS, magicNeeded, signed, SPELL_GROUPS } from '@/data/spells'
 import { oldFlags, sortedFlags, TRAIT_FLAGS } from '@/data/traits'
 import { FISTS, GAME_WEAPONS, usualFor } from '@/data/weapons'
 import { formatJson } from '@/logic/shared/files'
-import type { DieSize } from '@/types'
+import type { ArmorType, DieSize } from '@/types'
 import {
   entryProblems,
   entryWithIds,
@@ -95,8 +96,11 @@ interface Form {
   concentration: boolean
   /** Weapons, shields, armor and spells: can be picked at character creation. */
   start: boolean
-  // Armor
+  /** Spells: how far they get. Empty: it isn't said. */
+  spellRange: string
+  // Armor, and creatures: what it takes off damage. Empty: what's usual for its type, or none.
   armorType: string
+  points: string
   // Weapons and shields
   cardKind: string
   proficiency: string
@@ -210,7 +214,9 @@ function formFrom(raw: RawEntry): Form {
     saveHalf: save?.half === true,
     concentration: raw.concentration === true,
     start: raw.start !== false,
+    spellRange: text(raw.range ?? (props.kind === 'spells' ? GAME_SPELLS.find((spell) => spell.id === raw.id)?.range : null)),
     armorType: text(raw.type) || 'light',
+    points: orEmpty(props.kind === 'creatures' ? raw.armor : raw.points),
     cardKind: raw.kind === 'shield' ? 'shield' : 'weapon',
     proficiency: text(raw.proficiency),
     hands: raw.hands === 2 ? 2 : 1,
@@ -274,6 +280,7 @@ function entryFrom(form: Form): RawEntry {
       return { id, name, kind: form.backgroundKind, description: form.description, mods: form.mods }
     case 'spells': {
       const entry: RawEntry = { id, name, group: form.group.trim(), needs: form.needs }
+      if (form.spellRange) entry.range = form.spellRange
       if (!isEmpty(form.cost)) entry.cost = Number(form.cost)
       entry.damage = numberOrNull(form.damage)
       if (form.saveStat) {
@@ -322,6 +329,7 @@ function entryFrom(form: Form): RawEntry {
     }
     case 'armors': {
       const entry: RawEntry = { id, name, type: form.armorType, weight: Number(form.weight) }
+      if (!isEmpty(form.points)) entry.points = Number(form.points)
       if (form.description.trim()) entry.description = form.description.trim()
       if (!form.start) entry.start = false
       return entry
@@ -345,6 +353,7 @@ function entryFrom(form: Form): RawEntry {
       }
       if (form.weapon) entry.weapon = form.weapon
       if (form.shield) entry.shield = form.shield
+      if (Number(form.points)) entry.armor = Number(form.points)
       const notes = form.notes.split('\n').map((line) => line.trim()).filter(Boolean)
       if (notes.length) entry.notes = notes
       entry.personalities = form.personalities
@@ -460,7 +469,6 @@ function save() {
 
 const CHANGEABLE = ['Health', 'Movement', ...STAT_NAMES, ...MAGIC_VALUE_NAMES, ...PROFICIENCY_NAMES]
 const NEEDABLE = [...PROFICIENCY_NAMES, ...MAGIC_VALUE_NAMES]
-const RANGES = ['close', 'reach', 'short', 'long']
 
 /** What the save's difficulty is when it's left out. It goes by the spell's cost, which can be left out too. */
 const usualDifficulty = computed(() =>
@@ -627,6 +635,13 @@ function moveAction(index: number, by: number) {
         <AmountsEditor v-model="form.needs" :names="NEEDABLE" label="Needs" />
         <div class="two-columns">
           <label>
+            Range
+            <select v-model="form.spellRange">
+              <option value="">Not said</option>
+              <option v-for="range in SPELL_RANGES" :key="range" :value="range">{{ describeRange(range) }}</option>
+            </select>
+          </label>
+          <label>
             Cost in charge
             <input v-model="form.cost" type="number" min="0" placeholder="What it needs in magic" />
           </label>
@@ -698,7 +713,7 @@ function moveAction(index: number, by: number) {
           <label>
             Range
             <select v-model="form.range">
-              <option v-for="range in RANGES" :key="range" :value="range">{{ range }}</option>
+              <option v-for="{ range } in WEAPON_RANGES" :key="range" :value="range">{{ describeRange(range) }}</option>
             </select>
           </label>
           <label>
@@ -816,6 +831,10 @@ function moveAction(index: number, by: number) {
             </select>
           </label>
           <label>
+            Points: how much damage it stops
+            <input v-model="form.points" type="number" min="0" :placeholder="String(usualPoints(String(entry?.id ?? ''), form.armorType as ArmorType))" />
+          </label>
+          <label>
             Weight
             <input v-model.number="form.weight" type="number" min="0" step="any" />
           </label>
@@ -840,6 +859,10 @@ function moveAction(index: number, by: number) {
           <label>
             Health
             <input v-model.number="form.health" type="number" min="1" max="999" class="narrow" />
+          </label>
+          <label title="What its hide or armor takes off the damage of an attack that hits">
+            Armor
+            <input v-model="form.points" type="number" min="0" max="99" class="narrow" placeholder="0" />
           </label>
           <fieldset class="amounts-editor grow">
             <legend>

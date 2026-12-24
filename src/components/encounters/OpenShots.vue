@@ -35,7 +35,7 @@ const incoming = computed(() =>
     enemy.incoming.map((shot) => ({
       enemy,
       shot,
-      defences: defencesOf(enemy, shot.strike).map((defence) => choice(enemy, defence)),
+      defences: defencesOf(props.fight, enemy, shot.strike).map((defence) => choice(enemy, defence)),
     })),
   ),
 )

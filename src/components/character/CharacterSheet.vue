@@ -3,6 +3,8 @@ import { computed, reactive, ref } from 'vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
 import InfoTip from '@/components/shared/InfoTip.vue'
 import ArmorCard from './ArmorCard.vue'
+import CheckRoll from './CheckRoll.vue'
+import { provideCheck } from './checks'
 import InventoryTab from './InventoryTab.vue'
 import PlayTab from './play/PlayTab.vue' // Play tab (draft)
 import ProficiencyBlock from './ProficiencyBlock.vue'
@@ -17,6 +19,7 @@ import { computeSheet } from '@/logic/character/character'
 import { describeDice } from '@/logic/character/dice'
 import { countOf } from '@/logic/character/inventory'
 import { freshTurn, rollEnergyDice, useTurn } from '@/logic/character/play'
+import { useMarks } from '@/logic/character/playState'
 import { nameOf } from '@/logic/homebrew/homebrew'
 import { rollTurn } from '@/logic/lobby/joinFight'
 import type { Character, EntryId } from '@/types'
@@ -47,6 +50,10 @@ function saveName() {
 }
 
 const sheet = computed(() => computeSheet(props.character))
+/** Clicking a stat or proficiency rolls a check on it. */
+const check = provideCheck()
+/** What the fight left: whether a crossbow is loaded, and how many knives are left. */
+const marks = computed(() => (showPlay.value ? useMarks(props.character.id) : undefined))
 
 type Tab = 'basics' | 'equipment' | 'inventory' | 'magic' | 'play'
 const ALL_TABS: { id: Tab; label: string }[] = [
@@ -163,6 +170,8 @@ const heldSpells = computed(() =>
       </div>
     </header>
 
+    <CheckRoll v-model="check" :character="character" :view-only="viewOnly" />
+
     <nav class="tabs" role="tablist" aria-label="Character sheet">
       <button
         v-for="t in TABS"
@@ -237,7 +246,8 @@ const heldSpells = computed(() =>
         <HelpButton title="Equipment" wide>
           <p>
             <strong>What goes here:</strong> one weapon card, a shield if the weapon takes 1 hand, and armor. Armor
-            doesn't do anything yet.
+            takes its points off the damage of an attack that hits you, but at least 1 gets through. You can't dodge in
+            heavy armor.
             <template v-if="renameOnly">Change them in the inventory.</template>
             <template v-else-if="!viewOnly">Change them with Edit.</template>
           </p>
@@ -274,6 +284,7 @@ const heldSpells = computed(() =>
             :unspent="rolled.length ? unspent : undefined"
             :ammo-left="card.ammo ? countOf(character, { kind: 'items', id: card.ammo }) : undefined"
             :opponent-roll="opponentRoll"
+            :marks="marks"
           />
           <ArmorCard v-if="sheet.armor" :armor="sheet.armor" />
         </div>

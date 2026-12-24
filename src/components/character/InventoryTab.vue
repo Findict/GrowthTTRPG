@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
 import WeaponCard from './WeaponCard.vue'
 import WeightPill from './WeightPill.vue'
@@ -46,8 +46,9 @@ const carried = computed(() =>
 const tooMuch = computed(() => props.sheet.weight - props.sheet.maxWeight)
 
 /** Switching in a fight takes dice (Rules/Equipment/Weapons): not from here. */
+const NOT_NOW = 'In a fight, switch weapons on the Play tab. Armor stays as it is'
 const fighting = computed(() => fightOf(props.character.id) !== null)
-const why = (thing: Thing) => (fighting.value ? 'Not during a fight' : (cantEquip(props.character, thing) ?? undefined))
+const why = (thing: Thing) => (fighting.value ? NOT_NOW : (cantEquip(props.character, thing) ?? undefined))
 
 /** The others in the lobby, to hand something to. */
 const others = computed(() => (props.editable ? (othersOf(props.character.id) ?? []) : []))
@@ -64,8 +65,17 @@ function changeGear(slot: Slot | null, apply: (character: Character) => void) {
   if (slot === 'weapon' || slot === 'shield') useWeaponState(props.character.id).value = 'hand'
 }
 
-function drop(thing: Thing, name: string) {
-  if (confirm(`Drop ${name}? It's gone for good.`)) change((character) => takeThing(character, thing))
+/** How many to drop or hand over at once, by row: one, unless they say so. */
+const howMany = reactive<Record<string, number | ''>>({})
+const countFor = (row: { key: string; count: number }) =>
+  Math.min(row.count, Math.max(1, Math.round(Number(howMany[row.key])) || 1))
+
+function drop(row: { key: string; thing: Thing; count: number; info: { name: string } }) {
+  const count = countFor(row)
+  const what = count > 1 ? `${count} × ${row.info.name}? They're` : `${row.info.name}? It's`
+  if (!confirm(`Drop ${what} gone for good.`)) return
+  change((character) => takeThing(character, row.thing, count))
+  delete howMany[row.key]
 }
 
 /** Handed over: until it's gone, which the GM's app does, nothing else is. */
@@ -74,14 +84,15 @@ watch(
   () => props.character,
   () => (handing.value = false),
 )
-function hand(thing: Thing, event: Event) {
+function hand(row: { key: string; thing: Thing; count: number }, event: Event) {
   const select = event.target as HTMLSelectElement
   const to = select.value
   select.value = ''
   if (!to) return
   handing.value = true
   setTimeout(() => (handing.value = false), 3000)
-  handTo(to, thing)
+  handTo(to, row.thing, countFor(row))
+  delete howMany[row.key]
 }
 
 // ---------- A weapon or shield's card, to look at before using it ----------
@@ -111,9 +122,12 @@ function cardOf(thing: Thing) {
         counts too. Most things weigh nothing.
       </p>
       <p>You have one weapon at hand, a shield next to a 1-hand weapon, and one armor. The rest stays in here.</p>
-      <p v-if="editable">In a lobby, you can hand things to the others. What you drop is gone.</p>
+      <p>With more than that, you can't move or use any dice until you've dropped enough.</p>
+      <p v-if="editable">
+        In a lobby, you can hand things to the others. What you drop is gone. With several of the same thing, say how many.
+      </p>
     </HelpButton>
-    <p v-if="tooMuch > 0" class="error small">That's {{ showWeight(tooMuch) }} more than you can carry.</p>
+    <p v-if="tooMuch > 0" class="error small">That's {{ showWeight(tooMuch) }} more than you can carry: you can't move or use dice until you've dropped enough.</p>
 
     <template v-for="group in [{ title: 'Equipped', rows: worn }, { title: 'Carried', rows: carried }]" :key="group.title">
       <h3>{{ group.title }}</h3>
@@ -142,7 +156,7 @@ function cardOf(thing: Thing) {
                 type="button"
                 class="small"
                 :disabled="fighting"
-                :title="fighting ? 'Not during a fight' : undefined"
+                :title="fighting ? NOT_NOW : undefined"
                 @click="changeGear(row.slot, (c) => row.slot && putAway(c, row.slot))"
               >
                 Put away
@@ -158,25 +172,36 @@ function cardOf(thing: Thing) {
                 >
                   Equip
                 </button>
+                <input
+                  v-if="row.count > 1"
+                  v-model.number="howMany[row.key]"
+                  type="number"
+                  min="1"
+                  :max="row.count"
+                  placeholder="1"
+                  class="narrow"
+                  :aria-label="`How many ${row.info.name} to drop or give`"
+                  title="How many to drop or give"
+                />
                 <select
                   v-if="others.length"
                   class="small"
                   value=""
                   :aria-label="`Give ${row.info.name} to`"
                   :disabled="handing"
-                  @change="hand(row.thing, $event)"
+                  @change="hand(row, $event)"
                 >
                   <option value="">Give to…</option>
                   <option
                     v-for="other in others"
                     :key="other.characterId"
                     :value="other.characterId"
-                    :disabled="isTooHeavy(row.info.weight, other.room)"
+                    :disabled="isTooHeavy(row.info.weight * countFor(row), other.room)"
                   >
-                    {{ other.name }}{{ isTooHeavy(row.info.weight, other.room) ? ' (too heavy)' : '' }}
+                    {{ other.name }}{{ isTooHeavy(row.info.weight * countFor(row), other.room) ? ' (too heavy)' : '' }}
                   </option>
                 </select>
-                <button type="button" class="small" @click="drop(row.thing, row.info.name)">Drop</button>
+                <button type="button" class="small" @click="drop(row)">Drop</button>
               </template>
             </span>
           </div>

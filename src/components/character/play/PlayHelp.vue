@@ -32,12 +32,17 @@ import { INCAPACITATED_OVER, KILLING_BLOW_FROM } from '@/data/rules'
       Constitution as health.
     </p>
     <p>
+      <strong>Armor:</strong> each point takes 1 off the damage of an attack that hits, but at least 1 gets through.
+      Some attacks ignore part of it, and spells ignore all of it. In heavy armor you can't dodge.
+    </p>
+    <p>
       <strong>Medical kits:</strong> one makes a Medicine check easier, and that check uses it up, whether it passes or
       not. Undo gives it back.
     </p>
     <p>
       <strong>Severe wounds:</strong> a hit that takes you down, or hits you while you're down, can leave one. Every
-      turn, keep each closed with dice under 🩹 Wounds: one left open deals its damage when the turn ends.
+      turn, keep each closed with dice under 🩹 Wounds: one left open deals its damage when the turn ends. Dice that add up
+      to less close it partly, and take that much off.
     </p>
     <p>
       <strong>Incapacitated:</strong> with a wound over {{ INCAPACITATED_OVER }} you're out for the rest of the
@@ -48,8 +53,19 @@ import { INCAPACITATED_OVER, KILLING_BLOW_FROM } from '@/data/rules'
     </p>
     <p>
       <strong>Weapons:</strong> only the actions your proficiency unlocks are listed, each with its damage. Under the
-      abilities: what unlocks next.
+      abilities: what unlocks next. Drop yours for free, or sheathe it with any die: then draw another one you carry, for a
+      die. A crossbow has to be loaded again after a shot, and a thrown knife costs a die to pick up. After a fight, all of
+      that is back as it was.
     </p>
+    <p>
+      <strong>Carrying too much:</strong> with more weight than your Strength you can't move or use dice. The app asks
+      what to drop, and then you go on with the dice you have left.
+    </p>
+    <p>
+      <strong>Traits:</strong> Pyromaniac, Battle Fury, Coward, Pacifist, Butterfingers, Quick Draw, Slowed and Lucky do
+      what they say by themselves. Lucky's reroll is a button: under the dice for a die, or after a failed check.
+    </p>
+    <p><strong>Checks:</strong> click a stat or a proficiency to roll one, with what your GM says goes onto the d20.</p>
     <p>
       <strong>Magic:</strong> spend dice on ✨ Charge: each adds what it shows to that colour, up to your magic value,
       and it stays until you use it. Casting a spell takes its cost in charge, and no dice. Each spell once per turn.

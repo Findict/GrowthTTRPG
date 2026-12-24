@@ -3,8 +3,10 @@ import { unspentOf } from '@/logic/character/paying'
 import {
   applyHealthChange,
   beginTurn,
+  clearFight,
   combatOver,
   endTurns,
+  markAttacked,
   newMark,
   readFightTurn,
   record,
@@ -20,6 +22,7 @@ import {
 } from '@/logic/character/play'
 import { stateOf, type ConditionState } from '@/logic/character/wounds'
 import { useCharacters } from '@/logic/character/storage'
+import { isSurprised } from '@/logic/encounters/initiative'
 import type { Character, CharacterSheet } from '@/types'
 import { gmConnection, joined, type JoinedLobby } from './joinState'
 import { send, type Attack, type AttackAnswer, type FightInfo, type PartyFighter } from './protocol'
@@ -65,7 +68,11 @@ export function takeFight(lobby: JoinedLobby, value: unknown) {
   if (!turn || !sameTurn(turnOf(lobby.fight), turn)) lobby.attacks = []
   lobby.fight = turn && {
     ...turn,
-    initiative: { side: initiative?.side === 'enemies' ? 'enemies' : 'players', nth: Number(initiative?.nth) || 0 },
+    initiative: {
+      side: initiative?.side === 'enemies' ? 'enemies' : 'players',
+      nth: Number(initiative?.nth) || 0,
+      surprise: initiative?.surprise === true,
+    },
     over: over === true,
     enemies: (Array.isArray(enemies) ? enemies : []).slice(0, 99).map((enemy) => ({
       id: String(enemy?.id ?? ''),
@@ -87,6 +94,15 @@ export function mustWait(play: Play): boolean {
   return fightOf(play.id)?.initiative.side === 'enemies' && !play.turn.mayCounter
 }
 
+/** Whether a character was surprised, and can't react yet. */
+export function isCaughtOut(characterId: string): boolean {
+  const fight = fightOf(characterId)
+  return fight !== null && isSurprised(fight.initiative, 'players')
+}
+
+/** Whether someone else on a character's side took damage in this fight. Outside a lobby, the player says so. */
+export const allyHurt = ({ id, marks }: Play) => marks.allyHurt || (othersOf(id) ?? []).some((other) => other.hurt)
+
 /** Passes, or not after all: once everyone on their side with dice left passed, the enemies have the initiative. */
 export function passTurn(play: Play, passed: boolean) {
   play.turn.passedAt = passed ? (fightOf(play.id)?.initiative.nth ?? null) : null
@@ -105,6 +121,7 @@ export function joinTurn(lobby: JoinedLobby) {
   // Another fight, or none: the one they were in is over. Turns by themselves, outside a fight, don't go on in one.
   if (was?.id !== turn?.id) {
     endTurns(play)
+    clearFight(play)
     if (was) combatOver(play, sheet)
   }
   if (turn && !sameTurn(play.turn.fight, turn)) {
@@ -128,6 +145,7 @@ export function readParty(value: unknown): PartyFighter[] {
       wound: number(other.wound),
       severe: number(other.severe),
       room: number(other.room),
+      hurt: other.hurt === true,
     }))
 }
 
@@ -200,7 +218,10 @@ export function receiveAttack(lobby: JoinedLobby, value: unknown) {
     roll: number(attack.roll),
     damage: typeof attack.damage === 'number' ? number(attack.damage) : null,
     effect: String(attack.effect ?? '').slice(0, 400),
+    ignores: number(attack.ignores),
+    lowers: number(attack.lowers),
   })
+  markAttacked(brought.play)
   if (lobby.attacks.length === 1) brought.play.turn.theirRoll = lobby.attacks[0].roll || null
 }
 
@@ -225,7 +246,9 @@ export function answerAttack(id: string, answer: AttackAnswer) {
   if (brought) {
     const name = `${attack.from}: ${attack.name}`
     const { turn } = brought.play
-    if (answer === 'hit' && attack.damage) takeAttack(brought.play, attack.damage, attack.roll, name)
+    const { ignores, lowers } = attack
+    const armor = brought.sheet.armor?.points ?? 0
+    if (answer === 'hit' && attack.damage) takeAttack(brought.play, attack.damage, attack.roll, name, { armor, ignores, lowers })
     else record(turn, 'event/attack', name, undefined, { note: answer === 'hit' ? 'lands' : 'stopped' })
     const entry = turn.log.at(-1)
     if (entry) {

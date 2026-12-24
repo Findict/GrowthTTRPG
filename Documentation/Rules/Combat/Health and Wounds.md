@@ -25,14 +25,15 @@ Each hit that takes you down, or hits you while you're down, can leave a **sever
 - **Severity**: overkill + their roll, divided by 4, rounded down. While you're down your health is already 0, so all of a hit's damage is overkill.
 - At severity 0 there's no severe wound.
 - At the **end of each turn**, every severe wound deals its severity in damage, unless you kept it closed that turn: spend dice on it that add up to at least its severity.
+- With less than that, it's **partly closed**: what you spent comes off the damage. Severity 3 with a 2 spent on it deals 1.
 - A severe wound you get during a turn starts the turn after.
-- Each severe wound needs its own dice: one 4 can't keep two severity-2 wounds closed.
+- Each severe wound needs its own dice: one 4 can't keep two severity-2 wounds closed. You can add more dice to the same wound later in the turn.
 - They stay after you're back up, until they're treated in [[Down Time#Treating Wounds|downtime]]: pass a Medicine check there, roll your energy dice, and that much severity is treated for good.
 
 > **Example**: The goblin's hit above leaves a severe wound of (3 + 7) ÷ 4 = **2**. Its next hit, for 3 with a roll of 6, leaves a second one: (3 + 6) ÷ 4 = **2**. A hit for 1 with a roll of 2 leaves none: (1 + 2) ÷ 4 rounds down to 0.
 # Incapacitated
 When the wound is **over 20**, you're incapacitated. You can't do anything, and you're **out for the rest of the combat**: even when the wound gets back down to 20 or less, or to 0.
-- At the start of each of your turns, your dice go to keeping your [[#Severe wounds|severe wounds]] closed by themselves: your body trying to save itself. They close as many as they can.
+- At the start of each of your turns, your dice go to keeping your [[#Severe wounds|severe wounds]] closed by themselves: your body trying to save itself. They close as many as they can, and what's left over keeps another one partly closed.
 - While the wound is **20 or more**, an enemy can **choose** to go for a **killing blow**. If nobody steps in, it always succeeds.
 - A killing blow has to be **declared**, which gives everyone else the chance to interrupt: attack or distract the enemy, get in between with a [[Defending/Shields|shield]], take the hit instead, use magic, or anything else they have.
 - **Actively hurting**, e.g. bleeding or poisoned, with a wound over 20: at the start of each of your turns, make a Constitution [[Checks|check]], or die. Someone actively tending to you makes it easier.

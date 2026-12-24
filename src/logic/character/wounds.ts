@@ -4,8 +4,8 @@ import { rollD20 } from './dice'
 // Health and wounds, from Rules/Combat/Health and Wounds.
 
 /**
- * Left by a hit that takes you down, or hits you while you're down. At the end of each turn it deals damage, unless
- * it's kept closed with dice adding up to at least its severity. It stays until it's treated in downtime.
+ * Left by a hit that takes you down, or hits you while you're down. At the end of each turn it deals its severity in
+ * damage, less what the dice spent on keeping it closed add up to. It stays until it's treated in downtime.
  */
 export interface SevereWound {
   id: number
@@ -52,9 +52,10 @@ export function bleedingOut(condition: Condition): boolean {
 }
 
 /**
- * Incapacitated: at the start of the turn your dice keep severe wounds closed by themselves, as many as they can.
- * Which dice go to which wound: the most wounds closed, then the most severity, then the fewest dice, then the lowest
- * total. Every way is tried, unless there are too many: then the worst wounds first, each with the cheapest dice.
+ * Incapacitated: at the start of the turn your dice keep severe wounds closed by themselves, as many as they can. Dice
+ * that can't close another one keep it partly closed. Which dice go to which wound: the most wounds closed, then the most
+ * severity closed, then the least damage left, then the fewest dice, then the lowest total. Every way is tried, unless
+ * there are too many: then the worst wounds first, each with the cheapest dice.
  */
 export function closeByThemselves(
   dice: { index: number; value: number }[],
@@ -81,13 +82,12 @@ export function closeByThemselves(
     pick.forEach((w, d) => {
       if (w >= 0) sums[w] += dice[d].value
     })
-    // Dice on a wound they can't close would be wasted.
-    if (sums.some((sum, w) => sum > 0 && sum < wounds[w].severity)) return
-    const closed = wounds.filter((_, w) => sums[w] > 0)
+    const closed = wounds.filter((wound, w) => sums[w] >= wound.severity)
+    const open = wounds.reduce((sum, wound, w) => sum + Math.max(0, wound.severity - sums[w]), 0)
     const used = pick.filter((w) => w >= 0).length
     const total = sums.reduce((a, b) => a + b, 0)
-    // Higher is better: so fewer dice and a lower total count negative.
-    const score = [closed.length, closed.reduce((sum, w) => sum + w.severity, 0), -used, -total]
+    // Higher is better: so damage left, dice and a high total count negative.
+    const score = [closed.length, closed.reduce((sum, w) => sum + w.severity, 0), -open, -used, -total]
     if (!best || better(score, best.score)) best = { score, pick: [...pick] }
   }
   visit(0)
@@ -100,6 +100,8 @@ export function closeByThemselves(
 function closeGreedily(dice: { index: number; value: number }[], wounds: SevereWound[]) {
   const left = [...dice].sort((a, b) => a.value - b.value)
   const result: { wound: SevereWound; dice: number[] }[] = []
+  /** Too much for the dice there were. */
+  const open: SevereWound[] = []
   for (const wound of [...wounds].sort((a, b) => b.severity - a.severity)) {
     const single = left.find((die) => die.value >= wound.severity)
     const taken = single ? [single] : []
@@ -111,11 +113,16 @@ function closeGreedily(dice: { index: number; value: number }[], wounds: SevereW
         taken.push(die)
         sum += die.value
       }
-      if (sum < wound.severity) continue
+      if (sum < wound.severity) {
+        open.push(wound)
+        continue
+      }
     }
     for (const die of taken) left.splice(left.indexOf(die), 1)
     result.push({ wound, dice: taken.map((die) => die.index) })
   }
+  // What's left goes on the worst one still open: it's more than all of it.
+  if (open.length && left.length) result.push({ wound: open[0], dice: left.map((die) => die.index) })
   return result
 }
 

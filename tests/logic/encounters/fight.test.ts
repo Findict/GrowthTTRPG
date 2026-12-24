@@ -6,18 +6,25 @@ import { newEncounter, newEncounterEnemy } from '@/logic/encounters/encounters'
 import {
   countersOf,
   defencesOf,
+  divideExperience,
   enemyAbilities,
+  enemyArmor,
+  fightExperience,
+  hitByHand,
   inFight,
   nextTurn,
   receiveShot,
+  setInitiative,
   startFight,
   stateOfEnemy,
   stopShot,
   takeShot,
   undoEnemy,
+  useEnemyAbility,
   withdrawShot,
   type Shot,
 } from '@/logic/encounters/fight'
+import { moveInitiative } from '@/logic/encounters/initiative'
 
 // The GM's side of a fight, with the game's goblin: 8 health and a short sword (Attack 2+ for 3 damage, Parry).
 
@@ -73,7 +80,7 @@ describe("a player's attack", () => {
     const { fight, enemy } = goblins(3, 1)
     const shot = attack(2)
     receiveShot(fight, enemy, shot)
-    const parry = defencesOf(enemy, shot.strike).find(({ ability }) => ability.name === 'Parry')!
+    const parry = defencesOf(fight, enemy, shot.strike).find(({ ability }) => ability.name === 'Parry')!
     expect(stopShot(fight, enemy, shot, parry.ability, parry.dice)).toBe('stopped (Parry)')
     expect(fight.initiative.side).toBe('enemies')
     expect(enemy).toMatchObject({ incoming: [], condition: { health: 8 }, dice: [{ spent: true }, { spent: false }] })
@@ -133,8 +140,83 @@ describe('an enemy that is down', () => {
     expect(enemy.condition).toMatchObject({ wound: 11, severe: [{ severity: 2 }] })
     nextTurn(fight)
     expect(enemy.condition.wound).toBe(11)
-    enemy.uses = {}
+    // Whatever the dice did by themselves, nothing went on it:
+    enemy.log = []
     nextTurn(fight)
     expect(enemy.condition.wound).toBe(13)
+  })
+
+  it('keeps a wound partly closed: that much comes off', () => {
+    const { fight, enemy } = goblins(1, 4)
+    enemy.condition = { ...enemy.condition, health: 0, down: true, wound: 5, severe: [{ id: 1, severity: 3 }] }
+    enemy.dueIds = [1]
+    const close = enemyAbilities(enemy).find(({ wound }) => wound)!
+    expect(useEnemyAbility(fight, enemy, close, [0]).note).toBe('2 left open')
+    nextTurn(fight)
+    expect(enemy.condition.wound).toBe(7)
+  })
+})
+
+describe('an enemy in armor', () => {
+  it("has its creature's, changed by the GM, and it stops that much", () => {
+    const { fight, enemy } = goblins(1, 1)
+    enemy.changes = { Armor: 2 }
+    expect(takeShot(fight, enemy, attack(4, 5))).toBe('3 damage (armor stops 2)')
+    expect(enemy.condition.health).toBe(5)
+  })
+
+  it("doesn't stop a spell, or what an attack ignores, and less after a Dent", () => {
+    const { fight, enemy } = goblins(1, 1)
+    enemy.changes = { Armor: 2 }
+    const hit = (strike: Partial<Strike>) => takeShot(fight, enemy, { ...attack(4, 2), id: `${Math.random()}`, strike: { roll: 4, damage: 2, save: null, ...strike } })
+    expect(hit({ ignores: 1 })).toBe('1 damage (armor stops 1)')
+    expect(hit({ save: { stat: 'Dexterity', modifier: 100, half: false } })).toBe('not resisted, 2 damage')
+    hit({ lowers: 1 })
+    expect(enemyArmor(enemy)).toBe(1)
+    undoEnemy(fight, enemy)
+    expect(enemyArmor(enemy)).toBe(2)
+  })
+
+  it('counts against a hit typed in, unless the GM says it does not', () => {
+    const { enemy } = goblins()
+    enemy.changes = { Armor: 1 }
+    hitByHand(enemy, 3, 2)
+    expect(enemy.condition.health).toBe(6)
+    hitByHand(enemy, 3, 2, false)
+    expect(enemy.condition.health).toBe(3)
+  })
+})
+
+describe('a side that is surprised', () => {
+  it("can't react until it gets the initiative", () => {
+    const fight = startFight({ ...newEncounter('e'), enemies: [goblin()] }, 'players', [], true)
+    const [enemy] = fight.enemies
+    enemy.dice = [{ size: 4, value: 4, spent: false, bonus: false }]
+    expect(defencesOf(fight, enemy, attack(1).strike)).toEqual([])
+    setInitiative(fight, moveInitiative(fight.initiative, 'enemies'))
+    expect(defencesOf(fight, enemy, attack(1).strike)).not.toEqual([])
+    setInitiative(fight, moveInitiative(fight.initiative, 'players'))
+    expect(defencesOf(fight, enemy, attack(1).strike)).not.toEqual([])
+  })
+
+  it('is ready at the start of the second turn', () => {
+    const fight = startFight({ ...newEncounter('e'), enemies: [goblin()] }, 'players', [], true)
+    nextTurn(fight)
+    expect(fight.initiative.surprise).toBe(false)
+  })
+})
+
+describe('experience for a fight', () => {
+  it('is 5 for each level of the enemies in it: two goblins of level 2 give 20', () => {
+    const { fight, other } = goblins()
+    expect(fightExperience(fight)).toBe(20)
+    other.waiting = true
+    expect(fightExperience(fight)).toBe(10)
+  })
+
+  it('is divided over the proficiencies picked, all of it', () => {
+    expect(divideExperience(20, ['Swords', 'Dodging', 'Shields'])).toEqual({ Swords: 7, Dodging: 7, Shields: 6 })
+    expect(divideExperience(1, ['Swords', 'Shields'])).toEqual({ Swords: 1 })
+    expect(divideExperience(20, [])).toEqual({})
   })
 })

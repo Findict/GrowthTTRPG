@@ -295,6 +295,12 @@ export function addExperience(character: Character, proficiency: string, amount:
   return levels
 }
 
+/** " Swords goes up, to 4!", after experience gave this many levels. Empty without any. */
+export function levelText(proficiency: string, levels: number, character: Character): string {
+  if (!levels) return ''
+  return ` ${proficiency} goes up${levels > 1 ? ` ${levels} levels` : ''}, to ${computeSheet(character).proficiencies[proficiency]}!`
+}
+
 /**
  * The weapon, then the shield. No weapon means your fists, and so does dropping or sheathing your weapon in a fight.
  * Dropping it keeps the shield; sheathing puts the shield away too. A shield only counts next to a 1-hand weapon.

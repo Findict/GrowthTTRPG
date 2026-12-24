@@ -1,19 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { aCharacter, nextDice, spell } from '../../make'
+import { aCharacter, armor, nextDice, spell, trait, weapon } from '../../make'
 import type { RolledDie } from '@/types'
 import { computeSheet } from '@/logic/character/character'
 import {
   applyHealthChange,
+  armorNow,
   beginTurn,
+  clearFight,
   log,
+  openWounds,
   playInfo,
   readPlayInfo,
+  rerollDie,
   snap,
   startTurn,
   takeAttack,
   undoLast,
   usePlay,
 } from '@/logic/character/play'
+import { useLuckUsed, useWeaponState } from '@/logic/character/playState'
 
 // A character's turn in a fight: rolling, what happens when it ends, and taking things back.
 
@@ -60,11 +65,22 @@ describe('severe wounds at the end of a turn', () => {
     const { sheet, play } = inFight()
     play.condition.severe = [{ id: 1, severity: 2 }, { id: 2, severity: 3 }]
     play.turn.dueIds = [1, 2]
-    play.turn.uses = { 'wound/2': 1 }
+    play.turn.rolled = [die(3, { spent: true })]
+    log(play.turn, { key: 'wound/2', name: 'Close wound 2', dice: [0], ability: true })
     beginTurn(play, sheet)
     expect(play.condition.health).toBe(sheet.health - 2)
     // The next turn, both are due.
     expect(play.turn.dueIds).toEqual([1, 2])
+  })
+
+  it('deal less when they were partly closed: 1 with a severity of 3 and a 2 spent on it', () => {
+    const { sheet, play } = inFight()
+    play.condition.severe = [{ id: 1, severity: 3 }]
+    Object.assign(play.turn, { dueIds: [1], rolled: [die(2, { spent: true })] })
+    log(play.turn, { key: 'wound/1', name: 'Close wound', dice: [0], ability: true })
+    expect(openWounds(play)).toEqual([{ id: 1, severity: 3, open: 1 }])
+    beginTurn(play, sheet)
+    expect(play.condition.health).toBe(sheet.health - 1)
   })
 
   it('from this turn start the turn after', () => {
@@ -117,6 +133,67 @@ describe('undo', () => {
     expect(play.condition.health).toBe(sheet.health - 5)
     applyHealthChange(character, sheet, { kind: 'undo', entry: play.turn.log[1].id })
     expect(play.condition.health).toBe(sheet.health - 2)
+  })
+})
+
+describe('armor', () => {
+  const inChain = () => inFight({ armor: armor('Chain armor') })
+
+  it('takes 1 off for each point, but at least 1 gets through', () => {
+    const { sheet, play } = inChain()
+    takeAttack(play, 5, 3, 'Slash', { armor: 2 })
+    expect(play.condition.health).toBe(sheet.health - 3)
+    expect(play.turn.log[0].note).toContain('armor stops 2')
+    takeAttack(play, 2, 3, 'Poke', { armor: 2 })
+    expect(play.condition.health).toBe(sheet.health - 4)
+  })
+
+  it("doesn't count where an attack ignores it, and less after a Dent, until the fight is over", () => {
+    const { sheet, play } = inChain()
+    takeAttack(play, 4, 3, 'Heavy attack', { armor: 2, ignores: 1 })
+    expect(play.condition.health).toBe(sheet.health - 3)
+    takeAttack(play, 3, 3, 'Dent', { armor: 2, lowers: 1 })
+    expect(armorNow(sheet, play.marks)).toBe(1)
+    undoLast(play)
+    expect(armorNow(sheet, play.marks)).toBe(2)
+    play.marks.armorLess = 9
+    expect(armorNow(sheet, play.marks)).toBe(0)
+    clearFight(play)
+    expect(armorNow(sheet, play.marks)).toBe(2)
+  })
+
+  it('counts when the GM hits them, unless the GM says it does not', () => {
+    const { character, sheet, play } = inChain()
+    applyHealthChange(character, sheet, { kind: 'hit', damage: 4, roll: 1 })
+    expect(play.condition.health).toBe(sheet.health - 2)
+    applyHealthChange(character, sheet, { kind: 'hit', damage: 4, roll: 1, armor: false })
+    expect(play.condition.health).toBe(sheet.health - 6)
+  })
+})
+
+describe('traits on a turn', () => {
+  it('Butterfingers drop their weapon on two 1s, but not on one', () => {
+    const { character, sheet, play } = inFight({ traits: [trait('Butterfingers')], weapon: weapon('Mace') })
+    const held = useWeaponState(character.id)
+    nextDice([1, 4], [2, 4], [1, 4], [1, 4])
+    startTurn(character, sheet)
+    expect(held.value).toBe('hand')
+    startTurn(character, sheet)
+    expect(held.value).toBe('dropped')
+    undoLast(play)
+    expect(held.value).toBe('hand')
+  })
+
+  it('Lucky rolls an unspent die again, once a day', () => {
+    const { character, play } = inFight({ traits: [trait('Lucky')] })
+    play.turn.rolled = [die(1), die(2)]
+    nextDice([4, 4])
+    rerollDie(play, 0)
+    rerollDie(play, 1)
+    expect(play.turn.rolled.map(({ value }) => value)).toEqual([4, 2])
+    undoLast(play)
+    expect(play.turn.rolled[0].value).toBe(1)
+    expect(useLuckUsed(character.id).value).toBe(false)
   })
 })
 

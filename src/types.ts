@@ -122,7 +122,11 @@ export interface WeaponAction {
   hidden?: boolean
 }
 
+/** How far it gets, in meters: data/ranges. */
 export type WeaponRange = 'close' | 'reach' | 'short' | 'long'
+
+/** Only on yourself, on whoever you touch, or as far as a weapon. */
+export type SpellRange = 'self' | 'touch' | WeaponRange
 
 /** An item, and how many of it. */
 export interface ItemCount {
@@ -157,11 +161,13 @@ export interface Weapon {
 
 export type ArmorType = 'light' | 'medium' | 'heavy'
 
-/** Armor to wear (Rules/Equipment/Armor). What it does isn't decided yet: for now it only weighs something. */
+/** Armor to wear (Rules/Equipment/Armor). In heavy armor you can't dodge. */
 export interface Armor {
   id: EntryId<'armors'>
   name: string
   type: ArmorType
+  /** What it takes off the damage of an attack that hits (logic/character/armor). In the files, left out goes by its type. */
+  points: number
   weight: number
   description: string
   /** Can be picked at character creation. In the files, left out means yes: `"start": false` holds it back. */
@@ -218,6 +224,8 @@ export interface Spell {
   group: string
   /** Proficiencies or magic values needed to hold it, e.g. { "Fire magic": 4 }. */
   needs: Record<string, number>
+  /** How far it gets. Null: the entry doesn't say. */
+  range: SpellRange | null
   /** What it takes to cast, in its colour: the dice it's cast with, and charge for the rest. */
   cost: number
   /** What it deals when it hits. Null: it doesn't deal damage. */
@@ -261,6 +269,8 @@ export interface Creature {
   /** A weapon card. Null: it fights with its fists (or claws). */
   weapon: EntryId<'weapons'> | null
   shield: EntryId<'weapons'> | null
+  /** What it takes off the damage of an attack that hits, as armor does for a character: its hide, or what it wears. */
+  armor: number
   notes: string[]
   /** The personalities it can draw at random. None: it draws from all of them. */
   personalities: EntryId<'personalities'>[]

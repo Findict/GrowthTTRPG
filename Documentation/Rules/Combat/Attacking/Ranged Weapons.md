@@ -1,4 +1,4 @@
-Weapon cards for fighting at a distance. How to read a card: see [[Weapons|weapon cards]] and [[Weapons#Distance|Range]]. **Unlock** is the proficiency you need for that action, and **Damage** is what it deals when it hits.
+Weapon cards for fighting at a distance. How to read a card: see [[Weapons|weapon cards]] and [[Weapons#Range|Range]]. **Unlock** is the proficiency you need for that action, and **Damage** is what it deals when it hits.
 
 Bows and crossbows use up arrows and bolts: see [[Weapons#Ammunition|Ammunition]]. Those can be blocked with a [[Defending/Shields|shield]], but not parried.
 
@@ -67,4 +67,4 @@ A belt of four knives.
 | ➡️ | Fan of knives | 10 | 🎲🎲 9+ | 1 | 3 | Hit up to four enemies. Uses up four knives |
 | ➡️ | Bullseye | 14 | 🎲🎲 11+ | 1 | 6 | Hit, ignores 2 armor. Uses up a knife |
 
-Thrown knives can be picked up again during or after the fight.
+Picking up a thrown knife during the fight costs any die, for each one. After the fight you get them all back.

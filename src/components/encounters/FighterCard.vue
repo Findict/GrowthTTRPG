@@ -32,13 +32,16 @@ function change(what: HealthChange) {
 
 const amount = ref<number | ''>('')
 const theirRoll = ref<number | ''>('')
+/** Not for a spell, or what ignores it. */
+const armorCounts = ref(true)
 const typed = computed(() => Math.round(Number(amount.value) || 0))
 
 function hit() {
   if (typed.value <= 0) return
-  change({ kind: 'hit', damage: typed.value, roll: Number(theirRoll.value) || 0 })
+  change({ kind: 'hit', damage: typed.value, roll: Number(theirRoll.value) || 0, armor: armorCounts.value })
   amount.value = ''
   theirRoll.value = ''
+  armorCounts.value = true
 }
 
 function heal() {
@@ -72,7 +75,7 @@ function kill() {
             >
               −
             </button>
-            <strong>{{ play.condition.health }}</strong><span class="muted small">/ {{ play.health }} health</span>
+            <strong>{{ play.condition.health }}</strong><span class="muted small">/ {{ play.health }} health<template v-if="play.armor"> · armor {{ play.armor }}</template></span>
             <button
               type="button"
               class="small"
@@ -129,6 +132,10 @@ function kill() {
           <label class="inline">
             Their roll
             <input v-model.number="theirRoll" type="number" min="1" class="narrow" />
+          </label>
+          <label v-if="play.armor" class="inline" title="Not for a spell, or an attack that ignores armor">
+            <input v-model="armorCounts" type="checkbox" />
+            Armor counts
           </label>
           <button type="submit" class="small" :disabled="typed <= 0">Hit</button>
           <button

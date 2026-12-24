@@ -1,5 +1,6 @@
-import { findCreature } from '@/data/creatures'
+import { creatureLevel, findCreature } from '@/data/creatures'
 import { newId } from '@/data/ids'
+import { FIGHT_EXPERIENCE_PER_LEVEL } from '@/data/rules'
 import { FISTS, findCard } from '@/data/weapons'
 import {
   cardActions,
@@ -11,11 +12,16 @@ import {
   waysToPay as waysWith,
   type BaseAbility,
 } from '@/logic/character/abilities'
+import { armorLeft, armorText, throughArmor, type AgainstArmor } from '@/logic/character/armor'
+import { ALL_ARMOR, ignoredArmor, loweredArmor, throwingSet } from '@/logic/character/cardText'
+import { afterUse, cantUse, freshMarks, pickedUp, toMarks, type FightMarks } from '@/logic/character/marks'
 import { unspentOf } from '@/logic/character/paying'
 import {
+  closedText,
   closingName,
   healBy,
   openDamage,
+  openPart,
   openWounds,
   outcomeText,
   rollEnergyDice,
@@ -37,9 +43,9 @@ import {
   type ConditionState,
 } from '@/logic/character/wounds'
 import { nameOf } from '@/logic/homebrew/homebrew'
-import type { RolledDie } from '@/types'
+import type { RolledDie, Weapon, WeaponAction } from '@/types'
 import { enemyNumber, enemyNumbers, toEncounterEnemy, type Encounter, type EncounterEnemy } from './encounters'
-import { moveInitiative, startInitiative, toInitiative, type Initiative, type Side, type SideState } from './initiative'
+import { isSurprised, moveInitiative, startInitiative, toInitiative, type Initiative, type Side, type SideState } from './initiative'
 
 // A fight going on (draft): an encounter being played, with who has the initiative, and each enemy's health, dice and
 // what it did. The GM runs it from their lobby, and it's kept in the campaign, so a reload doesn't lose it. The players'
@@ -68,6 +74,8 @@ export interface EnemyEntry {
   initiativeBefore?: Initiative
   /** Whether it could attack back before, when this changed that. */
   counterBefore?: Counter | null
+  /** What the fight had left on it before, when this changed that. */
+  marksBefore?: FightMarks
 }
 
 /** A chance to attack back, with one action: it was attacked, and didn't stop it. */
@@ -101,6 +109,8 @@ export interface FightEnemy extends EncounterEnemy {
   dueIds: number[]
   /** It can attack back while the players have the initiative. Null: it can't. */
   counter: Counter | null
+  /** What the fight left on it so far: its armor damaged, a crossbow to reload. */
+  marks: FightMarks
   log: EnemyEntry[]
   /** What players aimed at it, that the GM still has to answer: it can defend. */
   incoming: Shot[]
@@ -129,9 +139,9 @@ export const inFight = (fight: Fight) => fight.enemies.filter((enemy) => !enemy.
 
 /**
  * Starts an encounter: everyone at full health, on turn 1, with the enemies' dice rolled. `first`: the side with the
- * initiative. `out`: the enemies the GM leaves out for now, by id.
+ * initiative. `out`: the enemies the GM leaves out for now, by id. `surprise`: the other side didn't see it coming.
  */
-export function startFight(encounter: Encounter, first: Side = 'players', out: readonly string[] = []): Fight {
+export function startFight(encounter: Encounter, first: Side = 'players', out: readonly string[] = [], surprise = false): Fight {
   const counts = new Map<string, number>()
   const enemies = encounter.enemies.map((enemy): FightEnemy => {
     const nth = counts.get(enemy.creature) ?? 0
@@ -147,6 +157,7 @@ export function startFight(encounter: Encounter, first: Side = 'players', out: r
       uses: {},
       dueIds: [],
       counter: null,
+      marks: freshMarks(),
       log: [],
       incoming: [],
       waiting: out.includes(enemy.id),
@@ -155,6 +166,7 @@ export function startFight(encounter: Encounter, first: Side = 'players', out: r
   const { id: encounterId, name, setup, notes } = encounter
   const fight: Fight = { id: newId(), encounterId, name, setup, notes, turn: 0, initiative: startInitiative(first), enemies }
   nextTurn(fight)
+  fight.initiative.surprise = surprise
   return fight
 }
 
@@ -168,7 +180,7 @@ export function nextTurn(fight: Fight) {
   // What was passed or ran out was about the turn before.
   fight.initiative = { ...startInitiative(fight.initiative.side), nth: fight.initiative.nth + 1 }
   for (const enemy of fight.enemies) {
-    const open = enemy.waiting ? [] : openWounds({ condition: enemy.condition, turn: enemy })
+    const open = enemy.waiting ? [] : openWounds({ condition: enemy.condition, turn: turnOf(enemy) })
     clearTurn(enemy)
     if (open.length) {
       const before = snap(enemy.condition)
@@ -186,6 +198,9 @@ export function nextTurn(fight: Fight) {
     if (!enemy.waiting) rollFor(enemy)
   }
 }
+
+/** Its turn, as a character's is kept. */
+const turnOf = ({ dice, dueIds, log }: FightEnemy) => ({ rolled: dice, dueIds, log })
 
 function clearTurn(enemy: FightEnemy) {
   Object.assign(enemy, { dice: [], uses: {}, dueIds: [], counter: null, log: [] })
@@ -215,7 +230,9 @@ export function rollFor(enemy: FightEnemy) {
     for (const i of dice) enemy.dice[i].spent = true
     const key = `wound/${wound.id}`
     enemy.uses = { ...enemy.uses, [key]: 1 }
-    enemy.log.push({ id: newId(), key, name: closingName(condition, wound), dice, note: 'by itself' })
+    const entry: EnemyEntry = { id: newId(), key, name: closingName(condition, wound), dice, note: '' }
+    enemy.log.push(entry)
+    entry.note = closedText(openPart(turnOf(enemy), wound), true)
   }
 }
 
@@ -226,6 +243,12 @@ export interface EnemyAbility extends BaseAbility {
   effect: string
   /** A Medicine check on this enemy's wound: its own, or another's. */
   patient?: string
+  /** The card it's on, and the action there. */
+  from?: { card: Weapon; action: WeaponAction }
+  /** Picking up something of this card's that was thrown. */
+  pickUp?: Weapon
+  /** Why it can't use it at all now, e.g. a crossbow that isn't loaded. */
+  cant?: string
 }
 
 /** What anyone can do without a card. */
@@ -252,9 +275,9 @@ export function enemyAbilities(enemy: FightEnemy, others: readonly FightEnemy[] 
   const wounds = enemy.condition.severe
     .filter((wound) => enemy.dueIds.includes(wound.id))
     .map((wound): EnemyAbility => ({
-      ...closeWound(enemy.condition, wound),
+      ...closeWound(enemy.condition, wound, openPart(turnOf(enemy), wound)),
       damage: null,
-      effect: `Severity ${wound.severity}: it deals that much damage when the turn ends, unless it's kept closed.`,
+      effect: `Severity ${wound.severity}: it deals that much damage when the turn ends, less what's spent on it.`,
     }))
   if (state === 'down') {
     const recover: EnemyAbility = {
@@ -269,17 +292,29 @@ export function enemyAbilities(enemy: FightEnemy, others: readonly FightEnemy[] 
   const cards = [findCard(creature.weapon ?? FISTS), findCard(creature.shield)].filter((card) => card !== null)
   const own = cards.flatMap((card) =>
     cardActions(card, proficiencies[card.proficiency] ?? 0).map(
-      ({ key, action: { name, type, roll, perTurn, damage, effect } }): EnemyAbility => ({
-        key,
-        name,
-        type,
-        roll,
-        perTurn,
-        damage,
-        effect,
-      }),
+      ({ key, action }): EnemyAbility => {
+        const { name, type, roll, perTurn, damage, effect } = action
+        return {
+          key,
+          name,
+          type,
+          roll,
+          perTurn,
+          damage,
+          effect,
+          from: { card, action },
+          cant: cantUse(card, action, enemy.marks) ?? undefined,
+        }
+      },
     ),
   )
+  const thrown = cards.flatMap((card): EnemyAbility[] => {
+    const set = throwingSet(card)
+    if (!set || !enemy.marks.thrown[card.id]) return []
+    const roll = { dice: 'single', min: 1 } as const
+    const effect = `Any die, next to where it landed. ${enemy.marks.thrown[card.id]} thrown.`
+    return [{ key: `${card.id}/pick-up`, name: `Pick up a ${set.one}`, type: 'action', roll, perTurn: 'unlimited', damage: null, effect, pickUp: card }]
+  })
   const treat = others
     .filter((other) => canTreat && other !== enemy && !other.waiting && ['down', 'incapacitated'].includes(stateOfEnemy(other)))
     .map((other): EnemyAbility => ({
@@ -290,7 +325,7 @@ export function enemyAbilities(enemy: FightEnemy, others: readonly FightEnemy[] 
       effect: `A Medicine check: pass, and ${other.name}'s wound goes down by what the die shows.`,
       patient: other.id,
     }))
-  const all = [...own, MOVES, ...treat, ...wounds, DODGES]
+  const all = [...own, ...thrown, MOVES, ...treat, ...wounds, DODGES]
   return [...all.filter((a) => a.type === 'action'), ...all.filter((a) => a.type === 'reaction')]
 }
 
@@ -303,10 +338,12 @@ export const canAct = (fight: Fight, enemy: FightEnemy) => fight.initiative.side
 export function abilityStatus(fight: Fight, enemy: FightEnemy, ability: EnemyAbility, theirRoll: number | null): EnemyStatus {
   if (enemy.dice.length === 0) return { why: 'Not rolled' }
   if (ability.type === 'action' && !canAct(fight, enemy)) return { why: 'The players have the initiative' }
+  if (ability.type === 'reaction' && isSurprised(fight.initiative, 'enemies')) return { why: 'Surprised: it can\'t react yet' }
   return waysToPay(enemy, ability, theirRoll)
 }
 
 function waysToPay(enemy: FightEnemy, ability: EnemyAbility, theirRoll: number | null): EnemyStatus {
+  if (ability.cant) return { why: ability.cant }
   // Any die: dice showing the same are one way to pay, as for everything else it does.
   const roll = ability.roll ?? { dice: 'single', min: 1 }
   const ways = waysWith({ ...ability, roll }, { rolled: enemy.dice, uses: enemy.uses }, theirRoll)
@@ -365,15 +402,24 @@ export function useEnemyAbility(fight: Fight, enemy: FightEnemy, ability: EnemyA
     entry.counterBefore = enemy.counter
     enemy.counter = null
   }
+  if (ability.from || ability.pickUp) {
+    const marks = ability.from ? afterUse(ability.from.card, ability.from.action, enemy.marks) : pickedUp(ability.pickUp!.id, enemy.marks)
+    if (marks !== enemy.marks) {
+      entry.marksBefore = snap(enemy.marks)
+      enemy.marks = marks
+    }
+  }
   if (ability.key === MOVE.key) entry.note = `${roll} further`
+  else if (ability.pickUp) entry.note = ''
   else if (ability.patient) treatEnemy(fight, enemy, ability.patient, roll, entry)
   else if (!ability.wound && (ability.type === 'action' || ability.damage !== null)) {
-    entry.strike = { roll, damage: ability.damage, save: null }
+    entry.strike = { roll, damage: ability.damage, save: null, ignores: ignoredArmor(ability.effect), lowers: loweredArmor(ability.effect) }
     entry.note = strikeText(entry.strike)
     // The damage says as much
     if (ability.effect !== 'Hit') entry.effect = ability.effect
   }
   enemy.log.push(entry)
+  if (ability.wound) entry.note = closedText(openPart(turnOf(enemy), ability.wound)) || 'closed'
   return entry
 }
 
@@ -407,6 +453,16 @@ export function changeHealth(enemy: FightEnemy, by: number, name = by < 0 ? `Los
   note(enemy, name, text, { before })
 }
 
+/** The points of armor it has now: less what the fight did to it. */
+export const enemyArmor = (enemy: FightEnemy) => armorLeft(numbersOf(enemy)?.armor ?? 0, enemy.marks.armorLess)
+
+/** A hit the GM puts in by hand, on its armor unless that doesn't count. */
+export function hitByHand(enemy: FightEnemy, damage: number, theirRoll: number, armorCounts = true) {
+  const through = throughArmor(damage, armorCounts ? enemyArmor(enemy) : 0)
+  const stopped = armorText(damage, through)
+  changeHealth(enemy, -through, `Hit for ${damage}${stopped ? `, ${stopped}` : ''}`, theirRoll)
+}
+
 /** A killing blow nobody stopped. */
 export function killEnemy(enemy: FightEnemy) {
   const before = snap(enemy.condition)
@@ -417,7 +473,8 @@ export function killEnemy(enemy: FightEnemy) {
 
 /**
  * A player's attack or spell on it. A spell with a saving throw: it rolls that first, and passing takes no damage, or
- * half of it. Still standing, it can attack back when the players have the initiative. `name`: e.g. "Ada: Fireball".
+ * half of it. Armor takes some of an attack's damage off, and can count less after it. Still standing, it can attack back
+ * when the players have the initiative. `name`: e.g. "Ada: Fireball".
  */
 export function takeStrike(fight: Fight, enemy: FightEnemy, name: string, strike: Strike, shot?: Shot): string {
   const { condition } = enemy
@@ -436,24 +493,37 @@ export function takeStrike(fight: Fight, enemy: FightEnemy, name: string, strike
     if (check.passed) damage = strike.save.half ? Math.floor(damage / 2) : 0
   }
   const before = snap(condition)
-  if (damage > 0 && was !== 'dead') notes.push(`${damage} damage, ${outcomeText(takeHit(condition, damage, strike.roll))}`)
+  const marksBefore = snap(enemy.marks)
+  const against: AgainstArmor = strike.save ? { ignores: ALL_ARMOR } : strike
+  const through = throughArmor(damage, enemyArmor(enemy), against)
+  const stopped = armorText(damage, through)
+  damage = through
+  if (damage > 0 && was !== 'dead')
+    notes.push(`${damage} damage${stopped ? ` (${stopped})` : ''}, ${outcomeText(takeHit(condition, damage, strike.roll))}`)
   else if (strike.damage !== null) notes.push('no damage')
-  if (strike.damage !== null) came.push(damage ? `${damage} damage` : 'no damage')
+  if (strike.damage !== null) came.push(damage ? `${damage} damage${stopped ? ` (${stopped})` : ''}` : 'no damage')
+  if (strike.lowers && damage > 0) {
+    enemy.marks = { ...enemy.marks, armorLess: enemy.marks.armorLess + strike.lowers }
+    notes.push(`its armor counts ${strike.lowers} less`)
+  }
   const state = stateOf(condition)
   if (state !== was) came.push(state)
   const counterBefore = enemy.counter
   if (fight.initiative.side === 'players' && state === 'up' && unspentOf(enemy.dice).length)
     enemy.counter = { characterId: shot?.characterId ?? null }
   else enemy.counter = null
-  note(enemy, name, notes.join(', ') || 'lands', { key: 'event/strike', before, shot, counterBefore })
+  note(enemy, name, notes.join(', ') || 'lands', { key: 'event/strike', before, shot, counterBefore, marksBefore })
   return came.join(', ') || 'it lands'
 }
 
 // ---------- What players aim at it ----------
 
-/** Each way it can still stop an attack with this roll: which reaction, with which dice. A spell can't be stopped. */
-export function defencesOf(enemy: FightEnemy, strike: Strike): { ability: EnemyAbility; dice: number[] }[] {
-  if (strike.save) return []
+/**
+ * Each way it can still stop an attack with this roll: which reaction, with which dice. A spell can't be stopped, and
+ * nothing can by a side that was surprised.
+ */
+export function defencesOf(fight: Fight, enemy: FightEnemy, strike: Strike): { ability: EnemyAbility; dice: number[] }[] {
+  if (strike.save || isSurprised(fight.initiative, 'enemies')) return []
   return enemyAbilities(enemy)
     .filter(stopsAttack)
     .flatMap((ability) => {
@@ -479,7 +549,7 @@ export function countersOf(enemy: FightEnemy): { ability: EnemyAbility; dice: nu
  * has to choose.
  */
 export function receiveShot(fight: Fight, enemy: FightEnemy, shot: Shot): string | null {
-  if (defencesOf(enemy, shot.strike).length) {
+  if (defencesOf(fight, enemy, shot.strike).length) {
     enemy.incoming.push(shot)
     return null
   }
@@ -521,12 +591,29 @@ export function undoEnemy(fight: Fight, enemy: FightEnemy): EnemyEntry | undefin
   for (const i of last.dice) if (enemy.dice[i]) enemy.dice[i].spent = false
   if (enemy.uses[last.key]) enemy.uses = { ...enemy.uses, [last.key]: enemy.uses[last.key] - 1 }
   if (last.before) enemy.condition = last.before
+  if (last.marksBefore) enemy.marks = last.marksBefore
   const patient = last.patient && fight.enemies.find((other) => other.id === last.patient?.id)
   if (patient && last.patient) patient.condition = last.patient.before
   undoInitiative(fight, last.initiativeBefore)
   if (last.counterBefore !== undefined) enemy.counter = last.counterBefore
   if (last.shot) enemy.incoming.push(last.shot)
   return last
+}
+
+// ---------- Afterwards ----------
+
+/**
+ * The experience a fight gives each character: for every level of the enemies that were in it. The GM can give another
+ * amount: this is where it starts.
+ */
+export const fightExperience = (fight: Fight) =>
+  inFight(fight).reduce((sum, { creature }) => sum + creatureLevel(findCreature(creature) ?? { dice: [] }), 0) * FIGHT_EXPERIENCE_PER_LEVEL
+
+/** Divides experience evenly over proficiencies. What doesn't divide goes to the first ones, 1 each. */
+export function divideExperience(total: number, proficiencies: readonly string[]): Record<string, number> {
+  const each = Math.floor(total / (proficiencies.length || 1))
+  const over = total - each * proficiencies.length
+  return Object.fromEntries(proficiencies.map((name, n) => [name, each + (n < over ? 1 : 0)]).filter(([, amount]) => Number(amount) > 0))
 }
 
 // ---------- From a save ----------
@@ -557,6 +644,7 @@ export function toFight(value: unknown): Fight | null {
         uses: isFields(raw.uses) ? (raw.uses as Record<string, number>) : {},
         dueIds: Array.isArray(raw.dueIds) ? (raw.dueIds as number[]) : [],
         counter: isFields(raw.counter) ? { characterId: typeof raw.counter.characterId === 'string' ? raw.counter.characterId : null } : null,
+        marks: toMarks(raw.marks),
         log: Array.isArray(raw.log) ? (raw.log as EnemyEntry[]) : [],
         incoming: Array.isArray(raw.incoming) ? (raw.incoming as Shot[]) : [],
         waiting: raw.waiting === true,

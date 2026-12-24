@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { armorLabel } from '@/data/armors'
+import { armorLabel, describeArmor } from '@/data/armors'
 import { describeWeight } from '@/data/items'
 import type { Armor } from '@/types'
 
-// The armor a character wears. What it does isn't decided yet.
+// The armor a character wears.
 defineProps<{ armor: Armor }>()
 </script>
 
@@ -14,7 +14,7 @@ defineProps<{ armor: Armor }>()
       <span class="card-kind">Armor</span>
     </div>
     <p class="card-meta small">
-      <strong>{{ armorLabel(armor.type) }}</strong> · {{ describeWeight(armor.weight) }}
+      <strong>{{ armorLabel(armor.type) }}</strong> · {{ describeArmor(armor) }} · {{ describeWeight(armor.weight) }}
     </p>
     <p v-if="armor.description" class="card-note small">{{ armor.description }}</p>
   </div>
