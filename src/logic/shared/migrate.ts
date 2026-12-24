@@ -7,6 +7,9 @@
 //   settings: they start with what their dataset said.
 // (Names that became ids are brought up to date by whatever reads them: see data/ids.)
 
+// A module, so its names are its own, and the tests can load it.
+export {}
+
 const OLD_PREFIX = 'tomes-and-homes.'
 const NEW_PREFIX = 'growth.'
 
