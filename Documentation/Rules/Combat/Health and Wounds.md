@@ -24,7 +24,7 @@ Heal the wound back down to 0 to get back up, with as much health as your [[Stat
 Each hit that takes you down, or hits you while you're down, can leave a **severe wound** of its own.
 - **Severity**: overkill + their roll, divided by 4, rounded down. While you're down your health is already 0, so all of a hit's damage is overkill.
 - At severity 0 there's no severe wound.
-- At the **end of each turn**, every severe wound deals damage, unless you kept it closed that turn: spend dice on it that add up to at least its severity.
+- At the **end of each turn**, every severe wound deals its severity in damage, unless you kept it closed that turn: spend dice on it that add up to at least its severity.
 - A severe wound you get during a turn starts the turn after.
 - Each severe wound needs its own dice: one 4 can't keep two severity-2 wounds closed.
 - They stay after you're back up, until they're treated in [[Down Time#Treating Wounds|downtime]]: pass a Medicine check there, roll your energy dice, and that much severity is treated for good.
@@ -40,7 +40,6 @@ When the wound is **over 20**, you're incapacitated. You can't do anything, and 
 Treating someone who's incapacitated still helps: getting their wound below 20 takes them out of danger of a killing blow, and of bleeding to death.
 
 > [!question] Not decided yet
-> - How much damage a severe wound deals when it isn't kept closed.
 > - Costly spells that help close wounds.
 > - How bleeding and poisoning work, and how much easier being tended to makes the Constitution check.
 > - The details of stopping a killing blow may still change.

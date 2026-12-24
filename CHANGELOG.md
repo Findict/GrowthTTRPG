@@ -9,6 +9,7 @@ Versions are `major.minor.build`. For a new version, add a section at the top wi
 ### Changed
 - Under the hood: the lobby and the Play tab, the two largest parts of the code, are split into smaller files, and characters and enemies share the rules for what anyone can do in a fight. Nothing should look or work differently.
 - Tests for the rules, saves, files, what players get in a lobby, the game's data and the rules notes: `npm test`.
+- Rules notes: dice you didn't spend are gone at the end of a turn, and a severe wound that isn't kept closed deals its severity in damage. The app did both already.
 
 ### Fixed
 - **One thing in your saves that can't be read no longer costs you the rest.** Before, one broken character made all of them disappear, and the next change was saved over them. The same went for campaigns, homebrew, rulesets and the Play tab. Now everything else loads, and what can't be read is set aside just as it was: the top of the page says what it is, to download or remove. A broken copy, lore entry or encounter in a campaign doesn't take the campaign with it.
