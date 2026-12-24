@@ -27,7 +27,8 @@ import {
   type FightEnemy,
 } from '@/logic/encounters/fight'
 import { nameOf } from '@/logic/homebrew/homebrew'
-import { aimAt, answerShot, hosted, withdrawAttack } from '@/logic/lobby/lobby'
+import { aimAt, answerShot, withdrawAttack } from '@/logic/lobby/hostFight'
+import { hosted } from '@/logic/lobby/hostState'
 
 // One enemy in the fight going on (draft), for the GM: its health or its wound, its dice, and what it can do with them.
 // What it attacks with can be aimed at a player's character. What players aim at it: see OpenShots.

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { answerAttack, attacksOn, type Attack } from '@/logic/lobby/lobby'
+import { answerAttack, attacksOn } from '@/logic/lobby/joinFight'
+import type { Attack } from '@/logic/lobby/protocol'
 
 // An enemy's attack on the character, from the GM's lobby: stop it with a reaction, or take the hit. On the Play tab,
 // with the reactions there are dice for, and above the player's other screens.

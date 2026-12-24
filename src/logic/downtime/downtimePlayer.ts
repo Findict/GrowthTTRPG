@@ -26,7 +26,8 @@ import {
   type TutorRequest,
 } from './downtime'
 import { nameOf } from '@/logic/homebrew/homebrew'
-import { joined, sendDowntimeAct } from '@/logic/lobby/lobby'
+import { sendDowntimeAct } from '@/logic/lobby/joinDowntime'
+import { joined } from '@/logic/lobby/joinState'
 import { useCondition } from '@/logic/character/playState'
 import { changeCharacter, useCharacters } from '@/logic/character/storage'
 import { describeCheck, rollCheck, type CheckResult, type Condition } from '@/logic/character/wounds'

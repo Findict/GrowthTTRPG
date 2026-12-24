@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import IncomingAttacks from '@/components/character/play/IncomingAttacks.vue'
-import { acceptOffer, declineOffer, dismissNews, joined, leaveLobby, rejoinLobby } from '@/logic/lobby/lobby'
+import { leaveLobby, rejoinLobby } from '@/logic/lobby/join'
+import { joined } from '@/logic/lobby/joinState'
+import { acceptOffer, declineOffer, dismissNews } from '@/logic/lobby/receiving'
 import { playShown } from '@/logic/character/play'
 import { useCharacters } from '@/logic/character/storage'
 import { describeTime } from '@/logic/shared/time'

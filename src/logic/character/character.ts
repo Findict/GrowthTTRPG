@@ -79,13 +79,19 @@ export function withIds(character: Character): Character {
   return updated
 }
 
+/** Enough of a character to load it: the rest is filled in, or empty. */
+export function isSavedCharacter(value: unknown): value is Character {
+  const character = value as Partial<Character> | null
+  return typeof character === 'object' && character !== null && typeof character.id === 'string' && Array.isArray(character.dice)
+}
+
 /** A plain copy, safe to edit without touching the original. */
 export function copyCharacter(character: Character): Character {
   return JSON.parse(JSON.stringify(character)) as Character
 }
 
 /**
- * In play in a campaign: tagged with it (logic/lobby/lobby). Only its name can change, then: playing and the GM change the
+ * In play in a campaign: tagged with it (logic/lobby/bringing). Only its name can change, then: playing and the GM change the
  * rest. A character that isn't is a draft: a template, edited freely, that can't be played. A copy of it can be.
  */
 export function isInPlay(character: Character): boolean {

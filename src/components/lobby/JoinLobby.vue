@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
-import { CODE_LENGTH, isLobbyCode, joined, joinLobby, leaveLobby, normalizeCode } from '@/logic/lobby/lobby'
+import { joinLobby, leaveLobby } from '@/logic/lobby/join'
+import { joined } from '@/logic/lobby/joinState'
+import { CODE_LENGTH, isLobbyCode, normalizeCode } from '@/logic/lobby/protocol'
 
 // A player joins the GM's lobby: their name and the lobby code.
 

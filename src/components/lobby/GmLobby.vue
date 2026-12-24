@@ -10,16 +10,10 @@ import { tooManyDice } from '@/data/rules'
 import { findTrait } from '@/data/traits'
 import { campaignHomebrew, useCampaigns } from '@/logic/campaign/campaigns'
 import { describeDice } from '@/logic/character/dice'
-import {
-  answerEnter,
-  answerReroll,
-  closeLobby,
-  hosted,
-  joinLink,
-  sendCharacter,
-  type LobbyPlayer,
-  type OfferKind,
-} from '@/logic/lobby/lobby'
+import { closeLobby } from '@/logic/lobby/host'
+import { answerEnter, answerReroll, sendCharacter } from '@/logic/lobby/hostGiving'
+import { hosted, type LobbyPlayer } from '@/logic/lobby/hostState'
+import { joinLink, type OfferKind } from '@/logic/lobby/protocol'
 import { describeRemoved, fitFor } from '@/logic/rulesets/rulesets'
 import { describeTime } from '@/logic/shared/time'
 import type { EntryId, Trait } from '@/types'

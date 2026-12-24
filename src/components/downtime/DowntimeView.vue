@@ -29,7 +29,7 @@ import {
   waiting,
 } from '@/logic/downtime/downtimePlayer'
 import { nameOf } from '@/logic/homebrew/homebrew'
-import { joined } from '@/logic/lobby/lobby'
+import { joined } from '@/logic/lobby/joinState'
 import { useCondition } from '@/logic/character/playState'
 import { useCharacters } from '@/logic/character/storage'
 import { describeClock } from '@/logic/shared/time'

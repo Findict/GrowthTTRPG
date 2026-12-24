@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useCampaigns } from '@/logic/campaign/campaigns'
 import { readExport } from '@/logic/campaign/exports'
 import { findHomebrew, useHomebrew } from '@/logic/homebrew/homebrew'
-import { hosted } from '@/logic/lobby/lobby'
+import { hosted } from '@/logic/lobby/hostState'
 
 // The GM's campaigns: open one to change it, make a new one, or load one from a campaign file (logic/campaign/exports).
 

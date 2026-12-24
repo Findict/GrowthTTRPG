@@ -18,7 +18,7 @@ import { describeDice } from '@/logic/character/dice'
 import { countOf } from '@/logic/character/inventory'
 import { freshTurn, rollEnergyDice, useTurn } from '@/logic/character/play'
 import { nameOf } from '@/logic/homebrew/homebrew'
-import { rollTurn } from '@/logic/lobby/lobby'
+import { rollTurn } from '@/logic/lobby/joinFight'
 import type { Character, EntryId } from '@/types'
 
 const props = defineProps<{

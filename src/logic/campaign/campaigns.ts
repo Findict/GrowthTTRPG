@@ -1,6 +1,6 @@
 import { ref, watch } from 'vue'
 import { DEFAULT_LEVELS, MAX_LEVELS, MIN_LEVELS } from '@/data/rules'
-import { copyCharacter, newId, withIds } from '@/logic/character/character'
+import { copyCharacter, isSavedCharacter, newId, withIds } from '@/logic/character/character'
 import { findHomebrew, replacedKinds, type HomebrewKind, type UsedHomebrew } from '@/logic/homebrew/homebrew'
 import { rulesetFor, STANDARD_RULESET, type Ruleset } from '@/logic/rulesets/rulesets'
 import { checkedTraitRules, DEFAULT_TRAIT_RULES, type TraitRules } from '@/logic/rulesets/traitRules'
@@ -13,6 +13,7 @@ import {
 } from '@/logic/downtime/downtime'
 import { toEncounterEnemy, type Encounter, type EncounterEnemy } from '@/logic/encounters/encounters'
 import { toFight, type Fight } from '@/logic/encounters/fight'
+import { loadList, readFields, save, type ReadEach } from '@/logic/shared/saved'
 import type { Character } from '@/types'
 
 // GM mode: the GM's campaigns, saved in the GM's browser.
@@ -148,37 +149,53 @@ export interface Campaign {
 
 const STORAGE_KEY = 'growth.campaigns'
 
+/** Every one of them has to be readable: for a campaign that isn't from this browser's saves. */
+const readAll: ReadEach = (values, what, read) =>
+  (Array.isArray(values) ? values : []).map((value: unknown) => {
+    const one = read(value)
+    if (one === null) throw new Error(`${what} can't be read`)
+    return one
+  })
+
+const readCharacter = (value: unknown) => (isSavedCharacter(value) ? withIds(value) : null)
+
 /** Campaigns saved by an older version miss the newer parts, and have names where there are ids now. */
-function complete(campaign: Partial<Campaign>): Campaign {
+function complete(campaign: Partial<Campaign>, each: ReadEach = readAll): Campaign {
   return {
     ...(campaign as Campaign),
     settings: checkedSettings(campaign.settings),
-    characters: (campaign.characters ?? []).map((copy) => ({ ...copy, character: withIds(copy.character) })),
-    ready: (campaign.ready ?? []).map(withIds),
-    lore: campaign.lore ?? [],
-    encounters: (campaign.encounters ?? []).map((encounter) => ({
-      ...encounter,
-      enemies: ((encounter.enemies ?? []) as unknown[])
-        .map(toEncounterEnemy)
-        .filter((enemy): enemy is EncounterEnemy => enemy !== null),
-    })),
+    characters: each(campaign.characters, `Copy of a character in ${campaign.name}`, (value) => {
+      const copy = readFields<CampaignCharacter>(value)
+      const character = readCharacter(copy?.character)
+      return copy && character && { ...copy, character }
+    }),
+    ready: each(campaign.ready, `Ready-to-go character in ${campaign.name}`, readCharacter),
+    lore: each(campaign.lore, `Lore in ${campaign.name}`, readFields<LoreEntry>),
+    encounters: each(campaign.encounters, `Encounter in ${campaign.name}`, (value) => {
+      const encounter = readFields<Encounter>(value)
+      return (
+        encounter && {
+          ...encounter,
+          enemies: ((encounter.enemies ?? []) as unknown[])
+            .map(toEncounterEnemy)
+            .filter((enemy): enemy is EncounterEnemy => enemy !== null),
+        }
+      )
+    }),
     fight: toFight(campaign.fight),
     downtime: toCampaignDowntime(campaign.downtime),
   }
 }
 
-function load(): Campaign[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as Partial<Campaign>[]).map(complete) : []
-  } catch {
-    return []
-  }
-}
+const load = () =>
+  loadList(STORAGE_KEY, 'your campaigns', 'Campaign', (value, each) => {
+    const campaign = readFields<Partial<Campaign>>(value)
+    return campaign && typeof campaign.id === 'string' ? complete(campaign, each) : null
+  })
 
 const campaigns = ref<Campaign[]>(load())
 
-watch(campaigns, (list) => localStorage.setItem(STORAGE_KEY, JSON.stringify(list)), { deep: true })
+watch(campaigns, (list) => save(STORAGE_KEY, list), { deep: true })
 
 // The app open in another tab: keep up with its changes, so neither overwrites the other.
 window.addEventListener('storage', (event) => {

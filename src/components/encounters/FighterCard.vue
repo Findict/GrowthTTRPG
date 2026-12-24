@@ -4,7 +4,8 @@ import { INCAPACITATED_OVER } from '@/data/rules'
 import { STATE_LABELS, type HealthChange } from '@/logic/character/play'
 import { inDanger, stateOf } from '@/logic/character/wounds'
 import type { Fight } from '@/logic/encounters/fight'
-import { changeHealthOf, type LobbyPlayer } from '@/logic/lobby/lobby'
+import { changeHealthOf } from '@/logic/lobby/hostFight'
+import type { LobbyPlayer } from '@/logic/lobby/hostState'
 
 // How a player's character is doing in a fight (draft), for the GM: health, wounds, this turn's dice and what they used.
 // The GM can change their health: the player's app does it, and it shows in their list, where they can undo it.

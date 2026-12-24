@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
 import { useCampaigns } from '@/logic/campaign/campaigns'
 import { findHomebrew } from '@/logic/homebrew/homebrew'
-import { hostLobby } from '@/logic/lobby/lobby'
+import { hostLobby } from '@/logic/lobby/host'
 import { describeTraitRules, modeLabel } from '@/logic/rulesets/traitRules'
 
 // Hosting a lobby: pick the campaign to run, and open it. (One that's open already goes straight to the lobby.)

@@ -8,7 +8,7 @@ A turn is one unit of combat: everyone rolls their energy dice once and uses eac
 1. Everyone, enemies included, rolls their energy dice at the same time.
 2. The side with the [[#Initiative|initiative]] acts, spending dice as it goes. There is no order within a side: the players work together and say what they do.
 3. The other side reacts, attacks back, or takes the initiative over.
-4. The turn ends when neither side has anything left to do: everyone is out of dice, or both sides pass.
+4. The turn ends when neither side has anything left to do: everyone is out of dice, or both sides pass. Dice you didn't spend are gone: they don't carry over to the next turn.
 # Initiative
 Either the players or the enemies have the **initiative**. That side makes the next move, with anyone on it.
 - **At the start of a fight** the DM decides which side has it, e.g. the one that ambushed the other.
@@ -62,5 +62,4 @@ When you're attacked, you can let it land and answer with a **counteraction** in
 - At 0 health you're **down**: you get a wound and can only move, recover and keep severe wounds closed. The same goes for enemies. See [[Health and Wounds]].
 
 > [!question] Not decided yet
-> - What happens to unspent dice at the end of a turn.
 > - Damage modifiers.

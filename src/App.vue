@@ -15,12 +15,17 @@ import HostLobby from './components/lobby/HostLobby.vue'
 import JoinLobby from './components/lobby/JoinLobby.vue'
 import PlayerHome, { type PlayerTab } from './components/home/PlayerHome.vue'
 import PlayerLobbyBar from './components/lobby/PlayerLobbyBar.vue'
+import SaveProblems from './components/shared/SaveProblems.vue'
 import StartScreen from './components/home/StartScreen.vue'
 import { DATA_PROBLEMS } from './data/load'
 import { campaignHomebrew, campaignRuleset, useCampaigns, type CreationRules } from './logic/campaign/campaigns'
 import { applyHomebrew, findReceived, type HomebrewKind, type UsedHomebrew } from './logic/homebrew/homebrew'
 import { isInPlay } from './logic/character/character'
-import { bringCharacter, bringCopy, canBring, hosted, joined, keepDraft, normalizeCode, resumeLobby } from './logic/lobby/lobby'
+import { bringCharacter, bringCopy, canBring, keepDraft } from './logic/lobby/bringing'
+import { hosted } from './logic/lobby/hostState'
+import { joined } from './logic/lobby/joinState'
+import { normalizeCode } from './logic/lobby/protocol'
+import { resumeLobby } from './logic/lobby/resume'
 import { findRuleset, rulesetDatasetId, STANDARD_RULESET } from './logic/rulesets/rulesets'
 import { useCharacters } from './logic/character/storage'
 import { describeTime } from './logic/shared/time'
@@ -330,6 +335,8 @@ function goToStart() {
           <li v-for="problem in DATA_PROBLEMS" :key="problem">{{ problem }}</li>
         </ul>
       </div>
+
+      <SaveProblems />
 
       <!-- A player in a lobby: shown on every player screen but the join screen -->
       <PlayerLobbyBar

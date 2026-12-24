@@ -8,7 +8,8 @@ import { findCard, FISTS, SHIELD_CARDS, WEAPON_CARDS, WEAPONS } from '@/data/wea
 import { computeSheet } from '@/logic/character/character'
 import { describeThing, inventoryOf, readThing, thingKey, wornThings } from '@/logic/character/inventory'
 import { nameOf } from '@/logic/homebrew/homebrew'
-import { changeThing, changeTrait, MOST_AT_ONCE, type TraitChange } from '@/logic/lobby/lobby'
+import { changeThing, changeTrait } from '@/logic/lobby/hostGiving'
+import { MOST_AT_ONCE, type TraitChange } from '@/logic/lobby/protocol'
 import WeightPill from '@/components/character/WeightPill.vue'
 import type { Character, EntryId, ItemCount, Thing } from '@/types'
 

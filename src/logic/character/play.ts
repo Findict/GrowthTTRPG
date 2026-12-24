@@ -5,6 +5,7 @@ import { signed } from '@/data/spells'
 import { STATS } from '@/data/stats'
 import { newId } from '@/data/ids'
 import { nameOf } from '@/logic/homebrew/homebrew'
+import { loadRecord, readFields, save } from '@/logic/shared/saved'
 import type {
   ActionType,
   Character,
@@ -20,7 +21,7 @@ import { rollDie } from './dice'
 import { addThing } from './inventory'
 import { concentrationHit, type HeldSpell, type MagicState } from './magic'
 import { unspentOf } from './paying'
-import { loadSaved, useCondition, useMagic, useWeaponState, type WeaponState } from './playState'
+import { useCondition, useMagic, useWeaponState, type WeaponState } from './playState'
 import { changeCharacter } from './storage'
 import {
   bleedingOut,
@@ -42,7 +43,7 @@ import {
 
 // A character's turn in a fight (draft): this turn's dice, what was used, and what happened to them. Kept outside the
 // Play tab, so it's still there when the player looks elsewhere, and so the GM can change their health from the lobby
-// (logic/lobby/lobby). Saved in the browser, like health, wounds and charge (playState): a phone that reloads the page
+// (logic/lobby/joinFight). Saved in the browser, like health, wounds and charge (playState): a phone that reloads the page
 // halfway a turn goes on with the same dice.
 
 /** What something used this turn does to whoever it's aimed at. The GM sees it, to use on an enemy. */
@@ -147,8 +148,8 @@ export const freshTurn = (): TurnState => ({
 })
 
 const TURN_KEY = 'growth.play.turn'
-const turns = reactive<Record<string, TurnState>>(loadSaved<TurnState>(TURN_KEY))
-watch(turns, (all) => localStorage.setItem(TURN_KEY, JSON.stringify(all)), { deep: true })
+const turns = reactive<Record<string, TurnState>>(loadRecord(TURN_KEY, 'Turn in a fight', readFields<TurnState>))
+watch(turns, (all) => save(TURN_KEY, all), { deep: true })
 /** Made whole since the app opened: see playState. */
 const wholeTurns = new Set<string>()
 
@@ -199,7 +200,7 @@ export const snap = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
 /**
  * Takes back the last thing this turn: an ability's dice and use, and any change to health, wounds and magic. Returns
- * it: what it did to someone else has to be taken back there (logic/lobby/lobby).
+ * it: what it did to someone else has to be taken back there (logic/lobby/joinFight).
  */
 export function undoLast({ id, condition, magic, turn }: Play): TurnEntry | undefined {
   const last = turn.log.at(-1)

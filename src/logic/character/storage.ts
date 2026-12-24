@@ -4,8 +4,9 @@ import { GAME_BACKGROUNDS, RENAMED_CHILDHOODS } from '@/data/backgrounds'
 import { idFromName } from '@/data/ids'
 import { RENAMED_SPECIES } from '@/data/species'
 import { isUnarmed } from '@/data/weapons'
-import { copyCharacter, withIds } from '@/logic/character/character'
+import { copyCharacter, isSavedCharacter, withIds } from '@/logic/character/character'
 import { STANDARD_RULESET } from '@/logic/rulesets/rulesets'
+import { loadList, save as saveIn } from '@/logic/shared/saved'
 import type { Character } from '@/types'
 
 // Characters are saved in the browser for now.
@@ -13,14 +14,8 @@ import type { Character } from '@/types'
 
 const STORAGE_KEY = 'growth.characters'
 
-function load(): Character[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as Character[]).map(migrate) : []
-  } catch {
-    return []
-  }
-}
+const load = () =>
+  loadList(STORAGE_KEY, 'your characters', 'Character', (value) => (isSavedCharacter(value) ? migrate(value) : null))
 
 /** Brings older saves up to date with renamed things. */
 function migrate(character: Character): Character {
@@ -61,7 +56,7 @@ const RENAMED_PROFICIENCIES: Record<string, string> = { Lore: 'History' }
 
 const characters = ref<Character[]>(load())
 
-watch(characters, (list) => localStorage.setItem(STORAGE_KEY, JSON.stringify(list)), { deep: true })
+watch(characters, (list) => saveIn(STORAGE_KEY, list), { deep: true })
 
 // The app open in another tab: keep up with its changes, so neither overwrites the other.
 window.addEventListener('storage', (event) => {
