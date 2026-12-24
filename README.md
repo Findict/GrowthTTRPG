@@ -24,6 +24,8 @@ Then open the address it prints, usually http://localhost:5173.
 
 `npm run build` makes a static site in `dist/` that can be hosted anywhere.
 
+`npm test` checks the fight rules (hits and wounds, paying with dice, the initiative) and that saves survive something broken in them. The tests are next to what they test, as `*.test.ts`. Those of the fight rules follow the examples in `Documentation/Rules/Combat`: when a rule changes there, change its test too.
+
 ## What it does
 
 - **Start**: Player or GM.

@@ -1,4 +1,6 @@
-# 0.1.13: the first playtest
+# 0.1.15
+- [ ] Improve the phone experience (low priority). On the Play tab, keep the dice and health in view, in a small bar (the page is over four screens long, and the bar scrolls away), and show each ability's damage and effect without hovering. The GM's fight fits a phone, but is long: one card below the other.
+# 0.2.X: the first playtest
 For one evening: 3 or 4 players with new characters, some exploring, a fight, a downtime and a second fight. Making the whole adventure in the app is part of it.
 ## To decide first
 The basics: these come up in the first fight or right after it, and the rules don't have an answer yet.
@@ -42,10 +44,8 @@ Would help:
 - The first-draft numbers under "For me": weapon cards, spells and their saving throws, backgrounds, the trait draft, learning times and training.
 ## Can wait
 Leave these out of the first playtest, so they don't hold it up: what armor does (it can be worn, but only weighs something, so "ignores armor" does nothing), bleeding and poisoning, gaining levels, travel, what sets the species apart, Epic and Legendary traits, and the regions.
-# 0.1.14
-- [ ] Battle maps: the GM shows the players a map for a fight, with everyone on it, and moves them around. It needs the ranges in meters (see 0.1.13). Still to work out: where a map comes from (a picture, or drawn in the app), whether players move their own character, and whether the app checks distances.
-# 0.1.15
-- [ ] Improve the phone experience (low priority). On the Play tab, keep the dice and health in view, in a small bar (the page is over four screens long, and the bar scrolls away), and show each ability's damage and effect without hovering. The GM's fight fits a phone, but is long: one card below the other.
+# 0.2.X: battle maps
+- [ ] Battle maps: the GM shows the players a map for a fight, with everyone on it, and moves them around. It needs the ranges in meters (see the first playtest). Still to work out: where a map comes from (a picture, or drawn in the app), whether players move their own character, and whether the app checks distances.
 # App
 - [ ] Move to TypeScript 7 once vue-tsc supports it (vue-tsc 3.4.3 doesn't: it needs TypeScript's old compiler, which 7 dropped).
 # For me
