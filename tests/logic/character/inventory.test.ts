@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { aCharacter, item, weapon } from '@/test/make'
+import { aCharacter, item, weapon } from '../../make'
 import type { Thing } from '@/types'
-import { addThing, countOf, equip, inventoryOf, isTooHeavy, kitsOf, putAway, readInventory, takeThing, weightOf } from './inventory'
+import { addThing, countOf, equip, inventoryOf, isTooHeavy, kitsOf, putAway, readInventory, takeThing, weightOf } from '@/logic/character/inventory'
 
 // What a character has (Rules/Equipment/Inventory). Nothing may get lost or doubled on the way.
 

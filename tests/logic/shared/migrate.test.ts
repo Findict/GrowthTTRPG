@@ -1,11 +1,11 @@
 import { expect, it, vi } from 'vitest'
-import { storage } from '@/test/browser'
+import { storage } from '../../browser'
 
 // Saves from older versions, brought up to date before anything reads them.
 
 async function migrate() {
   vi.resetModules()
-  await import('./migrate')
+  await import('@/logic/shared/migrate')
 }
 const read = (key: string) => JSON.parse(storage.getItem(key) ?? 'null')
 

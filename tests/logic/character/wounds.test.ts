@@ -9,7 +9,7 @@ import {
   rollCheck,
   stateOf,
   takeHit,
-} from './wounds'
+} from '@/logic/character/wounds'
 
 // The examples are the ones in Rules/Combat/Health and Wounds. When a rule changes there, change it here too.
 

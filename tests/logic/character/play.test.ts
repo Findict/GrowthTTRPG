@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { aCharacter, nextDice, spell } from '@/test/make'
+import { aCharacter, nextDice, spell } from '../../make'
 import type { RolledDie } from '@/types'
-import { computeSheet } from './character'
+import { computeSheet } from '@/logic/character/character'
 import {
   applyHealthChange,
   beginTurn,
@@ -13,7 +13,7 @@ import {
   takeAttack,
   undoLast,
   usePlay,
-} from './play'
+} from '@/logic/character/play'
 
 // A character's turn in a fight: rolling, what happens when it ends, and taking things back.
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { toUsedHomebrew } from '@/logic/homebrew/homebrew'
-import { aCharacter, trait, weapon } from '@/test/make'
+import { aCharacter, trait, weapon } from '../../make'
 import { idFromName } from '@/data/ids'
-import { fitFor, readRuleset, rulesetFor, STANDARD_RULESET } from './rulesets'
-import { DEFAULT_TRAIT_RULES } from './traitRules'
+import { fitFor, readRuleset, rulesetFor, STANDARD_RULESET } from '@/logic/rulesets/rulesets'
+import { DEFAULT_TRAIT_RULES } from '@/logic/rulesets/traitRules'
 
 // Whether a character was made with the right rules goes by the ruleset's hash.
 

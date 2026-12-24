@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { addCharge, concentrationHit, type HeldSpell } from './magic'
-import { spell } from '@/test/make'
+import { addCharge, concentrationHit, type HeldSpell } from '@/logic/character/magic'
+import { spell } from '../../make'
 
 // The examples are the ones in Rules/Combat/Casting Spells.
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GAME_TRAITS, isDraft } from '@/data/traits'
-import { checkedTraitRules, countByRarity, DEFAULT_TRAIT_RULES, drawTraits, estimateByRarity, TRAIT_MODES, type TraitRules } from './traitRules'
+import { checkedTraitRules, countByRarity, DEFAULT_TRAIT_RULES, drawTraits, estimateByRarity, TRAIT_MODES, type TraitRules } from '@/logic/rulesets/traitRules'
 
 // The draft modes (Rules/Characters/Character Creation), with the game's own traits.
 

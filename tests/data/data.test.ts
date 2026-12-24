@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { GAME_FILES, HOMEBREW_KINDS } from '@/logic/homebrew/homebrew'
-import { isId } from './ids'
-import { DATA_PROBLEMS, readEntries } from './load'
-import { readSpell } from './spells'
+import { isId } from '@/data/ids'
+import { DATA_PROBLEMS, readEntries } from '@/data/load'
+import { readSpell } from '@/data/spells'
 
 // The game's own data files (data/json). The app shows mistakes in them at the top of the page: here they stop the tests.
 

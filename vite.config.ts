@@ -8,6 +8,6 @@ export default defineConfig({
   base: './',
   // "@/…" is src/, as in tsconfig.json: for imports from another folder.
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  // The tests (*.test.ts, next to what they test) run without a browser: this stands in for what they need of one.
-  test: { setupFiles: './src/test/browser.ts' },
+  // The tests (in tests/, in the same folders as what they test in src/) run without a browser: this stands in for what they need of one.
+  test: { setupFiles: './tests/browser.ts' },
 })

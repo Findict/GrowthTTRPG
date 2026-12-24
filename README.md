@@ -24,7 +24,7 @@ Then open the address it prints, usually http://localhost:5173.
 
 `npm run build` makes a static site in `dist/` that can be hosted anywhere.
 
-`npm test` checks the rules (fights, magic, characters, the inventory, downtime, trait drafts), that saves survive something broken in them or an older version, that files and lobbies keep the GM's secrets, and that the game's data and the links between the rules notes have no mistakes. The tests are next to what they test, as `*.test.ts`. Those of the rules follow the examples in `Documentation/Rules`: when a rule changes there, change its test too.
+`npm test` checks the rules (fights, magic, characters, the inventory, downtime, trait drafts), that saves survive something broken in them or an older version, that files and lobbies keep the GM's secrets, and that the game's data and the links between the rules notes have no mistakes. The tests are in `tests`, in the same folders as what they test in `src`: `tests/logic/encounters/fight.test.ts` is for `src/logic/encounters/fight.ts`. Those of the rules follow the examples in `Documentation/Rules`: when a rule changes there, change its test too.
 
 ## What it does
 

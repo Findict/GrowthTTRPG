@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RolledDie } from '@/types'
-import { closeWound, DODGE, MOVE, waysToPay, type BaseAbility } from './abilities'
-import { freshCondition } from './wounds'
+import { closeWound, DODGE, MOVE, waysToPay, type BaseAbility } from '@/logic/character/abilities'
+import { freshCondition } from '@/logic/character/wounds'
 
 // Paying for abilities with a turn's dice (Rules/Combat/_Combat and Defending/Dodging), the same for characters and enemies.
 

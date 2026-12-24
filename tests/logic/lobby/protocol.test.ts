@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { aCharacter } from '@/test/make'
-import { isCharacter, isLobbyCode, newLobbyCode, normalizeCode, readCampaignInfo } from './protocol'
+import { aCharacter } from '../../make'
+import { isCharacter, isLobbyCode, newLobbyCode, normalizeCode, readCampaignInfo } from '@/logic/lobby/protocol'
 
 it('a new lobby code is one that can be typed in', () => {
   for (let i = 0; i < 200; i++) expect(isLobbyCode(newLobbyCode())).toBe(true)

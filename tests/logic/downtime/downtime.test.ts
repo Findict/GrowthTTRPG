@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { computeSheet } from '@/logic/character/character'
 import { freshCondition } from '@/logic/character/wounds'
-import { aCharacter, item, spell, trait } from '@/test/make'
+import { aCharacter, item, spell, trait } from '../../make'
 import {
   applyAct,
   applyHealing,
@@ -19,7 +19,7 @@ import {
   unitsLeft,
   type CampaignDowntime,
   type DowntimeAct,
-} from './downtime'
+} from '@/logic/downtime/downtime'
 
 // Rules/World Systems/Down Time, and what the GM's browser does with what players send.
 

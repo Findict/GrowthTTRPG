@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { findNote, HOME, noteAt, NOTES, renderNote, searchNotes } from './rulesDocs'
-import { render } from './markdown'
+import { findNote, HOME, noteAt, NOTES, renderNote, searchNotes } from '@/logic/rules/rulesDocs'
+import { render } from '@/logic/rules/markdown'
 
 // The Rules page: the notes in Documentation/Rules, and the Markdown they're written in.
 

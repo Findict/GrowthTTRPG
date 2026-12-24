@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { moveInitiative, settle, startInitiative, type Initiative, type SideState } from './initiative'
+import { moveInitiative, settle, startInitiative, type Initiative, type SideState } from '@/logic/encounters/initiative'
 
 // Who makes the next move (Rules/Combat/_Combat#Initiative).
 

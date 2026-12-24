@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { aCharacter, trait, weapon } from '@/test/make'
-import { addExperience, computeSheet, equippedCards, freshCopy } from './character'
+import { aCharacter, trait, weapon } from '../../make'
+import { addExperience, computeSheet, equippedCards, freshCopy } from '@/logic/character/character'
 
 describe("a character's numbers", () => {
   it('start with the species, and can say where they come from', () => {

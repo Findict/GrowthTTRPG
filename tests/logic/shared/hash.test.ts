@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { canonicalJson, sha256 } from './hash'
+import { canonicalJson, sha256 } from '@/logic/shared/hash'
 
 // Every id made from a name, and every ruleset's hash, comes from these: a change here would lose track of all of them.
 

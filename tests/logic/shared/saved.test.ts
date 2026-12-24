@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { storage } from '@/test/browser'
+import { storage } from '../../browser'
 
 // Saves have to survive: one thing that can't be read may never cost you the rest, or itself.
 
@@ -19,7 +19,7 @@ const savedNames = (key: string) => (JSON.parse(storage.getItem(key) ?? '[]') as
 /** The app opened again: everything is loaded from what's saved. */
 async function open() {
   vi.resetModules()
-  const { unreadable, notSaved, removeUnreadable } = await import('./saved')
+  const { unreadable, notSaved, removeUnreadable } = await import('@/logic/shared/saved')
   const { useCharacters } = await import('@/logic/character/storage')
   const { useCampaigns } = await import('@/logic/campaign/campaigns')
   return { unreadable, notSaved, removeUnreadable, ...useCharacters(), campaigns: useCampaigns().campaigns }

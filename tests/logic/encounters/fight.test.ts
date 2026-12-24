@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { idFromName } from '@/data/ids'
 import type { Strike } from '@/logic/character/play'
 import type { RolledDie } from '@/types'
-import { newEncounter, newEncounterEnemy } from './encounters'
+import { newEncounter, newEncounterEnemy } from '@/logic/encounters/encounters'
 import {
   countersOf,
   defencesOf,
@@ -17,7 +17,7 @@ import {
   undoEnemy,
   withdrawShot,
   type Shot,
-} from './fight'
+} from '@/logic/encounters/fight'
 
 // The GM's side of a fight, with the game's goblin: 8 health and a short sword (Attack 2+ for 3 damage, Parry).
 

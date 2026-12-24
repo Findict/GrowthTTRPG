@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { storage } from '@/test/browser'
-import { aCharacter } from '@/test/make'
+import { storage } from '../../browser'
+import { aCharacter } from '../../make'
 
 // A campaign's files and what its players get in the lobby: complete where they should be, and without the GM's secrets.
 
@@ -24,9 +24,9 @@ async function open() {
     characters: [{ character: aCharacter({ name: 'Ada' }), player: 'Jo', savedAt: '' }],
     lore: [lore('Innkeeper', true), lore('Murderer', false)],
   }]))
-  const campaigns = await import('./campaigns')
+  const campaigns = await import('@/logic/campaign/campaigns')
   return {
-    ...(await import('./exports')),
+    ...(await import('@/logic/campaign/exports')),
     ...(await import('@/logic/lobby/protocol')),
     campaign: campaigns.useCampaigns().find('c')!,
   }
@@ -82,6 +82,6 @@ describe("the GM's secrets", () => {
 
 it("players work out the same ruleset as their GM's", async () => {
   const { campaign, campaignInfo, readCampaignInfo } = await open()
-  const { campaignRuleset } = await import('./campaigns')
+  const { campaignRuleset } = await import('@/logic/campaign/campaigns')
   expect(readCampaignInfo(JSON.parse(JSON.stringify(campaignInfo(campaign)))).ruleset.hash).toBe(campaignRuleset(campaign).hash)
 })
