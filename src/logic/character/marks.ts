@@ -1,7 +1,7 @@
 import type { EntryId, Weapon, WeaponAction } from '@/types'
 import { loads, needsLoading, throwingSet, thrownBy } from './cardText'
 
-// What a fight leaves on someone until it's over, a character or an enemy: armor that was damaged, whether they've been
+// What a fight leaves on someone until it's over, a character or an enemy: armor that counts less, whether they've been
 // hit, a crossbow that has to be reloaded, knives that lie on the ground. Everything here starts fresh in every fight.
 
 export interface FightMarks {
@@ -74,10 +74,13 @@ export const pickedUp = (cardId: string, marks: FightMarks): FightMarks => ({
 const count = (value: unknown) => (Number.isFinite(value) ? Math.max(0, Math.round(value as number)) : 0)
 const names = (value: unknown) => (Array.isArray(value) ? value.filter((id) => typeof id === 'string') : [])
 
+/** Numbers by id. */
+const counts = (value: unknown) =>
+  typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value).map(([id, n]) => [id, count(n)])) : {}
+
 /** From a save, with whatever's missing filled in. */
 export function toMarks(value: unknown): FightMarks {
   const saved = (typeof value === 'object' && value !== null ? value : {}) as Partial<FightMarks>
-  const thrown = typeof saved.thrown === 'object' && saved.thrown !== null ? saved.thrown : {}
   return {
     armorLess: count(saved.armorLess),
     hurt: saved.hurt === true,
@@ -85,7 +88,7 @@ export function toMarks(value: unknown): FightMarks {
     attacked: saved.attacked === true,
     fled: saved.fled === true,
     unloaded: names(saved.unloaded),
-    thrown: Object.fromEntries(Object.entries(thrown).map(([id, n]) => [id, count(n)])),
+    thrown: counts(saved.thrown),
     dropped: names(saved.dropped) as EntryId<'weapons'>[],
   }
 }

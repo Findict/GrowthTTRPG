@@ -1,4 +1,4 @@
-Your [[_Humanoid Species|species]] sets your starting health, e.g. **12** for humans. Hits take it down: see [[_Combat#Health and damage|Health and damage]]. It comes back in [[Down Time#Healing|downtime]].
+Your [[_Humanoid Species|species]] sets your starting health, e.g. **12** for humans. Hits take it down: see [[_Combat#Health and damage|Health and damage]]. It comes back in [[Down Time#Healing|downtime]] and at [[The End of a Day|the end of a day]].
 
 All of this goes for enemies too. Once every enemy is down, the fight is as good as over: the DM can skip the rest, and just say what happens to them.
 # Down at 0 health
@@ -28,7 +28,7 @@ Each hit that takes you down, or hits you while you're down, can leave a **sever
 - With less than that, it's **partly closed**: what you spent comes off the damage. Severity 3 with a 2 spent on it deals 1.
 - A severe wound you get during a turn starts the turn after.
 - Each severe wound needs its own dice: one 4 can't keep two severity-2 wounds closed. You can add more dice to the same wound later in the turn.
-- They stay after you're back up, until they're treated in [[Down Time#Treating Wounds|downtime]]: pass a Medicine check there, roll your energy dice, and that much severity is treated for good.
+- They stay after you're back up, until they're treated in [[Down Time#Treating Wounds|downtime]]: pass a Medicine check there, roll your energy dice, and that much severity is treated for good. A rest at [[The End of a Day|the end of a day]] helps too.
 
 > **Example**: The goblin's hit above leaves a severe wound of (3 + 7) ÷ 4 = **2**. Its next hit, for 3 with a roll of 6, leaves a second one: (3 + 6) ÷ 4 = **2**. A hit for 1 with a roll of 2 leaves none: (1 + 2) ÷ 4 rounds down to 0.
 # Incapacitated

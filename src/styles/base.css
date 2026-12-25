@@ -57,6 +57,7 @@
 }
 
 body {
+  position: relative;
   margin: 0;
   min-height: 100vh;
   background:
@@ -70,6 +71,25 @@ main {
   max-width: 980px;
   margin: 0 auto;
   padding: 1.5rem 1rem 4rem;
+}
+
+/* Which version this is: at the end of the page on a small screen, always in view on a wide one */
+.app-version {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #cbb994;
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
+@media (min-width: 900px) {
+  .app-version {
+    position: fixed;
+  }
 }
 
 h1,

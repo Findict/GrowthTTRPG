@@ -46,7 +46,7 @@ const carried = computed(() =>
 const tooMuch = computed(() => props.sheet.weight - props.sheet.maxWeight)
 
 /** Switching in a fight takes dice (Rules/Equipment/Weapons): not from here. */
-const NOT_NOW = 'In a fight, switch weapons on the Play tab. Armor stays as it is'
+const NOT_NOW = 'In a fight, switch weapons and armor on the Play tab: it takes a die'
 const fighting = computed(() => fightOf(props.character.id) !== null)
 const why = (thing: Thing) => (fighting.value ? NOT_NOW : (cantEquip(props.character, thing) ?? undefined))
 
@@ -59,7 +59,7 @@ function change(apply: (character: Character) => void) {
   emit('change', copy)
 }
 
-/** A weapon dropped or sheathed in a fight (Play tab) was the one before. */
+/** A weapon dropped in a fight (Play tab) was the one before. */
 function changeGear(slot: Slot | null, apply: (character: Character) => void) {
   change(apply)
   if (slot === 'weapon' || slot === 'shield') useWeaponState(props.character.id).value = 'hand'

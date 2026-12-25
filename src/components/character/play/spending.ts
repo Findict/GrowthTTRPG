@@ -27,7 +27,7 @@ import {
   type Strike,
   type TurnEntry,
 } from '@/logic/character/play'
-import { allyHurt, attacksOn, isCaughtOut, stopAttack, treat } from '@/logic/lobby/joinFight'
+import { allyHurt, attacksOn, stopAttack, treat } from '@/logic/lobby/joinFight'
 import type { Attack } from '@/logic/lobby/protocol'
 import { describeCheck, rollCheck } from '@/logic/character/wounds'
 import type { Character, CharacterSheet, MagicColor, RollRequirement, Spell } from '@/types'
@@ -46,8 +46,11 @@ export type Status =
 
 /** What casting it does to a target: the charge it uses is its roll. */
 export function strikeOf(spell: Spell, damage = spell.damage): Strike {
-  const { cost, save } = spell
-  return { roll: cost, damage, save: save && { stat: save.stat, modifier: saveModifier(spell, save), half: save.half } }
+  const { cost, curse, save } = spell
+  return {
+    roll: cost, damage, save: save && { stat: save.stat, modifier: saveModifier(spell, save), half: save.half },
+    ...(curse && { curse }),
+  }
 }
 
 export function useSpending(props: { character: Character; sheet: CharacterSheet }, fighter: Fighter, abilities: Abilities) {
@@ -71,14 +74,13 @@ export function useSpending(props: { character: Character; sheet: CharacterSheet
     }
   }
 
-  /** Why something else stops them from using it: too much to carry, armor, a trait, or being surprised. Or null. */
+  /** Why something else stops them from using it: too much to carry, armor or a trait. Or null. */
   function heldBackFrom(ability: Ability): string | null {
+    if (turn.resting) return "You're resting"
     if (tooMuch.value > 0) return 'You carry too much: drop something first'
-    if (ability.type === 'reaction' && isCaughtOut(props.character.id)) return "Surprised: you can't react yet"
     if (ability.key === DODGES.key && !canDodgeIn(props.sheet.armor)) return "You can't dodge in heavy armor"
     const deed = {
       moves: ability.key === MOVE.key,
-      defends: ability.type === 'reaction',
       attacks: ability.type === 'action' && ability.aimed,
       free: ability.spell !== undefined && !ability.spell.concentration,
     }

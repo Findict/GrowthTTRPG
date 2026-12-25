@@ -14,6 +14,7 @@ import {
   takeAttack,
   takeHealing,
 } from '@/logic/character/play'
+import { endDay } from '@/logic/character/rest'
 import { othersOf } from '@/logic/lobby/joinFight'
 import { armorText, throughArmor } from '@/logic/character/armor'
 import { hitOutcome, inDanger, type SevereWound } from '@/logic/character/wounds'
@@ -143,7 +144,7 @@ const isFull = computed(() => state.value === 'up' && condition.health === props
         Their roll
         <input class="narrow" type="number" min="1" :value="opponentRoll ?? ''" @input="onTheirRoll" />
       </label>
-      <label v-if="armor > 0" class="inline small" title="From the attack, e.g. &quot;ignores 2 armor&quot;. A spell ignores all of it.">
+      <label v-if="armor > 0" class="inline small" title="From the attack, e.g. &quot;ignores 2 armor&quot;.">
         Ignores armor
         <input v-model.number="ignores" class="narrow" type="number" min="0" placeholder="0" />
       </label>
@@ -236,6 +237,10 @@ const isFull = computed(() => state.value === 'up' && condition.health === props
         The combat is over
       </button>
       <button type="button" class="small" :disabled="isFull" @click="fullHealth(play, sheet.health)">Back to full health</button>
+      <!-- In a lobby, the GM says so -->
+      <button v-if="othersOf(character.id) === null && !turn.resting" type="button" class="small" @click="endDay(character, sheet)">
+        End the day
+      </button>
     </div>
   </div>
 </template>

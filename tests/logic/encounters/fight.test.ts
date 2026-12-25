@@ -14,7 +14,6 @@ import {
   inFight,
   nextTurn,
   receiveShot,
-  setInitiative,
   startFight,
   stateOfEnemy,
   stopShot,
@@ -24,7 +23,7 @@ import {
   withdrawShot,
   type Shot,
 } from '@/logic/encounters/fight'
-import { moveInitiative } from '@/logic/encounters/initiative'
+import { trait } from '../../make'
 
 // The GM's side of a fight, with the game's goblin: 8 health and a short sword (Attack 2+ for 3 damage, Parry).
 
@@ -80,7 +79,7 @@ describe("a player's attack", () => {
     const { fight, enemy } = goblins(3, 1)
     const shot = attack(2)
     receiveShot(fight, enemy, shot)
-    const parry = defencesOf(fight, enemy, shot.strike).find(({ ability }) => ability.name === 'Parry')!
+    const parry = defencesOf(enemy, shot.strike).find(({ ability }) => ability.name === 'Parry')!
     expect(stopShot(fight, enemy, shot, parry.ability, parry.dice)).toBe('stopped (Parry)')
     expect(fight.initiative.side).toBe('enemies')
     expect(enemy).toMatchObject({ incoming: [], condition: { health: 8 }, dice: [{ spent: true }, { spent: false }] })
@@ -165,12 +164,12 @@ describe('an enemy in armor', () => {
     expect(enemy.condition.health).toBe(5)
   })
 
-  it("doesn't stop a spell, or what an attack ignores, and less after a Dent", () => {
+  it("stops a spell too, but not what an attack ignores, and less after a Dent", () => {
     const { fight, enemy } = goblins(1, 1)
     enemy.changes = { Armor: 2 }
     const hit = (strike: Partial<Strike>) => takeShot(fight, enemy, { ...attack(4, 2), id: `${Math.random()}`, strike: { roll: 4, damage: 2, save: null, ...strike } })
     expect(hit({ ignores: 1 })).toBe('1 damage (armor stops 1)')
-    expect(hit({ save: { stat: 'Dexterity', modifier: 100, half: false } })).toBe('not resisted, 2 damage')
+    expect(hit({ save: { stat: 'Dexterity', modifier: 100, half: false } })).toBe('not resisted, 1 damage (armor stops 1)')
     hit({ lowers: 1 })
     expect(enemyArmor(enemy)).toBe(1)
     undoEnemy(fight, enemy)
@@ -187,22 +186,27 @@ describe('an enemy in armor', () => {
   })
 })
 
-describe('a side that is surprised', () => {
-  it("can't react until it gets the initiative", () => {
-    const fight = startFight({ ...newEncounter('e'), enemies: [goblin()] }, 'players', [], true)
-    const [enemy] = fight.enemies
-    enemy.dice = [{ size: 4, value: 4, spent: false, bonus: false }]
-    expect(defencesOf(fight, enemy, attack(1).strike)).toEqual([])
-    setInitiative(fight, moveInitiative(fight.initiative, 'enemies'))
-    expect(defencesOf(fight, enemy, attack(1).strike)).not.toEqual([])
-    setInitiative(fight, moveInitiative(fight.initiative, 'players'))
-    expect(defencesOf(fight, enemy, attack(1).strike)).not.toEqual([])
+describe("a spell's curse", () => {
+  const slowed = trait('Slowed')
+  const curse = (modifier: number): Shot => ({
+    ...attack(4, null, { stat: 'Dexterity', modifier, half: false }), strike: { roll: 4, damage: null, save: { stat: 'Dexterity', modifier, half: false }, curse: slowed },
   })
 
-  it('is ready at the start of the second turn', () => {
-    const fight = startFight({ ...newEncounter('e'), enemies: [goblin()] }, 'players', [], true)
-    nextTurn(fight)
-    expect(fight.initiative.surprise).toBe(false)
+  it("is on an enemy that doesn't resist it, until it's undone", () => {
+    const { fight, enemy } = goblins(3, 4)
+    expect(takeShot(fight, enemy, curse(-100))).toBe('resisted')
+    expect(enemy.curses).toEqual([])
+    expect(takeShot(fight, enemy, curse(100))).toBe('not resisted, cursed: Slowed')
+    expect(enemy.curses).toEqual([slowed])
+    undoEnemy(fight, enemy)
+    expect(enemy.curses).toEqual([])
+  })
+
+  it('slows it down: half of what the die shows', () => {
+    const { fight, enemy } = goblins(3, 1)
+    enemy.curses = [slowed]
+    const move = enemyAbilities(enemy).find(({ name }) => name === 'Move')!
+    expect(useEnemyAbility(fight, enemy, move, [0]).note).toBe('1 further')
   })
 })
 

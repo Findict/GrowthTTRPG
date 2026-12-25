@@ -53,17 +53,24 @@ import { INCAPACITATED_OVER, KILLING_BLOW_FROM } from '@/data/rules'
     </p>
     <p>
       <strong>Weapons:</strong> only the actions your proficiency unlocks are listed, each with its damage. Under the
-      abilities: what unlocks next. Drop yours for free, or sheathe it with any die: then draw another one you carry, for a
-      die. A crossbow has to be loaded again after a shot, and a thrown knife costs a die to pick up. After a fight, all of
-      that is back as it was.
+      abilities: what unlocks next. Drop yours for free, or put it in your inventory with any die: then draw another one you carry, for a
+      die. A crossbow has to be loaded again after a shot, and a thrown knife costs a die to pick up. After a fight, you
+      have back what you dropped and threw.
+    </p>
+    <p>
+      <strong>Armor:</strong> put on other armor you carry, or take yours off, for a die.
     </p>
     <p>
       <strong>Carrying too much:</strong> with more weight than your Strength you can't move or use dice. The app asks
       what to drop, and then you go on with the dice you have left.
     </p>
     <p>
-      <strong>Traits:</strong> Pyromaniac, Battle Fury, Coward, Pacifist, Butterfingers, Quick Draw, Slowed and Lucky do
+      <strong>Traits:</strong> Pyromaniac, Coward, Pacifist, Butterfingers, Quick Draw, Slowed and Lucky do
       what they say by themselves. Lucky's reroll is a button: under the dice for a die, or after a failed check.
+    </p>
+    <p>
+      <strong>The end of a day:</strong> your GM says when. You roll your energy dice once to heal with, can change your
+      prepared spells, and what you can do once a day is back. Outside a lobby, there's a button for it under Health.
     </p>
     <p><strong>Checks:</strong> click a stat or a proficiency to roll one, with what your GM says goes onto the d20.</p>
     <p>

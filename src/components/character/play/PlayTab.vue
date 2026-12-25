@@ -13,21 +13,23 @@ import MagicPanel from './MagicPanel.vue'
 import MovementPanel from './MovementPanel.vue'
 import PickDice from './PickDice.vue'
 import PlayBar from './PlayBar.vue'
+import RestPanel from './RestPanel.vue'
 
 const props = defineProps<{ character: Character; sheet: CharacterSheet }>()
-providePlayTab(props)
+const { turn } = providePlayTab(props)
 </script>
 
 <template>
   <div class="stack play" role="tabpanel">
     <PlayBar :character="character" :sheet="sheet" />
-    <AbilitiesPanel :sheet="sheet" />
+    <RestPanel v-if="turn.resting" :character="character" :sheet="sheet" />
+    <AbilitiesPanel v-else :sheet="sheet" />
     <div class="two-columns play-pair">
       <HealthPanel :character="character" :sheet="sheet" />
-      <MovementPanel :sheet="sheet" />
+      <MovementPanel v-if="!turn.resting" :sheet="sheet" />
     </div>
     <MagicPanel :sheet="sheet" />
-    <ChecksPanel :sheet="sheet" />
+    <ChecksPanel :character="character" :sheet="sheet" />
     <PickDice />
   </div>
 </template>

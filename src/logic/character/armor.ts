@@ -2,9 +2,9 @@ import { ARMOR_LEAVES } from '@/data/rules'
 import type { Armor } from '@/types'
 
 // What armor does (Rules/Combat/Defending/Armor): each point takes 1 off the damage of an attack that hits, but at least
-// 1 gets through. Spells aren't attacks with a weapon: armor doesn't stop them.
+// 1 gets through. For spells too.
 
-/** What an attack does to armor, besides its damage. Spells ignore all of it. */
+/** What an attack does to armor, besides its damage. */
 export interface AgainstArmor {
   /** Points that don't count against it. */
   ignores?: number

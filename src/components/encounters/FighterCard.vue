@@ -32,7 +32,7 @@ function change(what: HealthChange) {
 
 const amount = ref<number | ''>('')
 const theirRoll = ref<number | ''>('')
-/** Not for a spell, or what ignores it. */
+/** Not for what ignores it. */
 const armorCounts = ref(true)
 const typed = computed(() => Math.round(Number(amount.value) || 0))
 
@@ -133,7 +133,7 @@ function kill() {
             Their roll
             <input v-model.number="theirRoll" type="number" min="1" class="narrow" />
           </label>
-          <label v-if="play.armor" class="inline" title="Not for a spell, or an attack that ignores armor">
+          <label v-if="play.armor" class="inline" title="Not for an attack that ignores armor">
             <input v-model="armorCounts" type="checkbox" />
             Armor counts
           </label>

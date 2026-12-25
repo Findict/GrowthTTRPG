@@ -15,6 +15,7 @@ The weights are listed with the [[Weapons#All cards|weapons and shields]], [[Equ
 However it came about, e.g. the GM gave you something heavy or your Strength went down: you can't move or use any dice until you've dropped enough. You choose what to drop. After that you go on with the dice you have left, and there is no lasting penalty.
 - What you hold and wear can be dropped too, also in a fight.
 - A weapon on the ground isn't carried.
+- The GM can let you use a die anyway, when that's better for the story or the moment. The app lets you cross off dice by hand for that.
 # What you start with
 - Two primitive [[Medical Kits|medical kits]] and a professional one.
 - The equipment you pick when you make your character. It can't weigh more than you can carry.
@@ -23,4 +24,4 @@ However it came about, e.g. the GM gave you something heavy or your Strength wen
 - What the party finds, anyone in it can take. You can hand things to each other.
 - The GM gives you things, and can take them.
 - You can't take something that's too heavy for you.
-- Outside a fight, change what you hold and wear as you like. In a fight, switching weapons takes [[_Combat#Energy dice|dice]]: see [[Weapons#Switching weapons]].
+- Outside a fight, change what you hold and wear as you like. In a fight, switching weapons or armor takes [[_Combat#Energy dice|dice]]: see [[Weapons#Switching weapons]] and [[Equipment/Armor|Armor]].

@@ -9,12 +9,17 @@ Versions are `major.minor.build`. For a new version, add a section at the top wi
 Mechanical polishing: the rules that come up in the first fight or right after it. Everyone in a lobby needs this version.
 
 ### Added
-- **Armor works**: each point takes 1 off a hit, but at least 1 damage gets through. Attacks that ignore armor, or make it count less for the rest of the fight, do so by themselves. Spells ignore it, and you can't dodge in heavy armor. Creatures can have armor, and the GM can change it for each enemy in an encounter.
-- **Ranges in meters** on the weapon cards, and a range for every spell (a first draft). Homebrew spells can have one too.
+- **The end of a day**: the GM ends it from the lobby, and everyone rests. Players roll their energy dice once, and use each die for twice as much health, or to take that much off a wound. What's once a day, like Lucky, is back, and prepared spells can be changed. Characters who weren't there rest when they're back in the lobby. Outside a lobby, there's a button for it on the Play tab.
+- **Armor works**: each point takes 1 off a hit, but at least 1 damage gets through. Attacks that ignore armor, or make it count less for the rest of the fight, do so by themselves. It counts against spells too. You can't dodge in heavy armor. Creatures can have armor, and the GM can change it for each enemy in an encounter.
+- **Ranges in meters** on the weapon cards, in place of names like Close and Long, and a range for every spell (a first draft). Homebrew spells can have one too. Older homebrew files still read.
 - **Experience after a fight**: when the GM ends one, the app suggests 5 for every level of the enemies. The GM ticks what each character used, and it's divided over that.
-- **Surprise**: the GM can start a fight with one side surprised. It can't react until it gets the initiative, or until the second turn.
-- **Switching weapons in a fight**: drop, sheathe, draw or pick up any weapon you carry, for the dice it costs.
-- **Traits that do something in a fight** now do it in the app: Lucky, Battle Fury, Pyromaniac, Coward, Pacifist, Butterfingers and Slowed. Quick Draw counts for every weapon you draw.
+- **The version** is at the bottom left of the page, so everyone in a lobby can check they have the same one.
+- **A log of every roll** for the GM, next to the lobby on a computer: energy dice, what they were used for and what came of it, checks, saving throws and downtime, by players and enemies. What someone takes back is crossed out. On a small screen it's folded up.
+- **Everyone's energy dice** at a glance for the GM: the players' and the enemies', with how many each side has left.
+- **Spells can put a curse on someone** who doesn't resist it. None of the game's spells does yet; homebrew spells can. Enemies can be cursed too, and the GM lifts it.
+- **Switching weapons in a fight**: drop, sheathe, draw or pick up any weapon you carry, for the dice it costs. What you sheathe goes into your inventory.
+- **Changing armor in a fight**: put it on, take it off or swap it, for a die.
+- **Traits that do something in a fight** now do it in the app: Lucky, Pyromaniac, Coward, Pacifist, Butterfingers and Slowed. Quick Draw counts for every weapon you draw.
 - **Crossbows have to be loaded**, and **throwing knives run out**: pick them up for a die each, or get them all back after the fight.
 - **Roll a check** by clicking a stat or proficiency, with the GM's modifier.
 - Drop or hand over **several of the same thing** at once.
@@ -22,6 +27,9 @@ Mechanical polishing: the rules that come up in the first fight or right after i
 ### Changed
 - **Severe wounds can be kept partly closed**: dice that add up to less than the severity take that much off the damage. For enemies too.
 - **Carrying too much**: you can't move or use abilities until you've dropped enough, and the app asks what to drop. That works during a fight, also for what you hold and wear.
+
+### Removed
+- **Battle Fury**: it pushed players into killing everything, and that's not what Growth is about.
 
 ## 0.1.14 - 2026-12-24
 

@@ -316,8 +316,7 @@ const heldSpells = computed(() =>
           </p>
           <p>Each spell needs certain proficiencies and a magic value, e.g. Fireball needs Fire magic 4 and Blue magic 4. A spell you're missing something for is marked.</p>
           <p>
-            In the rules you change your prepared spells once a day, at the end of the day, or in downtime for a time
-            unit. New spells are learned in downtime.
+            You change your prepared spells at the end of a day, on the Play tab, or in downtime for a time unit. New spells are learned in downtime.
           </p>
           <p>
             Casting takes charge, which you build up with energy dice, up to your magic value in that colour. Each spell

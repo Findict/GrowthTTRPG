@@ -6,6 +6,7 @@ import { creatureLevel, findCreature } from '@/data/creatures'
 import { INCAPACITATED_OVER } from '@/data/rules'
 import { signed } from '@/data/spells'
 import { findPersonality } from '@/data/personalities'
+import { findTrait } from '@/data/traits'
 import { describeRoll } from '@/logic/character/dice'
 import { STATE_LABELS, strikeText, type Strike } from '@/logic/character/play'
 import { bleedingOut, inDanger } from '@/logic/character/wounds'
@@ -31,6 +32,7 @@ import {
 import { nameOf } from '@/logic/homebrew/homebrew'
 import { aimAt, answerShot, withdrawAttack } from '@/logic/lobby/hostFight'
 import { hosted } from '@/logic/lobby/hostState'
+import { addRoll } from '@/logic/lobby/rolls'
 
 // One enemy in the fight going on (draft), for the GM: its health or its wound, its dice, and what it can do with them.
 // What it attacks with can be aimed at a player's character. What players aim at it: see OpenShots.
@@ -66,7 +68,7 @@ const against = ref('')
 const picked = computed(() => props.strikes.find((strike) => strike.key === against.value))
 const damage = ref<number | ''>('')
 const typedRoll = ref<number | ''>('')
-/** Its armor counts against a hit typed in: not for a spell, or what ignores it. */
+/** Its armor counts against a hit typed in: not for what ignores it. */
 const armorCounts = ref(true)
 const armor = computed(() => enemyArmor(props.enemy))
 const theirRoll = computed(() => picked.value?.strike.roll ?? (Number(typedRoll.value) || null))
@@ -144,6 +146,13 @@ function undo() {
     </p>
     <p v-if="!creature" class="small error">Not one of this campaign's creatures any more: only its health is left.</p>
 
+    <p v-for="curse in enemy.curses" :key="curse" class="small row wrap">
+      <span class="chip curse" :title="findTrait(curse)?.effects">{{ nameOf('traits', curse) }}</span>
+      <button type="button" class="small" @click="emit('change', (e) => (e.curses = e.curses.filter((other) => other !== curse)))">
+        Lift the curse
+      </button>
+    </p>
+
     <div class="row between wrap">
       <span class="fight-health" :class="{ zero: !isUp }">
         <template v-if="isUp">
@@ -208,7 +217,7 @@ function undo() {
           Their roll
           <input v-model.number="typedRoll" type="number" min="1" class="narrow" />
         </label>
-        <label v-if="armor" class="inline" title="Not for a spell, or an attack that ignores armor">
+        <label v-if="armor" class="inline" title="Not for an attack that ignores armor">
           <input v-model="armorCounts" type="checkbox" />
           Armor counts
         </label>
@@ -281,7 +290,7 @@ function undo() {
     </div>
     <details v-if="creature" class="small">
       <summary>Numbers and saving throws</summary>
-      <SavingThrow :stats="stats" />
+      <SavingThrow :stats="stats" @rolled="(text, passed) => addRoll(enemy.name, 'enemies', 'Saving throw', text, passed)" />
       <CreatureCard :creature="creature" :changes="enemy.changes" />
     </details>
   </li>

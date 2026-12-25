@@ -148,3 +148,127 @@ input.code-input {
   border-radius: 999px;
   padding: 0.15rem 0.6rem;
 }
+
+/* The GM's lobby: everyone's energy dice and every roll, next to it on a wide screen */
+
+.lobby-layout,
+.lobby-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.lobby-main {
+  min-width: 0;
+}
+
+.energy-overview h2,
+.energy-overview h3 {
+  margin: 0;
+}
+
+.energy-overview h3 {
+  margin-top: 0.5rem;
+  font-size: 1rem;
+}
+
+.energy-overview ul,
+.roll-log ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.energy-overview li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem 0.6rem;
+  padding: 0.2rem 0;
+}
+
+.energy-name {
+  font-weight: 600;
+}
+
+.energy-dice {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.energy-dice .die-face {
+  min-width: 1.9rem;
+  height: 2rem;
+  padding: 0 0.2rem;
+  border-radius: 7px;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.roll-log summary {
+  cursor: pointer;
+}
+
+.roll-log summary h2 {
+  display: inline;
+}
+
+.roll-log ol {
+  max-height: 20rem;
+  margin: 0.5rem 0;
+  overflow-y: auto;
+}
+
+.roll-line {
+  margin-bottom: 0.25rem;
+  padding-left: 0.5rem;
+  border-left: 4px solid #3f8a3a;
+  overflow-wrap: anywhere;
+}
+
+.roll-line.by-enemies {
+  border-left-color: var(--bad);
+}
+
+.roll-line.undone {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+.roll-turn {
+  margin: 0.5rem 0 0.25rem;
+  font-weight: 600;
+}
+
+@media (min-width: 1100px) {
+  main:has(.lobby-layout) {
+    max-width: 1380px;
+  }
+
+  .lobby-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    align-items: start;
+  }
+
+  .lobby-side {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+  }
+
+  .lobby-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .roll-log ol {
+    max-height: 60vh;
+  }
+}

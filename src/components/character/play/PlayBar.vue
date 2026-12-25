@@ -142,6 +142,7 @@ function lockedFor(dieIndex: number): string {
     <div class="play-dice-row">
       <button v-if="mustRoll" type="button" class="play-alert" @click="roll">Turn {{ fight?.turn }}: roll your dice</button>
       <strong v-else-if="fight">Turn {{ fight.turn }}</strong>
+      <strong v-else-if="turn.resting">Resting</strong>
       <button v-else type="button" class="primary" @click="roll">{{ rolled.length ? 'New turn' : 'Roll energy dice' }}</button>
       <ul v-if="rolled.length" class="dice">
         <li v-for="(die, i) in rolled" :key="i">
@@ -174,9 +175,7 @@ function lockedFor(dieIndex: number): string {
         {{ unspent.length }} of {{ rolled.length }} left
       </span>
       <template v-if="isLucky">
-        <button v-if="luckUsed" type="button" class="small link-button" title="Your reroll is back" @click="luckUsed = false">
-          Lucky: used today. New day?
-        </button>
+        <span v-if="luckUsed" class="muted small" title="Your reroll is back at the end of the day">Lucky: used today</span>
         <button v-else-if="canReroll" type="button" class="small" @click="rerollCheck">Lucky: roll that check again</button>
         <button v-else-if="unspent.length" type="button" class="small" :class="{ active: rerolling }" @click="rerolling = !rerolling">
           {{ rerolling ? 'Click the die to roll again' : 'Lucky: reroll a die' }}
@@ -191,12 +190,12 @@ function lockedFor(dieIndex: number): string {
     </div>
 
     <div v-if="rolled.length || turnLog.length" class="play-turn-row">
-      <label class="inline small">
+      <label v-if="!turn.resting" class="inline small">
         Their roll
         <input class="narrow" type="number" min="1" :value="opponentRoll ?? ''" @input="onTheirRoll" />
       </label>
       <p class="small play-log">
-        <span class="muted">This turn:</span>
+        <span class="muted">{{ turn.resting ? 'This rest:' : 'This turn:' }}</span>
         <template v-if="turnLog.length">
           <span v-for="(entry, n) in turnLog" :key="n" class="play-log-entry">{{ entry.name }}<template v-if="entry.dice.length && !entry.key.startsWith('spell/')"> ({{ diceText(entry.dice) }})</template><span v-if="entry.note" class="play-log-note">: {{ entry.note }}</span><span v-for="at in entry.aimed" :key="at.id" class="play-log-note">{{ ` ${aimedText(at)}` }}</span></span>
         </template>

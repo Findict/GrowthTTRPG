@@ -6,6 +6,7 @@ import { withdrawShot } from '@/logic/encounters/fight'
 import type { Names } from '@/logic/rulesets/rulesets'
 import { isId } from '@/data/ids'
 import type { EntryId } from '@/types'
+import { sendDay } from './hostDay'
 import { takeDowntimeAct } from './hostDowntime'
 import { fightInfo, partyNow, passThing, passTreatment, sendAgain, takeAnswer, takePlayerStrike } from './hostFight'
 import { hosted, playerConnections, type HostedLobby, type LobbyPlayer } from './hostState'
@@ -20,6 +21,7 @@ import {
   send,
   type ToGm,
 } from './protocol'
+import { addRoll, characterName, followPlayer, openRolls } from './rolls'
 import { forget, remember } from './session'
 
 // Hosting a lobby, as the GM: opening and closing it, and what players' apps send. What comes of a message is in hostFight,
@@ -39,6 +41,7 @@ export function hostLobby(campaignId: string) {
 function openUnder(campaignId: string, code: string, tries: number) {
   const lobby = reactive<HostedLobby>({ campaignId, code, status: 'starting', error: '', players: [], attacks: {} })
   hosted.value = lobby
+  openRolls(campaignId)
   const peer = new Peer(ID_PREFIX + code, PEER_OPTIONS)
   hostPeer = peer
 
@@ -111,7 +114,10 @@ function welcomePlayer(lobby: HostedLobby, connection: DataConnection) {
         useCampaigns().keepCopy(lobby.campaignId, message.character, player.name)
         const back = player.characterId !== message.character.id
         player.characterId = message.character.id
-        if (back) sendAgain(lobby, player)
+        if (back) {
+          sendAgain(lobby, player)
+          sendDay(lobby, player)
+        }
       }
     } else if (message?.type === 'downtime' && player) {
       takeDowntimeAct(lobby, player, message.act)
@@ -123,6 +129,10 @@ function welcomePlayer(lobby: HostedLobby, connection: DataConnection) {
       player.entering = { character: message.character, names: Object.fromEntries(names) as Names }
     } else if (message?.type === 'play' && player) {
       player.play = readPlayInfo(message.play)
+      followPlayer(lobby, player)
+    } else if (message?.type === 'check' && player) {
+      const who = characterName(lobby, player.characterId) || player.name
+      addRoll(who, 'players', 'Check', String(message.text ?? '').slice(0, 300), message.passed === true)
     } else if (message?.type === 'answer' && player) {
       const attack = lobby.attacks[String(message.id)]
       if (attack?.playerId === player.id)

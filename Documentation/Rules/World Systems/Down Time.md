@@ -2,7 +2,7 @@ Downtime is the time between activities in your adventure. Downtime is declared 
 # Declaring Down Time
 When the GM declares downtime, he declares that you are safe, in a safe place and that you can use some time to rest, recover, and other activities that can give them several benefits. The GM determines how much down time is given and communicates this to the players, giving them one time unit to spend per 15 minutes down time. Every action below takes one time unit; learning a spell takes several. You can spend several time units on the same action in one go, with a roll for each. Any action may be used as many times as a player likes, as long as they still make sense to do.
 
-General guidelines are to offer your players downtime when travelling and right before or after ending a day. Down time is the best way they can treat their wounds and improve their characters, building a real sense of investment.
+General guidelines are to offer your players downtime when travelling and right before or after [[The End of a Day|ending a day]]. Down time is the best way they can treat their wounds and improve their characters, building a real sense of investment.
 
 With the character website, the GM prepares places to explore, things to study and whole downtimes on the campaign's Downtime tab, and starts one from the lobby. Each player spends their time units on their own screen, where their dice are rolled, and the GM sees what everyone does.
 # Down Time Actions

@@ -1,24 +1,17 @@
 # 0.1.15: Mechanical polishing
 The rules that come up in the first fight or right after it, and what the app needs to follow them. The first round is built: this is what came out of it.
-## To confirm
-The app works with these, but I haven't decided them: they're filled in to get going.
-- [ ] Armor: each point takes 1 off a hit, but at least 1 damage gets through. Padded and leather armor have 1 point, chain and scale 2, plate 3. Scale weighs more than chain and does the same: give one of them something. See [[Defending/Armor]].
-- [ ] Spells ignore armor. See [[Defending/Armor]].
-- [ ] Ranges: Close 1 meter, Reach 2, Short 10, Long 30, and a step back is 1. See [[Weapons#Range]].
-- [ ] Surprise: that side can't use reactions or attack back until it gets the initiative, or until the second turn. See [[_Combat#Initiative]].
-- [ ] Battle Fury: the +2 counts for spells that deal damage too. "Can't flee" is only text: the app can't tell fleeing from moving.
-- [ ] Coward: the die that goes on moving away can be spent without the initiative, and until then nothing else can be done with dice, defending included.
-- [ ] Slowed also halves the meters from dice, rounded down.
-- [ ] Sheathing puts away the weapon and the shield together, for one die.
+## The end of a day
+Built: see [[The End of a Day]]. Still to decide:
+- [ ] Does charge you built up stay overnight, and a spell you're holding? For now both do.
+- [ ] Dice from traits don't count when resting, like in downtime. Should they?
 ## Left over
-- [ ] Decide whether armor can be put on or taken off during a fight. Now it can't, except to leave it behind when carrying too much.
+- [ ] Armor and weapons don't get damaged. Dent and Sunder still make armor count less, and Splinter still takes a shield away, until the fight is over. Should those three do something else?
+- [ ] Decide which spells put a curse on someone, and which curse. The app can do it, also for homebrew spells, but none of the game's spells does yet, and Slowed is the only curse.
+- [ ] Enemies casting a cursing spell: the GM gives the character the curse by hand, from the lobby.
 - [ ] Do more of what the cards say by themselves: pushing, losing a die, "can't be parried", hitting several enemies. Now the GM and the players do those by hand; only damage and armor go by themselves.
 - [ ] Enemies: trait effects, and running out of bolts, knives or strength to carry. They have none of it now.
-- [ ] Show the GM the checks players roll by clicking a stat or proficiency. Now only the player sees the result.
-- [ ] Lucky's "once a day": the player says when a new day starts. Decide whether the GM should, or a downtime.
 - [ ] Pyromaniac: also for fire-enchanted weapons, once there are any. Now only for fire spells.
-- [ ] Carrying too much: dice can still be crossed off by hand by clicking them, on the Play tab and the Equipment tab. Decide whether that has to stop too.
-- [ ] Write [[Ambush]], [[Observation]] and [[Infiltration]]: still empty, now that surprise has a rule.
+- [ ] Write [[Ambush]], [[Observation]] and [[Infiltration]]: still empty. For now, surprise only means starting with the initiative.
 # 0.1.16: The mobile update
 Players will mostly have a phone at the table. The app has to be as good there as on a computer, and forgive a wrong tap.
 - [ ] Play tab: keep the dice and health in view, in a small bar. The page is over four screens long, and the bar scrolls away.
@@ -33,7 +26,7 @@ Players will mostly have a phone at the table. The app has to be as good there a
 Once the rules work, the numbers in them. Final enough to playtest: nothing is set in stone before 1.0.
 - [ ] What the spells a new character can have do, in numbers: how much Mend wounds heals, how far Gust pushes, how to get out of Entangle, and how long spells without concentration last. See [[Spells]].
 - [ ] Adjust the sword values. With 2d4, a longsword (3 or more on one die) can't attack at all in 1 of 4 turns.
-- [ ] Tune the armor: how many points each one has, next to the damage on the weapon cards and what they ignore.
+- [ ] Tune the armor: how many points each one has, next to the damage on the weapon cards and what they ignore. Scale weighs more than chain and has the same 2 points: give one of them something.
 - [ ] Put the numbers you settle under "For me" in the app and its data: experience per level, learning times, "Trained with", weights, weapon cards and spells.
 - [ ] Run the fight simulations again with the final numbers, now with armor, partly closed wounds and trait effects, and update "Keep an eye on" below.
 # 0.2.X: the first playtest

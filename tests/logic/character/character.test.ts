@@ -65,10 +65,9 @@ describe('what they fight with', () => {
     expect(names(aCharacter({ weapon: weapon('Greatsword'), shield }))).toEqual(['Greatsword'])
   })
 
-  it('is their fists without one: dropping it keeps the shield, sheathing puts it away too', () => {
+  it('is their fists without one: dropping it keeps the shield', () => {
     const character = aCharacter({ weapon: weapon('Short sword'), shield: weapon('Basic shield') })
     expect(names(character, 'dropped')).toEqual(['Fists', 'Basic shield'])
-    expect(names(character, 'sheathed')).toEqual(['Fists'])
   })
 })
 

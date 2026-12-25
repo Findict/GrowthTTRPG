@@ -9,7 +9,7 @@ import { ignoredArmor, isLoadable, loweredArmor } from '@/logic/character/cardTe
 import { cantUse, leftToThrow } from '@/logic/character/marks'
 import { log, openPart } from '@/logic/character/play'
 import { extraDamage } from '@/logic/character/traitEffects'
-import { freeWeaponMove, weaponMoves, type WeaponMove } from '@/logic/character/weaponMoves'
+import { armorMoves, freeWeaponMove, weaponMoves, type WeaponMove } from '@/logic/character/weaponMoves'
 import { othersOf } from '@/logic/lobby/joinFight'
 import type { PartyFighter } from '@/logic/lobby/protocol'
 import type { Character, CharacterSheet, Item, MagicColor, Spell, Weapon, WeaponAction } from '@/types'
@@ -36,7 +36,7 @@ export interface Ability extends BaseAbility {
   spell?: Spell
   /** Treating this character's wound: someone else in the lobby. */
   patient?: PartyFighter
-  /** Sheathing, drawing or picking up a weapon. */
+  /** Sheathing, drawing or picking up a weapon, or changing armor. */
   weapon?: WeaponMove
   /** The card it's on, and the action there. */
   from?: { card: Weapon; action: WeaponAction }
@@ -95,20 +95,20 @@ export function useAbilities(props: { character: Character; sheet: CharacterShee
   /** The weapon card picked: null when that's no weapon, your fists already. */
   const ownWeapon = computed(() => (isUnarmed(props.character.weapon) ? null : findCard(props.character.weapon)))
 
-  /** What you fight with now: your fists while your weapon is dropped (with your shield) or sheathed (without). */
+  /** What you fight with now: your fists while your weapon is dropped. */
   const cards = computed(() =>
     ownWeapon.value && weaponState.value !== 'hand'
       ? withLevels(equippedCards(props.character, weaponState.value), props.sheet.proficiencies, props.character.studiedWeapons)
       : props.sheet.cards,
   )
 
-  /** What to do with your weapons: for any die, or for free, which are buttons instead. */
-  const moves = computed(() => weaponMoves(props.character, weaponState.value, marks))
+  /** What to do with your weapons and armor: for any die, or for free, which are buttons instead. */
+  const moves = computed(() => [...weaponMoves(props.character, weaponState.value, marks), ...armorMoves(props.character, weaponState.value)])
   const freeMoves = computed(() => moves.value.filter((move) => move.free))
   const weaponAbilities = computed(() =>
     moves.value.filter((move) => !move.free).map(
       (move): Ability => ({
-        key: move.key, name: move.name, type: 'action', source: 'Your weapons', roll: { dice: 'single', min: 1 },
+        key: move.key, name: move.name, type: 'action', source: move.wear === undefined ? 'Your weapons' : 'Your armor', roll: { dice: 'single', min: 1 },
         perTurn: 'unlimited', effect: move.effect, weapon: move,
       }),
     ),
@@ -136,7 +136,7 @@ export function useAbilities(props: { character: Character; sheet: CharacterShee
         roll: action.roll,
         perTurn: action.perTurn,
         effect: action.effect,
-        damage: action.damage === null ? undefined : action.damage + extraDamage(props.character, marks),
+        damage: action.damage ?? undefined,
         ignores: ignoredArmor(action.effect),
         lowers: loweredArmor(action.effect),
         from: { card, action },
@@ -199,8 +199,8 @@ export function useAbilities(props: { character: Character; sheet: CharacterShee
         source: spell.group,
         perTurn: 1,
         effect: spell.description,
-        damage: spell.damage === null ? undefined : spell.damage + extraDamage(props.character, marks, spell),
-        aimed: spell.damage !== null || spell.save !== null,
+        damage: spell.damage === null ? undefined : spell.damage + extraDamage(props.character, spell),
+        aimed: spell.damage !== null || spell.save !== null || spell.curse !== null,
         spell,
         cant: missing.length ? `Missing ${missing.join(', ')}` : undefined,
       }

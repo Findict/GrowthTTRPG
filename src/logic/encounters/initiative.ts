@@ -19,22 +19,14 @@ export interface Initiative {
   passed: { side: Side; done: number } | null
   /** The enemies pass, while they have it. (Each player passes on their own device.) */
   enemiesPass: boolean
-  /**
-   * The other side was surprised when the fight started: it can't react yet. That's over once the initiative moves, or
-   * at the end of the first turn.
-   */
-  surprise: boolean
 }
 
-export const startInitiative = (side: Side): Initiative => ({ side, nth: 1, ranOut: null, passed: null, enemiesPass: false, surprise: false })
+export const startInitiative = (side: Side): Initiative => ({ side, nth: 1, ranOut: null, passed: null, enemiesPass: false })
 
 /** The other side has it now. The one it's given to can have it already: then it stays as it was. */
 export function moveInitiative(from: Initiative, side: Side, why: Partial<Pick<Initiative, 'ranOut' | 'passed'>> = {}): Initiative {
   return from.side === side ? from : { ...startInitiative(side), nth: from.nth + 1, ...why }
 }
-
-/** Whether this side can't react: it was surprised, and hasn't had the initiative yet. */
-export const isSurprised = (now: Pick<Initiative, 'side' | 'surprise'>, side: Side) => now.surprise && now.side !== side
 
 /** How a side is doing this turn. */
 export interface SideState {

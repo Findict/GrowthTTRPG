@@ -97,10 +97,13 @@ export const ARMOR_LEAVES = 1
 
 // Traits in a fight (Rules/Characters/Character Creation/Traits)
 
-/** Battle Fury: how much more attacks deal after taking damage. */
-export const FURY_DAMAGE = 2
 /** Pyromaniac: how much more fire deals. */
 export const PYROMANIAC_DAMAGE = 2
+
+// The end of a day (Rules/World Systems/The End of a Day)
+
+/** Resting, a die on your health gives this many times what it shows. On a wound, it's once. */
+export const REST_HEALTH_TIMES = 2
 
 // Experience (Rules/Characters/Proficiencies#Gaining experience)
 

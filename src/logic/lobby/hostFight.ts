@@ -29,7 +29,7 @@ export function fightInfo(fight: Fight | null): FightInfo | null {
   return {
     id,
     turn,
-    initiative: { side: initiative.side, nth: initiative.nth, surprise: initiative.surprise },
+    initiative: { side: initiative.side, nth: initiative.nth },
     over: turnOver.value,
     enemies: inFight(fight).map((enemy) => ({ id: enemy.id, name: enemy.name, state: stateOfEnemy(enemy) })),
   }

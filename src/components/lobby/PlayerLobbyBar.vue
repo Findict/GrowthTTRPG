@@ -4,7 +4,7 @@ import IncomingAttacks from '@/components/character/play/IncomingAttacks.vue'
 import { leaveLobby, rejoinLobby } from '@/logic/lobby/join'
 import { joined } from '@/logic/lobby/joinState'
 import { acceptOffer, declineOffer, dismissNews } from '@/logic/lobby/receiving'
-import { playShown } from '@/logic/character/play'
+import { playShown, useTurn } from '@/logic/character/play'
 import { useCharacters } from '@/logic/character/storage'
 import { describeTime } from '@/logic/shared/time'
 
@@ -16,6 +16,8 @@ const emit = defineEmits<{ pick: []; encyclopedia: []; downtime: []; fight: [cha
 const { find } = useCharacters()
 
 const brought = computed(() => (joined.value?.characterId ? find(joined.value.characterId) : undefined))
+
+const resting = computed(() => brought.value !== undefined && playShown.id !== brought.value.id && useTurn(brought.value.id).resting)
 
 const statusText = computed(() => {
   switch (joined.value?.status) {
@@ -64,6 +66,10 @@ function leave() {
           @click="emit('fight', brought.id)"
         >
           Fight: turn {{ joined.fight.turn }}
+        </button>
+        <!-- The day ended while they're somewhere else in the app -->
+        <button v-if="!joined.fight && resting && brought" type="button" class="small primary" @click="emit('fight', brought.id)">
+          Rest
         </button>
         <button v-if="joined.downtime" type="button" class="small primary" @click="emit('downtime')">
           Downtime<template v-if="joined.downtime.characterId">: {{ joined.downtime.left }} left</template>

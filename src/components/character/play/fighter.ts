@@ -17,7 +17,7 @@ import {
   usePlay,
   type TurnEntry,
 } from '@/logic/character/play'
-import { fightOf, isCaughtOut, mustWait, rollTurn, takeBack } from '@/logic/lobby/joinFight'
+import { fightOf, mustWait, rollTurn, takeBack } from '@/logic/lobby/joinFight'
 import { bleedingOut, stateOf, type SevereWound } from '@/logic/character/wounds'
 import type { Character, CharacterSheet, EntryId, MagicColor, MagicName } from '@/types'
 
@@ -62,7 +62,6 @@ export function useFighter(props: { character: Character; sheet: CharacterSheet 
     if (now.initiative.side === 'players')
       return passed.value ? { text: 'You passed', tone: 'theirs' } : { text: 'Your side has the initiative', tone: 'ours' }
     if (turn.mayCounter) return { text: 'You can attack back, with one action', tone: 'counter' }
-    if (isCaughtOut(props.character.id)) return { text: "You're surprised: you can't react yet", tone: 'theirs' }
     return { text: 'The enemies have the initiative', tone: 'theirs' }
   })
 

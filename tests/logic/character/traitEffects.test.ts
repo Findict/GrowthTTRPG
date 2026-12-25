@@ -16,19 +16,9 @@ it("are all traits of the game", () => {
 describe('Pyromaniac', () => {
   it('deals 2 more with fire, also when it is mixed with something else', () => {
     expect(GAME_SPELLS.filter((spell) => isFire(spell) && spell.damage !== null).map(({ name }) => name)).toEqual(['Fireball', 'Wall of flame', 'Steam cloud'])
-    expect(extraDamage(has('Pyromaniac'), marks(), spellNamed('Fireball'))).toBe(2)
-    expect(extraDamage(has('Pyromaniac'), marks(), spellNamed('Lightning'))).toBe(0)
-    expect(extraDamage(has('Pyromaniac'), marks())).toBe(0)
-  })
-})
-
-describe('Battle Fury', () => {
-  it('starts with taking damage: 2 more, and no defending', () => {
-    const fury = has('Battle Fury')
-    expect([extraDamage(fury, marks()), heldBack(fury, marks(), { defends: true })]).toEqual([0, null])
-    expect(extraDamage(fury, marks({ hurt: true }))).toBe(2)
-    expect(heldBack(fury, marks({ hurt: true }), { defends: true })).toMatch(/can't defend/)
-    expect(heldBack(fury, marks({ hurt: true }), { attacks: true })).toBeNull()
+    expect(extraDamage(has('Pyromaniac'), spellNamed('Fireball'))).toBe(2)
+    expect(extraDamage(has('Pyromaniac'), spellNamed('Lightning'))).toBe(0)
+    expect(extraDamage(has(), spellNamed('Fireball'))).toBe(0)
   })
 })
 
@@ -36,7 +26,7 @@ describe('Pacifist', () => {
   it("can't attack until they or an ally were hit", () => {
     const pacifist = has('Pacifist')
     expect(heldBack(pacifist, marks(), { attacks: true })).toMatch(/Pacifist/)
-    expect(heldBack(pacifist, marks(), { defends: true })).toBeNull()
+    expect(heldBack(pacifist, marks(), {})).toBeNull()
     expect(heldBack(pacifist, marks({ hurt: true }), { attacks: true })).toBeNull()
     expect(heldBack(pacifist, marks(), { attacks: true }, true)).toBeNull()
   })
@@ -47,7 +37,7 @@ describe('Coward', () => {
     const coward = has('Coward')
     const attacked = marks({ attacked: true })
     expect([mustFlee(coward, marks()), mustFlee(coward, attacked), mustFlee(coward, marks({ attacked: true, fled: true }))]).toEqual([false, true, false])
-    expect(heldBack(coward, attacked, { defends: true })).toMatch(/Coward/)
+    expect(heldBack(coward, attacked, {})).toMatch(/Coward/)
     expect(heldBack(coward, attacked, { moves: true })).toBeNull()
     expect(heldBack(coward, attacked, { attacks: true, free: true })).toBeNull()
   })

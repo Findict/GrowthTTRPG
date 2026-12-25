@@ -3,7 +3,7 @@ import { computeSheet } from '@/logic/character/character'
 import { countOf } from '@/logic/character/inventory'
 import { usePlay } from '@/logic/character/play'
 import { useCharacters } from '@/logic/character/storage'
-import { allyHurt, answerAttack, attacksOn, isCaughtOut, readParty, receiveAttack, takeFight } from '@/logic/lobby/joinFight'
+import { allyHurt, answerAttack, attacksOn, readParty, receiveAttack, rollTurn, takeDay, takeFight } from '@/logic/lobby/joinFight'
 import { joined, type JoinedLobby } from '@/logic/lobby/joinState'
 import { takeExperience, takeThingChange } from '@/logic/lobby/receiving'
 import type { Character } from '@/types'
@@ -24,7 +24,7 @@ beforeEach(() => {
 })
 
 const play = () => usePlay(character.id, computeSheet(character).health)
-const fight = (more = {}) => ({ id: 'f', turn: 1, initiative: { side: 'enemies', nth: 1, surprise: false }, over: false, enemies: [], ...more })
+const fight = (more = {}) => ({ id: 'f', turn: 1, initiative: { side: 'enemies', nth: 1 }, over: false, enemies: [], ...more })
 const attack = (more = {}) => ({ id: 'a', from: 'Goblin', name: 'Heavy attack', roll: 3, damage: 4, effect: 'Hit', ...more })
 
 describe("an enemy's attack", () => {
@@ -49,13 +49,6 @@ describe('a fight', () => {
     expect(play().marks).toMatchObject({ armorLess: 0, hurt: false })
   })
 
-  it('says whether the players were surprised', () => {
-    takeFight(lobby, fight({ initiative: { side: 'enemies', nth: 1, surprise: true } }))
-    expect(isCaughtOut(character.id)).toBe(true)
-    takeFight(lobby, fight({ initiative: { side: 'players', nth: 2, surprise: true } }))
-    expect(isCaughtOut(character.id)).toBe(false)
-  })
-
   it('says whether an ally was hit', () => {
     expect(allyHurt(play())).toBe(false)
     lobby.party = readParty([{ characterId: 'ally', hurt: true }])
@@ -64,6 +57,22 @@ describe('a fight', () => {
 })
 
 describe('from the GM', () => {
+  it('the end of a day: they rest once, and rolling dice is for that until a fight starts', () => {
+    play().condition.health = 1
+    takeDay(lobby, 'someone else', 'monday')
+    expect(play().turn.resting).toBe(false)
+    takeDay(lobby, character.id, 'monday')
+    takeDay(lobby, character.id, 'monday')
+    expect(lobby.news).toEqual(['The day is over. Ada can rest: see the Play tab.'])
+    const sheet = computeSheet(character)
+    rollTurn(character, sheet)
+    const dice = JSON.stringify(play().turn.rolled)
+    rollTurn(character, sheet)
+    expect(JSON.stringify(play().turn.rolled)).toBe(dice)
+    takeFight(lobby, fight())
+    expect(play().turn).toMatchObject({ resting: false, rolled: [] })
+  })
+
   it('experience for a fight is added, and they are told', () => {
     const [name] = Object.entries(computeSheet(find(character.id)!).proficiencies).find(([, value]) => value > 0)!
     takeExperience(lobby, character.id, { [name]: 3, Nonsense: 50, Swords: -4 })

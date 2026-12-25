@@ -20,9 +20,9 @@ import {
   type Play,
   type TurnEntry,
 } from '@/logic/character/play'
+import { endDay, rollRest } from '@/logic/character/rest'
 import { stateOf, type ConditionState } from '@/logic/character/wounds'
 import { useCharacters } from '@/logic/character/storage'
-import { isSurprised } from '@/logic/encounters/initiative'
 import type { Character, CharacterSheet } from '@/types'
 import { gmConnection, joined, type JoinedLobby } from './joinState'
 import { send, type Attack, type AttackAnswer, type FightInfo, type PartyFighter } from './protocol'
@@ -53,9 +53,19 @@ export function othersOf(characterId: string): PartyFighter[] | null {
 
 const turnOf = (fight: FightInfo | null): FightTurn | null => fight && { id: fight.id, turn: fight.turn }
 
-/** The start of a character's turn: rolls their dice, for the GM's fight if they're in one. */
+/** The start of a character's turn: rolls their dice, for the GM's fight if they're in one. Or for their rest. */
 export function rollTurn(character: Character, sheet: CharacterSheet) {
-  startTurn(character, sheet, turnOf(fightOf(character.id)))
+  const fight = turnOf(fightOf(character.id))
+  const play = usePlay(character.id, sheet.health)
+  if (play.turn.resting && !fight) rollRest(character, play)
+  else startTurn(character, sheet, fight)
+}
+
+/** The GM ended the day: the character brought rests, once. */
+export function takeDay(lobby: JoinedLobby, characterId: string, day: string) {
+  const brought = broughtPlay(lobby)
+  if (!day || brought?.character.id !== characterId || !endDay(brought.character, brought.sheet, day)) return
+  lobby.news.push(`The day is over. ${brought.character.name || 'Your character'} can rest: see the Play tab.`)
 }
 
 const STATES: ConditionState[] = ['up', 'down', 'incapacitated', 'dead']
@@ -71,7 +81,6 @@ export function takeFight(lobby: JoinedLobby, value: unknown) {
     initiative: {
       side: initiative?.side === 'enemies' ? 'enemies' : 'players',
       nth: Number(initiative?.nth) || 0,
-      surprise: initiative?.surprise === true,
     },
     over: over === true,
     enemies: (Array.isArray(enemies) ? enemies : []).slice(0, 99).map((enemy) => ({
@@ -92,12 +101,6 @@ export function takeFight(lobby: JoinedLobby, value: unknown) {
  */
 export function mustWait(play: Play): boolean {
   return fightOf(play.id)?.initiative.side === 'enemies' && !play.turn.mayCounter
-}
-
-/** Whether a character was surprised, and can't react yet. */
-export function isCaughtOut(characterId: string): boolean {
-  const fight = fightOf(characterId)
-  return fight !== null && isSurprised(fight.initiative, 'players')
 }
 
 /** Whether someone else on a character's side took damage in this fight. Outside a lobby, the player says so. */

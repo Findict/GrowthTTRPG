@@ -10,6 +10,8 @@ Armor is something you wear, one at a time. It comes in three types: light, medi
 
 **Points** are the damage it takes off each hit. You can't dodge in heavy armor. See [[Defending/Armor|Armor in combat]].
 
+**During a fight**, putting armor on or taking it off costs any die. Swapping it for other armor you carry is one die too. That's not how long it really takes, but it keeps the fight going.
+
 > [!question] Not decided yet
 > - Whether armor needs a [[Proficiencies|proficiency]].
 > - The armors, their points and their weights are a first draft.

@@ -15,7 +15,7 @@ import { GAME_ITEMS, ITEMS, readItem, setItems } from '@/data/items'
 import { readEntries, type Entry } from '@/data/load'
 import { GAME_PERSONALITIES, PERSONALITIES, readPersonality, setPersonalities } from '@/data/personalities'
 import { GAME_SPELLS, readSpell, setSpells, SPELLS } from '@/data/spells'
-import { GAME_TRAITS, readTrait, setTraits, TRAITS } from '@/data/traits'
+import { GAME_TRAITS, isCurse, readTrait, setTraits, TRAITS } from '@/data/traits'
 import { cardItemProblems, FISTS, GAME_WEAPONS, readCard, setWeapons, WEAPONS } from '@/data/weapons'
 import { formatJson } from '@/logic/shared/files'
 import { loadList, loadRecord, save } from '@/logic/shared/saved'
@@ -494,8 +494,8 @@ export function readHomebrew(dataset: Homebrew): ReadHomebrew {
 }
 
 /**
- * The weapons and personalities a dataset's creatures can have, the spells its items and weapons can teach, and the
- * items its weapons can come with: the game's and the dataset's.
+ * The weapons and personalities a dataset's creatures can have, the spells its items and weapons can teach, the items its
+ * weapons can come with, and the curses its spells can put on someone: the game's and the dataset's.
  */
 export function linkableData(dataset: Homebrew, read = readHomebrew(dataset)) {
   return {
@@ -503,21 +503,23 @@ export function linkableData(dataset: Homebrew, read = readHomebrew(dataset)) {
     personalities: merge(GAME_PERSONALITIES, read.personalities),
     spells: merge(GAME_SPELLS, read.spells),
     items: merge(GAME_ITEMS, read.items),
+    traits: merge(GAME_TRAITS, read.traits),
   }
 }
 
 /**
  * Weapons, shields and personalities the dataset's creatures have, spells its items and weapons teach, and items its
- * weapons come with, that aren't there.
+ * weapons come with, that aren't there. And curses of its spells.
  */
 export function crossProblems(dataset: Homebrew, read = readHomebrew(dataset)): string[] {
-  const { weapons, personalities, spells, items } = linkableData(dataset, read)
+  const { weapons, personalities, spells, items, traits } = linkableData(dataset, read)
   return [
     ...read.creatures.flatMap((creature) =>
       creatureProblems(creature, `${dataset.name}, creatures, ${creature.name}`, weapons, personalities, nameOf),
     ),
     ...read.items.flatMap((item) => studySpellProblems(item, `${dataset.name}, items, ${item.name}`, spells)),
     ...read.weapons.flatMap((card) => studySpellProblems(card, `${dataset.name}, weapons, ${card.name}`, spells)),
+    ...read.spells.flatMap((spell) => curseProblems(spell, `${dataset.name}, spells, ${spell.name}`, traits)),
     ...read.weapons.flatMap((card) => cardItemProblems(card, `${dataset.name}, weapons, ${card.name}`, items, nameOf)),
   ]
 }
@@ -529,6 +531,12 @@ function studySpellProblems(thing: Item | Weapon, where: string, spells: Spell[]
     .map((id) => `${where}: a spell it teaches isn't there: ${nameOf('spells', id)}`)
 }
 
+/** The curse a spell puts on someone isn't there, or isn't a curse. */
+function curseProblems({ curse }: Spell, where: string, traits: Trait[]): string[] {
+  if (!curse || traits.some((trait) => trait.id === curse && isCurse(trait))) return []
+  return [`${where}: its curse isn't there, or isn't a curse: ${nameOf('traits', curse)}`]
+}
+
 /** The mistakes in one entry, e.g. while editing it. Empty when it's fine. */
 export function entryProblems(kind: HomebrewKind, entry: RawEntry, dataset?: Homebrew): string[] {
   const { list, problems } = readEntries('', [entry], READERS[kind] as (entry: Entry) => { id: string; name: string })
@@ -537,6 +545,8 @@ export function entryProblems(kind: HomebrewKind, entry: RawEntry, dataset?: Hom
     const { weapons, personalities } = linkableData(dataset)
     problems.push(...creatureProblems(list[0] as Creature, `, ${list[0].name}`, weapons, personalities, nameOf))
   }
+  if (kind === 'spells' && list[0])
+    problems.push(...curseProblems(list[0] as Spell, `, ${list[0].name}`, dataset ? linkableData(dataset).traits : GAME_TRAITS))
   // The spells an item or weapon teaches, and the items a weapon comes with: in the game's data or the dataset's.
   if ((kind === 'items' || kind === 'weapons') && list[0]) {
     const { spells, items } = dataset ? linkableData(dataset) : { spells: GAME_SPELLS, items: GAME_ITEMS }

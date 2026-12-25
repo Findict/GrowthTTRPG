@@ -54,7 +54,7 @@ export function useMarks(id: string): FightMarks {
   return marks[id]
 }
 
-// Lucky: whether today's reroll is used. A day is the players' to say.
+// Lucky: whether today's reroll is used. It's back when a day ends (./rest).
 const LUCK_KEY = 'growth.play.lucky'
 const luck = reactive<Record<string, boolean>>(loadRecord(LUCK_KEY, "Whether today's luck is used", Boolean))
 watch(luck, (all) => save(LUCK_KEY, all), { deep: true })
@@ -68,17 +68,28 @@ export const useLuckUsed = (id: string) =>
     },
   })
 
-// Your weapon in a fight (Rules/Equipment/Weapons#Fighting with your fists): in your hands, dropped (for free), or
-// sheathed with your shield (for a die). Either way you fight with your fists.
-export type WeaponState = 'hand' | 'dropped' | 'sheathed'
-const WEAPON_STATES: WeaponState[] = ['hand', 'dropped', 'sheathed']
+// The last day that ended for each character, by its id: each one is rested for once.
+const DAY_KEY = 'growth.play.day'
+const days = reactive<Record<string, string>>(loadRecord(DAY_KEY, 'The last day that ended', String))
+watch(days, (all) => save(DAY_KEY, all), { deep: true })
+
+/** A day ended for the character. False: they had that one already. */
+export function markDay(id: string, day: string): boolean {
+  if (days[id] === day) return false
+  days[id] = day
+  return true
+}
+
+// Your weapon in a fight (Rules/Equipment/Weapons#Fighting with your fists): in your hands, or dropped: then
+// you fight with your fists. A sheathed one is in the inventory, like anything else you carry.
+export type WeaponState = 'hand' | 'dropped'
 
 const WEAPON_KEY = 'growth.play.weapon'
 /** Older saves only knew dropping: true or false. */
 const DROPPED_KEY = 'growth.play.dropped'
 
 function loadWeapons(): Record<string, WeaponState> {
-  const states = loadRecord(WEAPON_KEY, 'Where a weapon is', (value) => WEAPON_STATES.find((state) => state === value) ?? null)
+  const states = loadRecord(WEAPON_KEY, 'Where a weapon is', (value): WeaponState => (value === 'dropped' ? value : 'hand'))
   if (localStorage.getItem(DROPPED_KEY) !== null) {
     for (const [id, dropped] of Object.entries(loadRecord(DROPPED_KEY, 'Dropped weapons', Boolean))) if (dropped && !states[id]) states[id] = 'dropped'
     save(WEAPON_KEY, states)
@@ -90,7 +101,7 @@ function loadWeapons(): Record<string, WeaponState> {
 const weapons = reactive<Record<string, WeaponState>>(loadWeapons())
 watch(weapons, (all) => save(WEAPON_KEY, all), { deep: true })
 
-/** Where the character's weapon is: in their hands unless they dropped or sheathed it. */
+/** Where the character's weapon is: in their hands unless they dropped it. */
 export function useWeaponState(id: string) {
   return computed({
     get: (): WeaponState => weapons[id] ?? 'hand',

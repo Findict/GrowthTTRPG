@@ -4,15 +4,18 @@ import { MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, readList, replaceAll, STAT_NAMES,
 import { defaultLearnTime, saveDifficultyFor } from './rules'
 import { isMagicName, magicOf, spellColor } from './magic'
 import { MAGIC_PROFICIENCIES } from './proficiencies'
-import { describeRange, SPELL_RANGES } from './ranges'
-import type { CharacterSheet, EntryId, Spell, SpellRange, SpellSave, StatName } from '@/types'
+import { describeRange, readRange } from './ranges'
+import { findTrait, GAME_TRAITS } from './traits'
+import { linkTo } from './ids'
+import type { CharacterSheet, EntryId, Spell, SpellSave, StatName } from '@/types'
 
 // Spells: data/json/spells.json, from Rules/World Lore/Magic/Spells. How casting works: Rules/Combat/Casting Spells.
 // "needs": the proficiencies or magic values you must have to hold the spell. (The magic value it's cast with has to be at
 // least its cost too: that doesn't have to be written.) "damage": a number, or null when it
-// doesn't deal damage. "range": "self", "touch", or as far as a weapon (data/ranges).
+// doesn't deal damage. "range": in meters, 0 for only yourself.
 // "save": the stat to resist it with, and "half": true when passing still takes half the damage.
 // Left out, it can't be resisted; its "difficulty" can be left out too: then it's worked out from the cost (data/rules).
+// "curse": the id of a trait, that whoever doesn't resist it gets. Can be left out.
 // "cost" can be left out: then it's what the spell needs in magic, added up. "learnTime": the
 // downtime time units it takes to learn; left out, it's worked out from the cost (data/rules). "start": false holds a
 // spell back at character creation: it can only be learned in play. Left out, it can be picked.
@@ -37,7 +40,7 @@ function readSave(save: Entry, cost: number, damage: number | null): SpellSave {
 }
 
 /** A copy of one of the game's spells from before "range" was in the files has the game's. */
-const usualRange = (id: string) => (spellsFile.find((spell) => spell.id === id)?.range ?? null) as SpellRange | null
+const usualRange = (id: string): number | null => spellsFile.find((spell) => spell.id === id)?.range ?? null
 
 export function readSpell(spell: Entry): Spell {
   const id = spell.id('spells')
@@ -46,15 +49,17 @@ export function readSpell(spell: Entry): Spell {
   const needs = spell.amounts('needs', NEEDABLE, 'proficiency or magic value')
   const cost = spell.has('cost') ? spell.number('cost', { min: 0 }) : magicNeeded(needs)
   const damage = spell.has('damage') ? spell.numberOrNull('damage', { min: 0 }) : null
+  const curse = spell.has('curse') ? spell.link('curse', 'traits') : null
   return {
     id,
     name,
     group,
     needs,
-    range: spell.has('range') ? spell.oneOf('range', SPELL_RANGES) : usualRange(id),
+    range: spell.has('range') ? readRange(spell) : usualRange(id),
     cost,
     damage,
     save: spell.has('save') && spell.raw('save') !== null ? readSave(spell.object('save'), cost, damage) : null,
+    curse: curse && (linkTo(curse, GAME_TRAITS) as EntryId<'traits'>),
     concentration: spell.has('concentration') ? spell.bool('concentration') : false,
     learnTime: spell.has('learnTime') ? spell.number('learnTime', { min: 1 }) : defaultLearnTime(cost),
     start: spell.has('start') ? spell.bool('start') : true,
@@ -133,12 +138,13 @@ export function describeSave(spell: Pick<Spell, 'cost'>, save: SpellSave): strin
   return `${save.stat} save ${signed(saveModifier(spell, save))}${save.half ? ' for half' : ''}`
 }
 
-/** "4 blue · long (30 m) · damage 5 · Dexterity save −6 for half · concentration" */
+/** "4 blue · 30 m · damage 5 · Dexterity save −6 for half · concentration" */
 export function describeCasting(spell: Spell): string {
   const parts = [`${spell.cost} ${spellColor(spell)}`]
-  if (spell.range) parts.push(describeRange(spell.range))
+  if (spell.range !== null) parts.push(describeRange(spell.range))
   if (spell.damage !== null) parts.push(`damage ${spell.damage}`)
   if (spell.save) parts.push(describeSave(spell, spell.save))
+  if (spell.curse) parts.push(`curse: ${findTrait(spell.curse)?.name ?? 'unknown'}`)
   if (spell.concentration) parts.push('concentration')
   return parts.join(' · ')
 }

@@ -201,7 +201,7 @@ function chargeTitle(color: MagicColor, value: number): string {
               </p>
               <p v-else>{{ ability.effect }}</p>
               <p v-if="ability.ignores">{{ ability.ignores >= ALL_ARMOR ? 'Armor' : `${ability.ignores} armor` }} doesn't count against it.</p>
-              <p v-if="ability.spell?.range">Range: {{ describeRange(ability.spell.range) }}</p>
+              <p v-if="ability.spell && ability.spell.range !== null">Range: {{ describeRange(ability.spell.range) }}</p>
               <p v-if="ability.spell?.save">{{ saveText(ability.spell) }}</p>
               <p class="play-tip-status" :class="`is-${status(ability).kind}`">{{ statusText(ability) }}</p>
             </template>

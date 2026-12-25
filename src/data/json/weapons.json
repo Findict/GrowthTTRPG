@@ -5,7 +5,7 @@
     "kind": "weapon",
     "proficiency": "Swords",
     "hands": 1,
-    "range": "close",
+    "range": 1,
     "weight": 1,
     "actions": [
       { "type": "action", "name": "Attack", "unlock": 1, "roll": { "dice": "single", "min": 2 }, "perTurn": "unlimited", "damage": 3, "effect": "Hit" },
@@ -54,7 +54,7 @@
     "kind": "weapon",
     "proficiency": "Swords",
     "hands": 1,
-    "range": "close",
+    "range": 1,
     "weight": 1,
     "actions": [
       { "type": "action", "name": "Attack", "unlock": 1, "roll": { "dice": "single", "min": 3 }, "perTurn": "unlimited", "damage": 4, "effect": "Hit" },
@@ -120,7 +120,7 @@
     "kind": "weapon",
     "proficiency": "Swords",
     "hands": 2,
-    "range": "close",
+    "range": 1,
     "weight": 2,
     "actions": [
       {
@@ -194,7 +194,7 @@
     "kind": "weapon",
     "proficiency": "Daggers",
     "hands": 1,
-    "range": "close",
+    "range": 1,
     "weight": 0,
     "actions": [
       { "type": "action", "name": "Stab", "unlock": 1, "roll": { "dice": "single", "min": 2 }, "perTurn": "unlimited", "damage": 2, "effect": "Hit" },
@@ -252,7 +252,7 @@
     "kind": "weapon",
     "proficiency": "Axes",
     "hands": 1,
-    "range": "close",
+    "range": 1,
     "weight": 1,
     "actions": [
       { "type": "action", "name": "Chop", "unlock": 1, "roll": { "dice": "single", "min": 2 }, "perTurn": "unlimited", "damage": 3, "effect": "Hit" },
@@ -309,7 +309,7 @@
     "kind": "weapon",
     "proficiency": "Axes",
     "hands": 2,
-    "range": "close",
+    "range": 1,
     "weight": 2,
     "actions": [
       { "type": "action", "name": "Chop", "unlock": 1, "roll": { "dice": "combined", "min": 4 }, "perTurn": "unlimited", "damage": 5, "effect": "Hit" },
@@ -375,7 +375,7 @@
     "kind": "weapon",
     "proficiency": "Blunt weapons",
     "hands": 1,
-    "range": "close",
+    "range": 1,
     "weight": 1,
     "actions": [
       {
@@ -432,7 +432,7 @@
     "kind": "weapon",
     "proficiency": "Blunt weapons",
     "hands": 1,
-    "range": "close",
+    "range": 1,
     "weight": 1,
     "actions": [
       { "type": "action", "name": "Strike", "unlock": 1, "roll": { "dice": "single", "min": 3 }, "perTurn": "unlimited", "damage": 3, "effect": "Hit" },
@@ -489,7 +489,7 @@
     "kind": "weapon",
     "proficiency": "Blunt weapons",
     "hands": 2,
-    "range": "close",
+    "range": 1,
     "weight": 3,
     "actions": [
       {
@@ -563,7 +563,7 @@
     "kind": "weapon",
     "proficiency": "Polearms",
     "hands": 1,
-    "range": "reach",
+    "range": 2,
     "weight": 1,
     "actions": [
       { "type": "action", "name": "Thrust", "unlock": 1, "roll": { "dice": "single", "min": 2 }, "perTurn": "unlimited", "damage": 3, "effect": "Hit" },
@@ -620,7 +620,7 @@
     "kind": "weapon",
     "proficiency": "Polearms",
     "hands": 2,
-    "range": "reach",
+    "range": 2,
     "weight": 2,
     "actions": [
       { "type": "action", "name": "Thrust", "unlock": 1, "roll": { "dice": "combined", "min": 3 }, "perTurn": "unlimited", "damage": 4, "effect": "Hit" },
@@ -678,7 +678,7 @@
     "kind": "weapon",
     "proficiency": "Unarmed",
     "hands": 1,
-    "range": "close",
+    "range": 1,
     "weight": 0,
     "actions": [
       { "type": "action", "name": "Punch", "unlock": 1, "roll": { "dice": "single", "min": 2 }, "perTurn": "unlimited", "damage": 1, "effect": "Hit" },
@@ -727,7 +727,7 @@
     "kind": "weapon",
     "proficiency": "Bows",
     "hands": 2,
-    "range": "short",
+    "range": 10,
     "weight": 1,
     "bundle": { "5362afad-fb13-82eb-a005-fbfdbacd32b2": 20 },
     "ammo": "5362afad-fb13-82eb-a005-fbfdbacd32b2",
@@ -789,7 +789,7 @@
     "kind": "weapon",
     "proficiency": "Bows",
     "hands": 2,
-    "range": "long",
+    "range": 30,
     "weight": 1,
     "bundle": { "5362afad-fb13-82eb-a005-fbfdbacd32b2": 20 },
     "ammo": "5362afad-fb13-82eb-a005-fbfdbacd32b2",
@@ -859,7 +859,7 @@
     "kind": "weapon",
     "proficiency": "Crossbows",
     "hands": 2,
-    "range": "long",
+    "range": 30,
     "weight": 2,
     "bundle": { "24da85c8-ef9b-8ad6-a74d-5ea2ba5f9d41": 20 },
     "ammo": "24da85c8-ef9b-8ad6-a74d-5ea2ba5f9d41",
@@ -936,7 +936,7 @@
     "kind": "weapon",
     "proficiency": "Thrown weapons",
     "hands": 1,
-    "range": "short",
+    "range": 10,
     "weight": 0,
     "actions": [
       {
@@ -1002,7 +1002,7 @@
     "kind": "shield",
     "proficiency": "Shields",
     "hands": 1,
-    "range": "close",
+    "range": 1,
     "weight": 1,
     "actions": [
       {
@@ -1058,7 +1058,7 @@
     "kind": "shield",
     "proficiency": "Shields",
     "hands": 1,
-    "range": "close",
+    "range": 1,
     "weight": 2,
     "actions": [
       {

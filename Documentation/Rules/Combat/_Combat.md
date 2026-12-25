@@ -12,7 +12,7 @@ A turn is one unit of combat: everyone rolls their energy dice once and uses eac
 # Initiative
 Either the players or the enemies have the **initiative**. That side makes the next move, with anyone on it.
 - **At the start of a fight** the DM decides which side has it, e.g. the one that ambushed the other.
-- **Surprise**: when the other side didn't see it coming, the DM can say it's surprised. It can't use reactions or attack back until it gets the initiative, or until the second turn. It still rolls its dice, and saving throws work as always.
+- **Surprise**: a side that surprises the other starts with the initiative. That's all it does for now.
 - **Stopping an attack** wins it: block, parry or [[Dodging|dodge]], and your side has the initiative. If your side had it already, it stays there. Resisting a spell with a [[Magical Defense|saving throw]] doesn't win it.
 - **Attacking back** doesn't win it, but it does give you an attack: see [[#Attacking back]].
 - **Out of dice**: when everyone on the side with the initiative is out of dice, it goes to the other side, if they have dice left.

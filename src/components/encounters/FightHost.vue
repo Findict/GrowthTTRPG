@@ -39,12 +39,9 @@ const chosen = computed(() => encounters.value.find((encounter) => encounter.id 
 /** The enemies left out for now, by id: reinforcements, or ones the party avoided. */
 const leftOut = ref<string[]>([])
 const first = ref<Side>('players')
-/** The side without the initiative didn't see it coming. */
-const surprise = ref(false)
 watch(encounterId, () => {
   leftOut.value = []
   first.value = 'players'
-  surprise.value = false
 })
 
 /** The encounter's enemies, by the name they'll go by in the fight. */
@@ -62,7 +59,7 @@ function toggle(id: string) {
 }
 
 function start() {
-  if (chosen.value) setFight(props.campaign.id, startFight(chosen.value, first.value, leftOut.value, surprise.value))
+  if (chosen.value) setFight(props.campaign.id, startFight(chosen.value, first.value, leftOut.value))
 }
 
 /** Asking what experience it gives, before it ends. */
@@ -165,8 +162,12 @@ const standing = computed(() => inFight.value.filter((enemy) => stateOfEnemy(ene
       <p>
         <strong>Initiative:</strong> the side that has it acts. The other side can only react, or attack back with one
         action when an attack isn't stopped. It moves by itself: to a side that stops an attack, and away from one that
-        passes or runs out of dice. A side that's <strong>surprised</strong> can't react until it gets the initiative, or until the
-        second turn. It stays where it is when the turn ends. You can always change it by hand.
+        passes or runs out of dice. A side that surprises the other starts with it. It stays where it is when the turn ends.
+        You can always change it by hand.
+      </p>
+      <p>
+        <strong>Dice and rolls:</strong> everyone's energy dice, and a log of every roll, are next to the lobby. On a small
+        screen they're at the top.
       </p>
       <p>
         <strong>Enemies:</strong> each action shows the dice that can pay for it: click some to use it. Then aim it at a
@@ -215,14 +216,10 @@ const standing = computed(() => inFight.value.filter((enemy) => stateOfEnemy(ene
           </label>
         </fieldset>
         <fieldset class="row wrap fight-choice">
-          <legend>Initiative</legend>
+          <legend>Initiative: whoever surprises the other side has it</legend>
           <label v-for="{ side, label } in SIDES" :key="side" class="inline">
             <input v-model="first" type="radio" name="initiative" :value="side" />
             {{ label }}
-          </label>
-          <label class="inline" title="They can't react until they get the initiative, or until the second turn">
-            <input v-model="surprise" type="checkbox" />
-            {{ first === 'players' ? 'The enemies are' : 'The players are' }} surprised
           </label>
         </fieldset>
         <div class="row">
@@ -253,9 +250,6 @@ const standing = computed(() => inFight.value.filter((enemy) => stateOfEnemy(ene
             </button>
           </span>
           <button v-if="fight.initiative.side === 'enemies' && !turnOver" type="button" class="small" @click="passEnemies">Pass</button>
-          <span v-if="fight.initiative.surprise" class="small fight-due">
-            {{ fight.initiative.side === 'players' ? 'The enemies are' : 'The players are' }} surprised: no reactions yet
-          </span>
           <span v-if="turnOver" class="small fight-due">Both sides are done</span>
         </div>
         <div class="row wrap">

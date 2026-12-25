@@ -25,7 +25,7 @@ import type { Character, EntryId, Thing } from '@/types'
 // between them. To use another PeerJS server, change PEER_OPTIONS.
 
 /** Raise when the messages change: a player and a GM on different versions can't play together. */
-export const PROTOCOL = 12
+export const PROTOCOL = 14
 
 /** The public PeerJS server by default. Another one: { host: 'peer.example.com', port: 443, secure: true }. */
 export const PEER_OPTIONS = { debug: 1 }
@@ -82,6 +82,8 @@ export type ToGm =
   | { type: 'strike-off'; id: string }
   /** Their character treated someone else's wound: how much comes off it. Null: taken back. */
   | { type: 'treat'; id: string; characterId: string; amount: number | null }
+  /** A check they rolled outside their turn's list: the GM sees every roll. */
+  | { type: 'check'; text: string; passed: boolean }
   /** Their character hands something of theirs to someone else's, or this many of it. */
   | { type: 'hand'; characterId: string; thing: Thing; count: number }
 
@@ -132,6 +134,8 @@ export type ToPlayer =
   | { type: 'enter'; characterId: string; allowed: boolean }
   /** The fight going on, as they see it; null when there's none. Everyone rolls their dice for each turn. */
   | { type: 'fight'; fight: FightInfo | null }
+  /** A day ended for a character: they rest. Sent again when they come back, by the same id. */
+  | { type: 'day'; characterId: string; day: string }
   /** How everyone in the lobby is doing: to treat each other's wounds. */
   | { type: 'party'; party: PartyFighter[] }
   /** What came of what they aimed at an enemy. Null: the GM took it back, and still has to say. */
@@ -158,7 +162,7 @@ export type AttackAnswer = 'hit' | 'defended'
 
 /** The fight, as players see it: which turn it is, who has the initiative, and the enemies, without their health. */
 export interface FightInfo extends FightTurn {
-  initiative: Pick<Initiative, 'side' | 'nth' | 'surprise'>
+  initiative: Pick<Initiative, 'side' | 'nth'>
   /** Neither side has anything left to do this turn. */
   over: boolean
   enemies: { id: string; name: string; state: ConditionState }[]

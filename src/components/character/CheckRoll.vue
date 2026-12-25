@@ -4,6 +4,7 @@ import { STAT_NAMES } from '@/data/load'
 import { hasTrait } from '@/logic/character/traitEffects'
 import { useLuckUsed } from '@/logic/character/playState'
 import { describeCheck, rollCheck, rollSavingThrow, type CheckResult } from '@/logic/character/wounds'
+import { tellCheck } from '@/logic/lobby/rolls'
 import type { Character } from '@/types'
 import type { PickedCheck } from './checks'
 
@@ -34,20 +35,21 @@ const canReroll = computed(
   () => !props.viewOnly && result.value?.passed === false && hasTrait(props.character, 'lucky') && !luckUsed.value,
 )
 
-function roll() {
+function roll(lucky = false) {
   if (!picked.value || cant.value) return
   const onDie = Math.round(Number(modifier.value) || 0)
   result.value = isStat.value ? rollSavingThrow(picked.value.value, onDie) : rollCheck(picked.value.value, -onDie)
+  tellCheck(props.character.id, `${lucky ? 'Lucky, again: ' : ''}${describeCheck(result.value, picked.value.name)}`, result.value.passed)
 }
 
 function reroll() {
   luckUsed.value = true
-  roll()
+  roll(true)
 }
 </script>
 
 <template>
-  <form v-if="picked" class="panel check-roll" role="dialog" :aria-label="`${picked.name} check`" @submit.prevent="roll">
+  <form v-if="picked" class="panel check-roll" role="dialog" :aria-label="`${picked.name} check`" @submit.prevent="roll()">
     <strong>{{ picked.name }} {{ picked.value }}</strong>
     <span v-if="cant" class="small">At 0 you can't do this: you have to learn it first.</span>
     <template v-else>

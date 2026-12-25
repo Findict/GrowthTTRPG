@@ -4,7 +4,7 @@ import { DIE_SIZES, SEVERITY_DIVISOR, WOUND_BASE } from '@/data/rules'
 import { signed } from '@/data/spells'
 import { STATS } from '@/data/stats'
 import { isUnarmed } from '@/data/weapons'
-import { newId } from '@/data/ids'
+import { isId, newId } from '@/data/ids'
 import { nameOf } from '@/logic/homebrew/homebrew'
 import { loadRecord, readFields, save } from '@/logic/shared/saved'
 import type {
@@ -13,6 +13,7 @@ import type {
   Character,
   CharacterSheet,
   DieSize,
+  EntryId,
   Gear,
   ItemCount,
   MagicColor,
@@ -61,6 +62,8 @@ export interface Strike extends AgainstArmor {
   damage: number | null
   /** A spell's saving throw, with everything that goes onto the d20: its difficulty and its roll. */
   save: { stat: SpellSave['stat']; modifier: number; half: boolean } | null
+  /** The curse a spell puts on whoever doesn't resist it. */
+  curse?: EntryId<'traits'>
 }
 
 /** Something aimed at an enemy in the GM's fight. */
@@ -134,6 +137,8 @@ export interface TurnEntry {
 }
 
 export interface TurnState {
+  /** Another one each turn: the GM's log goes by it. */
+  id: string
   rolled: RolledDie[]
   /** "Their roll": the other side's, for reactions and hits. */
   theirRoll: number | null
@@ -150,9 +155,12 @@ export interface TurnState {
   mayCounter: boolean
   /** They passed, while their side had the initiative: the time it did (see logic/encounters/initiative). */
   passedAt: number | null
+  /** Not a turn: they rest at the end of a day, and the dice are for healing (logic/character/rest). */
+  resting: boolean
 }
 
 export const freshTurn = (): TurnState => ({
+  id: newId(),
   rolled: [],
   theirRoll: null,
   uses: {},
@@ -162,6 +170,7 @@ export const freshTurn = (): TurnState => ({
   fight: null,
   mayCounter: false,
   passedAt: null,
+  resting: false,
 })
 
 const TURN_KEY = 'growth.play.turn'
@@ -365,13 +374,13 @@ export function beginTurn(play: Play, sheet: CharacterSheet, fight: FightTurn | 
 /** The fight is over: no more turns, so nothing is due when this one ends. What happened in it stays on the list. */
 export function endTurns({ magic, turn }: Play) {
   const kept = turn.log.map((entry) => ({ ...entry, dice: [], aiming: false, marksBefore: undefined, dieBefore: undefined }))
-  Object.assign(turn, { ...freshTurn(), log: kept })
+  Object.assign(turn, { ...freshTurn(), id: turn.id, log: kept })
   for (const held of magic.held) held.dieIndex = null
 }
 
 /**
  * What the fight left on them is over with it: armor counts in full again, the crossbow is loaded, and what was thrown or
- * dropped is picked up. A sheathed weapon stays sheathed.
+ * dropped is picked up. What was sheathed stays in the inventory.
  */
 export function clearFight({ id, marks }: Play) {
   Object.assign(marks, freshMarks())
@@ -551,7 +560,10 @@ export function adjustHealth({ condition, turn }: Play, max: number, by: 1 | -1)
   condition.health = to
   const change = to - before.health
   if (merging) turn.log = turn.log.slice(0, -1)
-  if (change !== 0) record(turn, ADJUST, change < 0 ? `Lost ${-change} health` : `Healed ${change}`, before)
+  if (change === 0) return
+  record(turn, ADJUST, change < 0 ? `Lost ${-change} health` : `Healed ${change}`, before)
+  // Still the same line.
+  if (merging) turn.log[turn.log.length - 1].id = last.id
 }
 
 /** Takes `amount` off the wound, and says what came of it. */
@@ -705,6 +717,8 @@ export interface PlayInfo {
   /** The most health they can have. */
   health: number
   dice: RolledDie[]
+  /** Another one each turn. */
+  turnId: string
   /** The turn of the fight they're in. */
   fight: FightTurn | null
   charge: { color: MagicColor; have: number; max: number }[]
@@ -715,14 +729,19 @@ export interface PlayInfo {
   mayCounter: boolean
   /** They passed, that time their side had the initiative. */
   passedAt: number | null
+  /** Resting at the end of a day, and not done with it. */
+  resting: boolean
   /** What severe wounds that aren't kept closed deal when this turn ends. */
   openDamage: number
   /** The points of armor they have now. */
   armor: number
   /** They took damage in this fight. */
   hurt: boolean
-  /** This turn's list. `strike`: something that isn't aimed at an enemy yet. */
-  used: { id: number; name: string; note: string; strike: Strike | null }[]
+  /**
+   * This turn's list. `strike`: something that isn't aimed at an enemy yet. `detail`: a check in full, and `passed`
+   * whether it did.
+   */
+  used: { id: number; name: string; note: string; detail: string; passed: boolean | null; strike: Strike | null }[]
   /** The last thing on it, when it changed their health: the GM can undo it. */
   undo: { id: number; name: string } | null
 }
@@ -738,6 +757,7 @@ export function playInfo(character: Character, sheet: CharacterSheet): PlayInfo 
     condition,
     health: sheet.health,
     dice: turn.rolled,
+    turnId: turn.id,
     fight: turn.fight,
     charge: COLORS.map((color) => ({ color, have: magic.charge[color], max: sheet.magic[magicOf(color).name] })).filter(
       ({ max }) => max > 0,
@@ -746,6 +766,7 @@ export function playInfo(character: Character, sheet: CharacterSheet): PlayInfo 
     diceLeft: diceLeft(play, sheet.proficiencies.Medicine ?? 0),
     mayCounter: turn.mayCounter,
     passedAt: turn.passedAt,
+    resting: turn.resting,
     openDamage: openDamage(openWounds(play)),
     armor: armorNow(sheet, marks),
     hurt: marks.hurt,
@@ -753,6 +774,8 @@ export function playInfo(character: Character, sheet: CharacterSheet): PlayInfo 
       id: entry.id,
       name: entry.name,
       note: [entry.note, ...(entry.aimed ?? []).map(aimedText)].filter(Boolean).join(' '),
+      detail: entry.detail ?? '',
+      passed: entry.check?.passed ?? null,
       strike: (!entry.aimed?.length && entry.strike) || null,
     })),
     undo: last?.before ? { id: last.id, name: last.name } : null,
@@ -775,6 +798,7 @@ export function readStrike(value: unknown): Strike | null {
       : null,
     ignores: whole(strike.ignores),
     lowers: whole(strike.lowers),
+    ...(isId(strike.curse) && { curse: strike.curse as EntryId<'traits'> }),
   }
 }
 
@@ -809,6 +833,7 @@ export function readPlayInfo(value: unknown): PlayInfo | null {
       bonus: die.bonus === true,
       locked: die.locked === true,
     })),
+    turnId: String(info.turnId ?? '').slice(0, 80),
     fight: readFightTurn(info.fight),
     charge: list(info.charge).flatMap(({ color, have, max }) => {
       const known = COLORS.find((other) => other === color)
@@ -818,6 +843,7 @@ export function readPlayInfo(value: unknown): PlayInfo | null {
     diceLeft: whole(info.diceLeft),
     mayCounter: info.mayCounter === true,
     passedAt: typeof info.passedAt === 'number' ? whole(info.passedAt, 1e6) : null,
+    resting: info.resting === true,
     openDamage: whole(info.openDamage),
     armor: whole(info.armor),
     hurt: info.hurt === true,
@@ -825,6 +851,8 @@ export function readPlayInfo(value: unknown): PlayInfo | null {
       id: whole(entry.id, 1e9),
       name: String(entry.name ?? '').slice(0, 120),
       note: String(entry.note ?? '').slice(0, 300),
+      detail: String(entry.detail ?? '').slice(0, 300),
+      passed: typeof entry.passed === 'boolean' ? entry.passed : null,
       strike: readStrike(entry.strike),
     })),
     undo: info.undo ? { id: whole(info.undo.id, 1e9), name: String(info.undo.name ?? '').slice(0, 120) } : null,
@@ -838,12 +866,12 @@ export const aimedText = ({ name, result }: Aimed) => `→ ${name}: ${result ?? 
 export const newMark = (): string => newId()
 
 /** "roll 5, 3 damage", "roll 4, 5 damage, Dexterity save −6 for half" */
-export function strikeText({ roll, damage, save, ignores = 0 }: Strike): string {
+export function strikeText({ roll, damage, save, ignores = 0, curse }: Strike): string {
   const parts = [`roll ${roll}`]
   if (damage !== null) parts.push(`${damage} damage`)
-  // A spell has nothing to do with armor.
-  if (damage !== null && !save && ignores) parts.push(ignores >= ALL_ARMOR ? 'ignores armor' : `ignores ${ignores} armor`)
+  if (damage !== null && ignores) parts.push(ignores >= ALL_ARMOR ? 'ignores armor' : `ignores ${ignores} armor`)
   if (save) parts.push(`${save.stat} save ${signed(save.modifier)}${save.half ? ' for half' : ''}`)
+  if (curse) parts.push(`curse: ${nameOf('traits', curse)}`)
   return parts.join(', ')
 }
 

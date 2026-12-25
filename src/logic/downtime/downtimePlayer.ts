@@ -1,6 +1,6 @@
 import { reactive, ref, watch } from 'vue'
 import { findSpell } from '@/data/spells'
-import { addExperience, computeSheet, knownSpells, levelText, newId } from '@/logic/character/character'
+import { addExperience, computeSheet, knownSpells, levelText, newId, prepareSpells } from '@/logic/character/character'
 import { kitsOf, takeThing, usedKits } from '@/logic/character/inventory'
 import {
   applyHealing,
@@ -462,10 +462,7 @@ export function prepare(spells: EntryId<'spells'>[]): boolean {
   if (!context || spells.length > context.sheet.spellSlots) return false
   const text = spells.length ? `Prepared ${spells.map((id) => nameOf('spells', id)).join(', ')}.` : 'Prepared no spells.'
   if (!spendOn(context, { kind: 'spend', downtimeId: context.info.id, text }, text)) return false
-  changeCharacter(context.character.id, (character) => {
-    character.known = knownSpells(character)
-    character.spells = [...spells]
-  })
+  changeCharacter(context.character.id, (character) => prepareSpells(character, spells))
   return true
 }
 

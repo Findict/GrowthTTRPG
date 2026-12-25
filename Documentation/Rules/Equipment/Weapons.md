@@ -31,7 +31,7 @@ See [[_Combat#Actions and reactions|Actions and reactions]].
 - A **2-hand** weapon can't be used with a shield.
 - Other weapons and shields you have are in your [[Inventory|inventory]]. Each has a [[Inventory#Weight|weight]].
 # Fighting with your fists
-Your [[Melee Weapons#Fists|fists]] are always with you: they use your Unarmed proficiency. During combat, if you are holding a weapon, you may choose to drop your weapons at no cost, or sheathe your weapon and your shield for one energy dice to switch to your fists. Picking up a dropped weapon requires you to stand near it and spend an energy dice to have it back in your hands. Sheathed weapons also cost an energy dice to draw, unless you have the [[Traits#Weapon traits|Quick Draw]] trait.
+Your [[Melee Weapons#Fists|fists]] are always with you: they use your Unarmed proficiency. During combat, if you are holding a weapon, you may choose to drop your weapons at no cost, or sheathe your weapon and your shield for one energy dice to switch to your fists. Picking up a dropped weapon requires you to stand near it and spend an energy dice to have it back in your hands. What you sheathe goes into your [[Inventory|inventory]], and still counts towards your weight. Sheathed weapons also cost an energy dice to draw, unless you have the [[Traits#Weapon traits|Quick Draw]] trait.
 
 If you create a character without selecting a weapon, you automatically start with 2 extra unarmed proficiency.
 
@@ -41,11 +41,11 @@ Switching weapons is sheathing/dropping a weapon, and then drawing another (so a
 | What | Costs |
 | --- | --- |
 | Drop your weapon | Nothing |
-| Sheathe your weapon and shield | Any die |
+| Sheathe your weapon and shield, into your inventory | Any die |
 | Draw a weapon you carry | Any die, or nothing with [[Traits#Weapon traits\|Quick Draw]] |
 | Pick up a weapon you dropped | Any die, standing next to it |
 
-A shield goes away when you draw a weapon that takes 2 hands.
+A shield goes away when you draw a weapon that takes 2 hands. Draw a 1-hand weapon, and a shield you carry comes along.
 # Ammunition
 Bows shoot arrows and crossbows shoot bolts. They're [[Items|items]] in your [[Inventory|inventory]], and weigh nothing.
 - Start with a bow and you get 20 arrows with it. A crossbow comes with 20 bolts.
@@ -58,37 +58,30 @@ Bows shoot arrows and crossbows shoot bolts. They're [[Items|items]] in your [[I
 > [!question] Not decided yet
 > Whether you can pick arrows and bolts up again after a fight, what they cost, and whether enemies can run out. In the app they never do.
 # Range
-All distances are done in meters, e.g. the standard [[_Combat#Movement|movement]] of 4 is 4 meters. The range a weapon has is defined in meters as well. When you are standing next to another person, your range is considered less than one meter and you can reach each other well. This is considered "close quarters" for weapon ranges. For longer ranges, weapons explicitly define the distance they can reach.
+All distances are done in meters, e.g. the standard [[_Combat#Movement|movement]] of 4 is 4 meters. The range of a weapon is in meters as well: that's how far it reaches. 1 meter is someone standing right next to you.
 
-| Range | Meters | Reaches |
-| --- | --- | --- |
-| Close | 1 | Someone right next to you |
-| Reach | 2 | One step further: past an ally, or someone moving in |
-| Short | 10 | Across a room or a small clearing |
-| Long | 30 | As far as you can see clearly |
-
-[[Spells]] use the same ranges, and two more: yourself, and touch.
+[[Spells]] have a range in meters too. 0 is only yourself.
 # All cards
 | Card | Proficiency | Hands | Range | Weight |
 | --- | --- | --- | --- | --- |
-| [[Melee Weapons#Short sword\|Short sword]] | Swords | 1 | Close | 1 |
-| [[Melee Weapons#Longsword\|Longsword]] | Swords | 1 | Close | 1 |
-| [[Melee Weapons#Greatsword\|Greatsword]] | Swords | 2 | Close | 2 |
-| [[Melee Weapons#Dagger\|Dagger]] | Daggers | 1 | Close | 0 |
-| [[Melee Weapons#Hand axe\|Hand axe]] | Axes | 1 | Close | 1 |
-| [[Melee Weapons#Battle axe\|Battle axe]] | Axes | 2 | Close | 2 |
-| [[Melee Weapons#Mace\|Mace]] | Blunt weapons | 1 | Close | 1 |
-| [[Melee Weapons#Hammer\|Hammer]] | Blunt weapons | 1 | Close | 1 |
-| [[Melee Weapons#War hammer\|War hammer]] | Blunt weapons | 2 | Close | 3 |
-| [[Melee Weapons#Spear\|Spear]] | Polearms | 1 | Reach | 1 |
-| [[Melee Weapons#Polearm\|Polearm]] | Polearms | 2 | Reach | 2 |
-| [[Melee Weapons#Fists\|Fists]] | Unarmed | 1 | Close | 0 |
-| [[Ranged Weapons#Short bow\|Short bow]] | Bows | 2 | Short | 1 |
-| [[Ranged Weapons#Longbow\|Longbow]] | Bows | 2 | Long | 1 |
-| [[Ranged Weapons#Crossbow\|Crossbow]] | Crossbows | 2 | Long | 2 |
-| [[Ranged Weapons#Throwing knives\|Throwing knives]] | Thrown weapons | 1 | Short | 0 |
-| [[Defending/Shields#Basic shield\|Basic shield]] | Shields | 1 | Close | 1 |
-| [[Defending/Shields#Sturdy shield\|Sturdy shield]] | Shields | 1 | Close | 2 |
+| [[Melee Weapons#Short sword\|Short sword]] | Swords | 1 | 1 m | 1 |
+| [[Melee Weapons#Longsword\|Longsword]] | Swords | 1 | 1 m | 1 |
+| [[Melee Weapons#Greatsword\|Greatsword]] | Swords | 2 | 1 m | 2 |
+| [[Melee Weapons#Dagger\|Dagger]] | Daggers | 1 | 1 m | 0 |
+| [[Melee Weapons#Hand axe\|Hand axe]] | Axes | 1 | 1 m | 1 |
+| [[Melee Weapons#Battle axe\|Battle axe]] | Axes | 2 | 1 m | 2 |
+| [[Melee Weapons#Mace\|Mace]] | Blunt weapons | 1 | 1 m | 1 |
+| [[Melee Weapons#Hammer\|Hammer]] | Blunt weapons | 1 | 1 m | 1 |
+| [[Melee Weapons#War hammer\|War hammer]] | Blunt weapons | 2 | 1 m | 3 |
+| [[Melee Weapons#Spear\|Spear]] | Polearms | 1 | 2 m | 1 |
+| [[Melee Weapons#Polearm\|Polearm]] | Polearms | 2 | 2 m | 2 |
+| [[Melee Weapons#Fists\|Fists]] | Unarmed | 1 | 1 m | 0 |
+| [[Ranged Weapons#Short bow\|Short bow]] | Bows | 2 | 10 m | 1 |
+| [[Ranged Weapons#Longbow\|Longbow]] | Bows | 2 | 30 m | 1 |
+| [[Ranged Weapons#Crossbow\|Crossbow]] | Crossbows | 2 | 30 m | 2 |
+| [[Ranged Weapons#Throwing knives\|Throwing knives]] | Thrown weapons | 1 | 10 m | 0 |
+| [[Defending/Shields#Basic shield\|Basic shield]] | Shields | 1 | 1 m | 1 |
+| [[Defending/Shields#Sturdy shield\|Sturdy shield]] | Shields | 1 | 1 m | 2 |
 # Studying a weapon
 Some weapons hide more than their card shows. When the GM gives you the chance, you can study one in [[Down Time#Study|downtime]], like an [[Items|item]]: pass its [[Checks|check]], and its hidden actions are unlocked for you. They're on the card from then on, for you only: others have to study it themselves.
 

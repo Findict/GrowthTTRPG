@@ -122,12 +122,6 @@ export interface WeaponAction {
   hidden?: boolean
 }
 
-/** How far it gets, in meters: data/ranges. */
-export type WeaponRange = 'close' | 'reach' | 'short' | 'long'
-
-/** Only on yourself, on whoever you touch, or as far as a weapon. */
-export type SpellRange = 'self' | 'touch' | WeaponRange
-
 /** An item, and how many of it. */
 export interface ItemCount {
   id: EntryId<'items'>
@@ -143,7 +137,8 @@ export interface Weapon {
   proficiency: string
   /** A 2-hand weapon can't be used with a shield. */
   hands: 1 | 2
-  range: WeaponRange
+  /** How far it reaches, in meters. */
+  range: number
   /** Towards what someone can carry (Rules/Equipment/Inventory#Weight). */
   weight: number
   /** Items that come with it when it's picked at character creation, e.g. 20 arrows. */
@@ -224,14 +219,16 @@ export interface Spell {
   group: string
   /** Proficiencies or magic values needed to hold it, e.g. { "Fire magic": 4 }. */
   needs: Record<string, number>
-  /** How far it gets. Null: the entry doesn't say. */
-  range: SpellRange | null
+  /** How far it reaches, in meters. 0: only yourself. Null: the entry doesn't say. */
+  range: number | null
   /** What it takes to cast, in its colour: the dice it's cast with, and charge for the rest. */
   cost: number
   /** What it deals when it hits. Null: it doesn't deal damage. */
   damage: number | null
   /** Null: it can't be resisted, or isn't aimed at anyone. */
   save: SpellSave | null
+  /** The curse it puts on whoever doesn't resist it: a trait. Null: none. */
+  curse: EntryId<'traits'> | null
   /** Lasts while you hold it, with a locked die. */
   concentration: boolean
   /** How many downtime time units it takes to learn. */

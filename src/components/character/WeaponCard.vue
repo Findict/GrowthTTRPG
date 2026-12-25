@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { describeWeight } from '@/data/items'
 import { ammoOf } from '@/data/weapons'
 import { canPay, describeRoll } from '@/logic/character/dice'
-import { describeRange, rangeTitle } from '@/data/ranges'
+import { describeRange } from '@/data/ranges'
 import { cantUse, type FightMarks } from '@/logic/character/marks'
 import type { ActionType, Weapon, WeaponAction } from '@/types'
 
@@ -58,7 +58,7 @@ function unlockTitle(action: WeaponAction): string {
     <p class="card-meta small">
       <strong>{{ weapon.proficiency }} {{ level }}</strong>
       · {{ weapon.hands }} {{ weapon.hands === 1 ? 'hand' : 'hands' }}
-      · <span class="range" :title="rangeTitle(weapon.range)">Range: {{ describeRange(weapon.range) }}</span>
+      · <span class="range">Range: {{ describeRange(weapon.range) }}</span>
       <template v-if="weapon.weight"> · {{ describeWeight(weapon.weight) }}</template>
       <span v-if="level === 0" class="error"> · You can't use this yet ({{ weapon.proficiency }} 0)</span>
     </p>

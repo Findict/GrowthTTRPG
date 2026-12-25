@@ -7,9 +7,9 @@ import { afterUse, cantUse, freshMarks, leftToThrow, pickedUp, toMarks } from '@
 import { clearFight, log, undoLast, usePlay, type TurnEntry } from '@/logic/character/play'
 import { useWeaponState } from '@/logic/character/playState'
 import { useCharacters } from '@/logic/character/storage'
-import { doWeaponMove, freeWeaponMove, leaveBehind, tooMuchBy, weaponMoves } from '@/logic/character/weaponMoves'
+import { armorMoves, doWeaponMove, freeWeaponMove, leaveBehind, tooMuchBy, weaponMoves } from '@/logic/character/weaponMoves'
 import type { Character, Thing } from '@/types'
-import { aCharacter, item, trait, weapon } from '../../make'
+import { aCharacter, armor, item, trait, weapon } from '../../make'
 
 const { find, save } = useCharacters()
 const card = (name: string) => ({ kind: 'weapons', id: weapon(name) }) as const
@@ -23,7 +23,8 @@ function fighter(more: Partial<Character> = {}) {
   save(character)
   const play = usePlay(character.id, 10)
   const now = () => find(character.id)!
-  const moves = () => weaponMoves(now(), useWeaponState(character.id).value, play.marks)
+  const state = () => useWeaponState(character.id).value
+  const moves = () => [...weaponMoves(now(), state(), play.marks), ...armorMoves(now(), state())]
   /** Does the one called this, for a die or for free. */
   function move(name: string) {
     const picked = moves().find((other) => other.name === name)!
@@ -68,6 +69,22 @@ describe('switching weapons in a fight', () => {
     expect(now().weapon).toBe(weapon('Mace'))
   })
 
+  it('a sheathed one goes into the inventory, with the shield, and still weighs as much', () => {
+    const { play, now, names, move } = fighter()
+    const { weight } = computeSheet(now())
+    move('Sheathe your Mace and shield')
+    expect(now()).toMatchObject({ weapon: null, shield: null })
+    expect([countOf(now(), card('Mace')), countOf(now(), card('Basic shield'))]).toEqual([1, 1])
+    expect(computeSheet(now()).weight).toBe(weight)
+    expect(names()).toEqual(['Draw your Greatsword', 'Draw your Mace and Basic shield'])
+    move('Draw your Mace and Basic shield')
+    expect(now()).toMatchObject({ weapon: weapon('Mace'), shield: weapon('Basic shield') })
+    undoLast(play)
+    undoLast(play)
+    expect(now()).toMatchObject({ weapon: weapon('Mace'), shield: weapon('Basic shield') })
+    expect(countOf(now(), card('Mace'))).toBe(0)
+  })
+
   it('a sheathed one is not on the ground: it comes along', () => {
     const { play, now, names, move } = fighter({ shield: null })
     move('Sheathe your Mace')
@@ -76,6 +93,33 @@ describe('switching weapons in a fight', () => {
     expect(countOf(now(), card('Mace'))).toBe(1)
     move('Drop your Greatsword')
     expect(names()).toEqual(['Pick up your Greatsword', 'Draw your Mace'])
+  })
+})
+
+describe('changing armor in a fight', () => {
+  const plate = { kind: 'armors', id: armor('Plate armor') } as const
+  const inChain = () => fighter({ weapon: null, shield: null, armor: armor('Chain armor'), inventory: [{ ...plate, count: 1 }] })
+
+  it('takes a die to take it off or to swap it, and weighs the same', () => {
+    const { play, now, names, move } = inChain()
+    const { weight } = computeSheet(now())
+    expect(names()).toEqual(['Take off your Chain armor', 'Put on your Plate armor'])
+    move('Put on your Plate armor')
+    expect(now().armor).toBe(plate.id)
+    expect(names()).toEqual(['Take off your Plate armor', 'Put on your Chain armor'])
+    move('Take off your Plate armor')
+    expect([now().armor, computeSheet(now()).weight]).toEqual([null, weight])
+    undoLast(play)
+    undoLast(play)
+    expect(now().armor).toBe(armor('Chain armor'))
+    expect(countOf(now(), plate)).toBe(1)
+  })
+
+  it('leaves a weapon on the ground where it is', () => {
+    const { now, move } = fighter({ armor: armor('Chain armor') })
+    move('Drop your Mace')
+    move('Take off your Chain armor')
+    expect(useWeaponState(now().id).value).toBe('dropped')
   })
 })
 

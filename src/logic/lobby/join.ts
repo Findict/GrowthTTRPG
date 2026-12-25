@@ -4,7 +4,7 @@ import { playInfo, type PlayInfo } from '@/logic/character/play'
 import { useCharacters } from '@/logic/character/storage'
 import { applyCampaignInfo, sendBrought, takeEnterAnswer } from './bringing'
 import { readDowntimeInfo } from './joinDowntime'
-import { broughtPlay, dropAttack, readParty, receiveAttack, takeFight, takeHealthChange, takeResult } from './joinFight'
+import { broughtPlay, dropAttack, readParty, receiveAttack, takeDay, takeFight, takeHealthChange, takeResult } from './joinFight'
 import { gmConnection, joined, setGmConnection, type JoinedLobby } from './joinState'
 import {
   describeError,
@@ -118,6 +118,8 @@ export function joinLobby(code: string, player: string, characterId: string | nu
         takeEnterAnswer(lobby, String(message.characterId ?? ''), message.allowed === true)
       } else if (message?.type === 'fight') {
         takeFight(lobby, message.fight)
+      } else if (message?.type === 'day') {
+        takeDay(lobby, String(message.characterId ?? ''), String(message.day ?? ''))
       } else if (message?.type === 'party') {
         lobby.party = readParty(message.party)
       } else if (message?.type === 'strike') {
