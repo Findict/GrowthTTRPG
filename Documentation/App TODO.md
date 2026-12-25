@@ -29,8 +29,8 @@ Once the rules work, the numbers in them. Final enough to playtest: nothing is s
 - [ ] Tune the armor: how many points each one has, next to the damage on the weapon cards and what they ignore. Scale weighs more than chain and has the same 2 points: give one of them something.
 - [ ] Put the numbers you settle under "For me" in the app and its data: experience per level, learning times, "Trained with", weights, weapon cards and spells.
 - [ ] Run the fight simulations again with the final numbers, now with armor, partly closed wounds and trait effects, and update "Keep an eye on" below.
-# 0.2.X: the first playtest
-For one evening: 3 or 4 players with new characters, some exploring, a fight, a downtime and a second fight. Making the whole adventure in the app is part of it. What the rules and the app need for it is in 0.1.15 to 0.1.17.
+# 0.2.0: The first playtest
+For one evening: 3 or 4 players with new characters, some exploring, a fight, a downtime and a second fight. Making the whole adventure in the app is part of it. What the rules and the app need for it is in the 0.1.X versions before it.
 ## Before the session
 - [ ] One page for the players: a turn, what a die can do, defending, saving throws, going down, and how a check works.
 - [ ] Pick 3 to 5 things to find out, e.g. "does the initiative make a fight clearer?" and "does saving dice to defend feel like a real choice?"
@@ -38,7 +38,7 @@ For one evening: 3 or 4 players with new characters, some exploring, a fight, a 
 - [ ] Play one fight alone first: two characters against two goblins, run from the lobby.
 - [ ] Try a lobby with real phones, on different networks, for half an hour. Lock a phone and come back. (Reloading the GM's tab works in browsers on one computer: the players get back in by themselves.)
 - [ ] Let someone new make a character, and time it. Decide whether players do that at home, at the table, or get a ready-to-go one.
-- [ ] Publish the version to play with, then don't push to `main` until the playtest is over: every push publishes, and the GM and players need the same version. Download the campaign file as a backup.
+- [ ] Publish 0.2.0, the version to play with, then don't push to `main` until the playtest is over: every push publishes, and the GM and players need the same version. Download the campaign file as a backup.
 ## Keep an eye on
 - How many enemies make a fair fight. A rough simulation with initiative, of new characters with 2d4 each, without spells or magic items, against goblins that never run: 4 characters always beat 3 goblins, win 3 of 4 fights against 4, and 1 of 7 against 5. 3 characters win 5 of 6 fights against 3 goblins, and 1 of 7 against 4. Start with one goblin fewer than there are characters.
 - How strong one big enemy is. In the same simulation, a level 20 enemy (2d10 and 4d8, 40 health, a longsword) against 3 characters: it always beats level 2, nearly always level 5, 3 of 5 times level 8, and nearly always loses to level 11. With a war hammer it does a bit better (level 11 wins 3 of 4 fights), with 20 health a lot worse (level 5 wins 7 of 10). Numbers count as much: against 6 characters of level 2, it loses 4 of 5 fights.
@@ -50,7 +50,7 @@ For one evening: 3 or 4 players with new characters, some exploring, a fight, a 
 - Armor: how much a point more or less on the enemies, or on the characters, changes a fight. It's meant to become a way to tweak the balance.
 ## Can wait
 Leave these out of the first playtest, so they don't hold it up: bleeding and poisoning, gaining levels, travel, what sets the species apart, Epic and Legendary traits, and the regions.
-# 0.2.X: battle maps
+# 0.2.X, after the playtest: Battle maps
 - [ ] Battle maps: the GM shows the players a map for a fight, with everyone on it, and moves them around. It needs the ranges in meters (0.1.15). Still to work out: where a map comes from (a picture, or drawn in the app), whether players move their own character, and whether the app checks distances.
 # Waiting for something else
 - [ ] Move to TypeScript 7 once vue-tsc supports it (vue-tsc 3.4.3 doesn't: it needs TypeScript's old compiler, which 7 dropped).

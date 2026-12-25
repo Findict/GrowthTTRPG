@@ -2,7 +2,7 @@
 
 What changed in Growth, newest first: the app, and the rules notes it follows.
 
-Versions are `major.minor.build`. For a new version, add a section at the top with its number and date, sorted into Added, Changed, Fixed and Removed, and set the same number as `version` in `package.json`. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Versions are `major.minor.build`. A new minor version is a milestone, and the builds after it work towards the next one: 0.1.X is prototyping, 0.2.0 is the first playtest, and nothing is set in stone before 1.0. For a new version, add a section at the top with its number and date, sorted into Added, Changed, Fixed and Removed, and set the same number as `version` in `package.json`. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## 0.1.15 - 2026-12-24
 
