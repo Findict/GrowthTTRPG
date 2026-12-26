@@ -1,0 +1,257 @@
+/* The atlas (atlas/index.html): the globe over the whole page, with the list and the details on top of it. */
+
+.atlas {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.atlas a.brand,
+.atlas a.topbar-rules {
+  text-decoration: none;
+}
+
+.atlas a.topbar-rules {
+  color: var(--gold);
+  text-decoration: underline;
+}
+
+.atlas-main {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.globe {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.globe canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  /* Dragging and pinching turn the globe, not the page */
+  touch-action: none;
+}
+
+.globe canvas:active {
+  cursor: grabbing;
+}
+
+.globe canvas:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -3px;
+}
+
+/* The names and pins: the button itself has no size, what's in it is centred on the place */
+button.globe-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+
+.globe-label span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0.15rem 0.35rem;
+  border-radius: 4px;
+  font-family: Georgia, 'Palatino Linotype', serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #fff8e6;
+  text-shadow:
+    0 0 3px #1d140c,
+    0 0 6px #1d140c,
+    0 1px 2px #1d140c;
+}
+
+.globe-label:hover span,
+.globe-label:focus-visible span,
+.globe-label.active span {
+  background: rgba(23, 19, 15, 0.75);
+  color: #ffd98a;
+}
+
+.globe-label:focus-visible {
+  outline: none;
+}
+
+.globe-label:focus-visible span {
+  outline: 2px solid var(--gold);
+}
+
+.globe-label.is-continent span {
+  font-size: 1.5rem;
+  font-weight: normal;
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+/* A pin's point is on the place, with its name under it */
+.globe-label.is-place span {
+  transform: translate(-50%, -1.45rem);
+  padding-top: 1.55rem;
+  font-size: 0.85rem;
+}
+
+/* No box behind it: that would hide what it points at */
+.globe-label.is-place:hover span,
+.globe-label.is-place:focus-visible span,
+.globe-label.is-place.active span {
+  background: none;
+}
+
+.globe-label.active .globe-pin {
+  background: var(--gold);
+}
+
+.globe-pin {
+  position: absolute;
+  top: 0.2rem;
+  left: 50%;
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-left: -0.475rem;
+  border: 2px solid #fff8e6;
+  border-radius: 50% 50% 50% 0;
+  background: var(--oxblood);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+  transform: rotate(-45deg);
+}
+
+.globe-buttons {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.globe-buttons button {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+.globe-problem {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 80%;
+  margin: 0;
+  padding: 0.5rem 0.8rem;
+  border-radius: 6px;
+  background: var(--oxblood-dark);
+  color: #fff;
+}
+
+.atlas-list {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-height: calc(100% - 2rem);
+}
+
+.atlas-list .panel {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.atlas-list h3,
+.atlas-details h3 {
+  margin: 0 0 0.2rem;
+}
+
+.atlas-list ul,
+.atlas-inside {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.atlas-list li button.link-button {
+  padding: 0.2rem 0;
+}
+
+/* Gold can't be read on parchment */
+.atlas .panel button.link-button {
+  color: var(--oxblood);
+}
+
+.atlas-inside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.9rem;
+}
+
+.atlas-details {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: 21rem;
+  max-height: calc(100% - 13rem);
+  overflow-y: auto;
+}
+
+.atlas-details h2,
+.atlas-details p {
+  margin: 0;
+}
+
+.atlas-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 1rem;
+  margin: 0;
+}
+
+.atlas-facts dt {
+  color: var(--muted);
+}
+
+.atlas-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* On a phone the details are at the bottom, with the globe still in view above them */
+@media (max-width: 699px) {
+  .atlas-details {
+    top: auto;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    left: 0.5rem;
+    width: auto;
+    max-height: 45%;
+  }
+
+  .globe-buttons {
+    top: 1rem;
+    bottom: auto;
+  }
+}

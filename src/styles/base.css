@@ -681,3 +681,10 @@ button.link-button {
   min-height: 0;
   line-height: 1.4;
 }
+
+/* To the atlas, next to the rules */
+.topbar a.topbar-atlas {
+  color: var(--page-ink);
+  text-decoration: none;
+  font-weight: 600;
+}

@@ -4,6 +4,11 @@ What changed in Growth, newest first: the app, and the rules notes it follows.
 
 Versions are `major.minor.build`. For a new version, add a section at the top with its number and date, sorted into Added, Changed, Fixed and Removed, and set the same number as `version` in `package.json`. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+### Added
+- **The atlas** (a prototype): a globe of Myrria to turn and zoom, on a page of its own at `/atlas`, with a link at the top of every page. Open a continent, region or pin to see what's known about it: for now its geography, and what's in its rules note once something is written there. A link to a place can be shared.
+
 ## 0.1.14 - 2026-12-24
 
 ### Changed

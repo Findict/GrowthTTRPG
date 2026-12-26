@@ -313,6 +313,8 @@ function goToStart() {
     <button class="brand" @click="goToStart">Growth</button>
     <span class="muted">{{ modeLabel }}</span>
     <button type="button" class="link-button topbar-rules" :class="{ active: shownNote }" @click="openRules()">Rules</button>
+    <!-- In a tab of its own: leaving this page would leave the lobby -->
+    <a class="topbar-atlas" href="atlas/" target="_blank">Atlas</a>
   </header>
 
   <main>
