@@ -62,8 +62,69 @@ export function tileToLatLon({ level, face, x, y }: Tile, u: number, v: number):
 export const childrenOf = ({ level, face, x, y }: Tile): Tile[] =>
   [0, 1, 2, 3].map((n) => ({ level: level + 1, face, x: x * 2 + (n & 1), y: y * 2 + (n >> 1) }))
 
-/** Its file, without the folder: "0/5-0-0.png" is level 0, face 5. */
-export const tilePath = ({ level, face, x, y }: Tile) => `${level}/${face}-${x}-${y}.png`
+/** Its file, without the folder and the end: "0/5-0-0" is level 0, face 5. */
+export const tilePath = ({ level, face, x, y }: Tile) => `${level}/${face}-${x}-${y}`
+
+/** An area with closer images than the rest of the globe. Up to `level`: all of what's in `outline`, or what's near `around`. */
+export interface DetailArea {
+  level: number
+  /** Its corners, as [north, east] in degrees. Not over a pole, or the 180° line. */
+  outline?: [number, number][]
+  /** `size`: how many kilometres across it is. */
+  around?: LatLon & { size?: number }
+  /** How many kilometres around that place at least, when that's more than its size. */
+  across?: number
+}
+
+/** The world is 4,000 km around: a tenth of the Earth. Everything that's measured or drawn follows from this. */
+export const KM_AROUND = 4000
+export const KM_PER_DEGREE = KM_AROUND / 360
+
+const RADIANS = Math.PI / 180
+/** How long a level 0 tile's side is on the globe, roughly, where the globe's radius is 1: the square root of a twelfth of its surface. */
+export const SIDE = Math.sqrt((4 * Math.PI) / FACES)
+/** How far around a place it has images, in sides of a tile: enough for a large screen at every level. */
+const AROUND = 1.5
+
+function isInside({ lat, lon }: LatLon, outline: [number, number][]): boolean {
+  let inside = false
+  outline.forEach(([north, east], n) => {
+    const [north2, east2] = outline[(n + 1) % outline.length]
+    if (north > lat !== north2 > lat && lon < east + ((lat - north) / (north2 - north)) * (east2 - east)) inside = !inside
+  })
+  return inside
+}
+
+/** Whether any of a tile is in an area. Looks at points all over the tile. */
+function overlaps(tile: Tile, { outline, around, across = 0 }: DetailArea): boolean {
+  const POINTS = 8
+  // All of a city, at every level.
+  const away = Math.max((AROUND * SIDE) / 2 ** tile.level / RADIANS, Math.max((around?.size ?? 0) * 0.62, across / 2) / KM_PER_DEGREE)
+  for (let i = 0; i <= POINTS; i++) {
+    for (let j = 0; j <= POINTS; j++) {
+      const point = tileToLatLon(tile, i / POINTS, j / POINTS)
+      if (outline && isInside(point, outline)) return true
+      if (!around) continue
+      const east = wrapLon(point.lon - around.lon) * Math.cos(around.lat * RADIANS)
+      if (Math.hypot(point.lat - around.lat, east) < away) return true
+    }
+  }
+  return false
+}
+
+/** The images that areas have on top of the whole globe's, which are those of the first `levels` levels. */
+export function detailTiles(areas: readonly DetailArea[], levels: number): Tile[] {
+  const found = new Map<string, Tile>()
+  for (const area of areas) {
+    const visit = (tile: Tile) => {
+      if (tile.level > area.level || !overlaps(tile, area)) return
+      if (tile.level >= levels) found.set(tilePath(tile), tile)
+      childrenOf(tile).forEach(visit)
+    }
+    for (let face = 0; face < FACES; face++) visit({ level: 0, face, x: 0, y: 0 })
+  }
+  return [...found.values()]
+}
 
 /** −180 up to 180. */
 export const wrapLon = (lon: number) => ((((lon + 180) % 360) + 360) % 360) - 180

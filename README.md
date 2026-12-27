@@ -30,7 +30,7 @@ Then open the address it prints, usually http://localhost:5173.
 
 - **Start**: Player or GM.
 - **Rules**: at the top of every page. The notes from `Documentation/Rules`, starting at the Overview, with their links, and a search. Closing them goes back to where you were.
-- **Atlas**: at the top of every page, or at `/atlas`. A globe of the world, Myrria: drag to turn it, scroll or pinch to zoom, and open a region or a pin to read about it. See [The atlas](#the-atlas).
+- **Atlas**: at the top of every page, or at `/atlas`. A globe of the world, Myrria: drag to turn it, scroll or pinch to zoom, and open a region, city or pin to read about it. Right-click a spot for its coordinates. "Cultures" colours the land by who lives there. See [The atlas](#the-atlas).
 - **Player home**: buttons to make a character and to join a game, your characters in play (each says which campaign), your drafts below them (see [Drafts](#drafts)), and your rulesets: the Standard one, and those you loaded from a file or got by joining a campaign (see [Rulesets](#rulesets)). Open or delete any of them. In a lobby, a character in play in the campaign has a Bring button, a draft made with its rules has "Bring a copy" and "Start from it", one made with other rules or in play elsewhere has "Ask your GM", and an Encyclopedia tab shows the lore the GM shares.
 - **Downtime** (player): while the GM has one going on, a Downtime button in the lobby bar shows the time units left for the character you brought, and what to spend them on. Most actions can go on for several time units: pick how many after clicking one. Explore a place, study something, train a proficiency (a check on one of its stats), ask a party member to tutor you (or tutor them), heal or treat wounds (yourself or someone else; resting heals only yourself), learn a spell (from something you studied, or a party member who knows it), and change your prepared spells. It stops by itself when there's nothing left to do, like at full health, or when something is found. Dice are rolled on your screen. Experience raises a proficiency when there's enough, and healing changes the health and wounds of the Play tab.
 - **Joining a game**: the GM's lobby code, then bring a character in play there, bring a copy of a draft or start from one, make a new character, or play a ready-to-go one the GM gives you. A new character made in a lobby follows the campaign's ruleset, is in play there, and is kept as a draft too. A draft made with other rules, or a character in play in another campaign, needs the GM's yes: the player then gets a copy, in play in this campaign, without the traits, weapons, spells and backgrounds the campaign doesn't have. The one they had stays as it was.
@@ -62,7 +62,7 @@ Then open the address it prints, usually http://localhost:5173.
 | `Documentation/Rules/` | The rules notes. The app bundles them for its Rules page (`src/logic/rules/rulesDocs.ts`) |
 | `Documentation/App TODO.md` | What's left to do |
 | `atlas/` | The atlas's page (`index.html`), and the map it's made from (`Myrria.map`) |
-| `public/atlas/` | The globe's images and borders, made by `scripts/atlas.ts` |
+| `public/atlas/` | The globe's images (the land, and the cultures) and borders, made by `scripts/atlas.ts` |
 | `src/data/json/` | The game data: weapons, armor, spells, traits, backgrounds, items, creatures and enemy personalities (see below) |
 | `src/data/` | The other rules as data: stats, proficiencies, species, numbers. Also the code that reads the JSON files, and `ids.ts` (the GUIDs) |
 | `src/logic/` | What the app does, in the same areas as the screens. `character/`: a character's numbers, dice costs and rolls, extra points, the inventory and weight (`inventory.ts`), health and wounds, charging and concentration, saving (`storage.ts`), what dice can pay for (`paying.ts`), what characters and enemies can both do in a fight (`abilities.ts`), and the Play tab's state (`play.ts`: the turn, and what the GM sees and changes). `rulesets/`: `rulesets.ts` (what's in one, its hash, fitting a character to a campaign, and a player's saved ones) and `traitRules.ts` (the draft modes, drawing, and estimates). `campaign/`: `campaigns.ts`, and `exports.ts` (the ruleset, homebrew and campaign files). `homebrew/`. `lobby/`: `protocol.ts` (the messages, the codes and the connection settings), the GM's side (`host.ts` opens and closes it, `hostState.ts`, and `hostGiving.ts`, `hostFight.ts` and `hostDowntime.ts` by subject), the player's side (`join.ts`, `joinState.ts`, `bringing.ts` for characters, `receiving.ts` for what the GM gives, `joinFight.ts` and `joinDowntime.ts`), and getting back in after a reload (`session.ts`, `resume.ts`). `encounters/` (draft: `encounters.ts`, `fight.ts` for the one going on, and `initiative.ts`). `downtime/`: `downtime.ts` (the rules, and what the GM's browser keeps) and `downtimePlayer.ts` (a player's actions). `atlas/`: the globe (`healpix.ts` cuts it into squares, `camera.ts` is where you look from, `tiles.ts` picks the images, `globe.ts` draws them, `labels.ts` places the names). `rules/`: the notes for the Rules page, and `markdown.ts` (a small renderer for them). `shared/`: saving files, times, columns, `hash.ts` (SHA-256, and JSON written the same way each time) and `migrate.ts`, which moves saves from the game's old name, and a campaign's old enemies into its homebrew |
@@ -98,24 +98,65 @@ When the app loads it checks every entry. A mistake doesn't break it: the mistak
 
 A page of its own at `/atlas`, with a globe you can turn and zoom (a prototype). A link to a place can be shared: `/atlas/#marland`.
 
-The globe is covered by 12 square images of the same area: 4 around the north pole, 4 around the equator and 4 around the south pole. That way nothing is stretched out near the poles, like on a flat map. Closer by, each square splits into 4 with more detail, twice: 12, 48 and 192 images of 512 × 512 pixels, together 18 MB. Only the ones in view are loaded. (Astronomers call this layout HEALPix.)
+The globe is covered by 12 square images of the same area: 4 around the north pole, 4 around the equator and 4 around the south pole. That way nothing is stretched out near the poles, like on a flat map. Closer by, each square splits into 4 with more detail, twice: 12, 48 and 192 images of 512 × 512 pixels. Some areas go on from there (see below). Together they're about 17 MB, and only the ones in view are loaded. (Astronomers call this layout HEALPix.)
 
 **Places** are in `src/data/json/atlas.json`:
 
 - `id`: also in the address, so lowercase letters and dashes
-- `kind`: `"continent"`, `"region"` or `"place"` (a pin, shown closer by)
-- `name`, `summary`, and `lat` and `lon` (degrees north and east; south and west are below 0)
+- `kind`: `"continent"`, `"region"`, `"city"`, `"ocean"` (its name shows from far away), `"water"` (a river or bay) or `"place"` (a pin, shown closer by)
+- `name`, `summary`, and `lat` and `lon` (degrees north and east; south and west are below 0). Right-click a spot on the globe to copy them
+- `size`, for a city: how many kilometres across it is drawn. Its streets are made up from its `id`. Veldhaven and Saelith are only there to test this. Veldhaven also has a harbour of its own, which changes the coast around it: `scripts/atlas/veldhaven.ts`
+- `style`, for a city: who built it. `"orian"` (a rough rectangle of narrow streets, with a wall around the old city) or `"harland"` (round, in cells like a honeycomb; a draft)
+- `icon`, for a city or place: the drawing on its pin. `capital`, `city`, `port`, `village`, `peak`, `lake`, `island`, `castle`, `ruin`, `temple`, `cave`, `lighthouse` or `camp`. A new one needs a drawing in `src/components/atlas/PlaceIcon.vue`
 - `facts`: shown as they are, e.g. `{ "Height": "2,100 m" }`
 - Optional `in`: the `id` of what it's part of
 - Optional `note`: the name of a note in `Documentation/Rules`. What's written there is shown with the place
 
-**The images** are made from `atlas/Myrria.map`, a save of [Azgaar's Fantasy Map Generator](https://azgaar.github.io/Fantasy-Map-Generator/). After changing the map, make them again (it takes about a minute, and needs Node.js 24 or newer):
+**Cultures** are in `src/data/json/cultures.json`:
+
+- `id`, `name`, `lat` and `lon`, as for places
+- `color`: of their land, with "Cultures" on
+- `lives`: the regions they live in, with how much of that region's land is theirs, in percent
+- Optional `species`, as it's shown, and `note`, the name of its rules note. Left out: the rules don't have it yet, and the atlas says so
+- Optional `ground`: what their land looks like, instead of what the map's climate makes of it. `"lush"` (green plains and forests), `"savanna"`, `"desert"`, `"tropical"` (rainforest and plains of tall grass) or one of the parts of the Highlands: `"scars"` (moor with deep, wide chasms), `"peaks"` (snow), `"ridges"` (rock), `"pines"` (forests on the slopes), `"cliffs"` (flat steps with cliffs) or `"glens"` (green valleys)
+- Optional `forest`: more forest than their land would have by itself, or less, from -1 to 1. Most differences are small, such as 0.2
+
+After changing a `name`, `color`, `ground` or `forest`, make the images again.
+
+**Measuring**: right-click a spot and choose "Measure from here" for the distance and travel time to other points. How fast people travel is in `src/data/json/travel.json`: `kmPerDay`, and `hoursPerDay` for how long they're moving (for trips of less than a day). The rules don't have travel yet, so these are common medieval speeds.
+
+**Heights** are lines for every 200 metres, from `public/atlas/heights.json`. They come from the same mountains as the images, but only show what's larger than a few kilometres.
+
+**Closer images** are for the areas in `src/data/json/atlas-details.json`. The whole globe has levels 0 to 2, where a pixel is about 320 m. Every level after that is twice as close: 80 m at level 4, 5 m at level 8, 1.2 m at level 10. Each area has:
+
+- `name`: only for you
+- `level`: how close it goes
+- `outline`: its corners, as `[north, east]` in degrees. All of it gets images, and every level has 4 times as many
+- Or `around`: the `id` of a place. Only what's near it gets images. With `across`: at least that many kilometres
+
+The world is 4,000 km around, a tenth of the Earth: `KM_AROUND` in `src/logic/atlas/healpix.ts`. That makes a pixel of the map about 2 km. The closer images make up what it doesn't have: smaller bends in the coast and rivers, hills, beaches, trees. How that's done is in `scripts/atlas/detail.ts`, and the cities in `scripts/atlas/city.ts`, with a file for each style. Cities are seen at an angle: what's higher is drawn further north, so you see roofs and walls. Make the images again after changing an area or a city. For one area that already has them, add its name, which is much faster:
+
+```powershell
+npm run atlas -- veldhaven
+```
+
+Forests grow in hills, along wet coasts and on riverbanks. The wide valleys of large rivers are open, and dry land only has green along its rivers. That's `plantForests` in `scripts/atlas.ts`.
+
+The map only has large rivers, lakes and islands. The rest is in `scripts/atlas/terrain.ts`: mountains, and islands with room for about a hundred people (`WATERS` has where those are, and how many). `RANGES` has the mountain ranges we added ourselves. One with `passes` is broken up: separate groups of peaks, with low, open land at each pass. None of it is random from one time to the next.
+
+**Plains and forests** have slow hills, about 15 km from one to the next, and go down to their rivers from far away. Only mountains and the Highlands are rough (`withHills` in `scripts/atlas/terrain.ts`): there, rivers do run in deep valleys.
+
+**Water** only runs down: `scripts/atlas/rivers.ts` makes all rivers and lakes as one network, over the land with its mountains. The map's own rivers keep their course, also where the land is in the way, unless that's a mountain range: then they begin behind it. Small rivers go where rain would run down, and lakes are where it would stand, each with one way out. How wide a river is comes from how much rain falls on the land it drains (`halfOf`), so rivers get wider on their way. They never cross, and meander where the land is flat. Where one comes down a lot at once there's a waterfall, most of all in the young river between Manchin and Junggo. A large river over low land splits up into a delta: its arms share the water it had (`delta`). Every time the images are made, `audit` checks all of it, and says where water does something it can't.
+
+**Borders** between regions, and the outlines of the cultures, don't stay quite where the map has them. They move up to about 25 km, to the nearest river, ridge or edge of the Highlands (`scripts/atlas/borders.ts`): first the regions, then the cultures. The rugged land in the south of the Highlands is always part of them, however the borders move. After changing the land, `npm run atlas -- --shares` also shows how much of each region is whose, for `lives` in `cultures.json`.
+
+**The images** are made from `atlas/Myrria.map`, a save of [Azgaar's Fantasy Map Generator](https://azgaar.github.io/Fantasy-Map-Generator/). After changing the map, make them again (it takes about twelve minutes, and needs Node.js 24 or newer). Save it with the generator's Cultures and Borders layers on, or their outlines aren't in the file. All land in the far north is drawn as the Arctic Front, 1.7 times as wide as it is on the map:
 
 ```powershell
 npm run atlas
 ```
 
-To use your own art, replace the files in `public/atlas/tiles`: `<level>/<face>-<x>-<y>.png`, with `x` and `y` counted from the square's south corner. `npm run atlas` writes over them.
+To use your own art, replace the files in `public/atlas/tiles` (the land) or `public/atlas/cultures` (see-through where nobody lives, and only up to level 3: closer by, that one is stretched): `<level>/<face>-<x>-<y>`, as `.jpg` for the land and `.png` for the cultures, with `x` and `y` counted from the square's south corner. `npm run atlas` writes over them.
 
 ## Homebrew
 

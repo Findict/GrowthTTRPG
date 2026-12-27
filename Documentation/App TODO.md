@@ -57,6 +57,20 @@ For one evening: 3 or 4 players with new characters, some exploring, a fight, a 
 Leave these out of the first playtest, so they don't hold it up: bleeding and poisoning, gaining levels, travel, what sets the species apart, Epic and Legendary traits, and the regions.
 # 0.2.X: battle maps
 - [ ] Battle maps: the GM shows the players a map for a fight, with everyone on it, and moves them around. It needs the ranges in meters (0.1.15). Still to work out: where a map comes from (a picture, or drawn in the app), whether players move their own character, and whether the app checks distances.
+# The atlas
+A prototype on its own page. The land comes first, then what people made on it: each step builds on the one before.
+## To decide first
+- [ ] Draw where the countries are: about 80 in total. Regions are only topography: a country can have part of one, or parts of several. The drawings only have to be rough, since borders find the nearest river or ridge by themselves, like those of the regions do.
+- [ ] How many cities and villages there should be. A first guess to react to: a medieval country has about 30 people per km², and nine in ten live in villages. Orion alone would have 20 million people, around 100 cities and tens of thousands of villages. Better to place the cities by hand, and villages only where the players go, with others made up along the roads.
+- [ ] A name for the highest peak and the largest lake, and what the small islands of each group are called.
+- [ ] What the Grand Ocean is for: the empty far side of the world. For now it's a wild sea where no one dares to go.
+## To build, in this order
+- [ ] Countries: a layer to turn on, like Cultures, with borders that follow rivers and mountains where they can. The borders on the globe now are those of the regions: they should become much fainter, or go.
+- [ ] Cities: each with its country, how many people live there, and a size for its pin: a capital shows from further away than a town. Only the ones that matter get streets and houses.
+- [ ] Roads: between cities, along valleys and around mountains, chasms and lakes. The heights are there now, so the app can find the easiest way. Measuring can then follow roads, which makes travel times much better.
+- [ ] Villages: small pins that only show close by, with a few houses in the closer images.
+- [ ] Places of interest: ruins, caves, temples, castles and lighthouses. Their icons are ready.
+- [ ] Closer images of the whole globe, up to level 4 (maybe 5), once the above is settled: about 85 MB, or 340 MB with level 5. Roads and villages are drawn in them, so making them earlier means making them twice.
 # Waiting for something else
 - [ ] Move to TypeScript 7 once vue-tsc supports it (vue-tsc 3.4.3 doesn't: it needs TypeScript's old compiler, which 7 dropped).
 # For me

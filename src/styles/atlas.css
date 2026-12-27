@@ -105,36 +105,248 @@ button.globe-label {
   opacity: 0.9;
 }
 
+/* Cultures: smaller, under the regions */
+.globe-label.is-culture span {
+  font-size: 0.85rem;
+  font-style: italic;
+  font-weight: normal;
+}
+
+/* Rivers, bays and seas: like on a paper map */
+.globe-label.is-water span {
+  font-size: 0.9rem;
+  font-style: italic;
+  font-weight: normal;
+  letter-spacing: 0.08em;
+  color: #d5ecf7;
+}
+
+/* Oceans: large and wide */
+.globe-label.is-ocean span {
+  font-size: 1.15rem;
+  font-style: italic;
+  font-weight: normal;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  color: #d5ecf7;
+}
+
 /* A pin's point is on the place, with its name under it */
 .globe-label.is-place span {
-  transform: translate(-50%, -1.45rem);
-  padding-top: 1.55rem;
+  transform: translate(-50%, -2.15rem);
+  padding-top: 2.25rem;
   font-size: 0.85rem;
+}
+
+/* A city's drawing is right on it, with its name under it. Close by you see the city itself instead */
+.globe-label.is-city span {
+  transform: translate(-50%, -0.85rem);
+  padding-top: 1.7rem;
+  font-size: 0.9rem;
+}
+
+.globe.near .globe-label.is-city span {
+  padding-top: 0.15rem;
+  transform: translate(-50%, -50%);
+  font-size: 1.05rem;
+}
+
+.globe.near .is-city .globe-pin {
+  display: none;
+}
+
+/* The coordinates of a spot, right under it */
+.globe-spot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+.globe-spot::before {
+  content: '';
+  position: absolute;
+  top: -0.3rem;
+  left: -0.3rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 2px solid #1d140c;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.globe-spot .panel {
+  position: absolute;
+  top: 0.7rem;
+  transform: translateX(-50%);
+  width: max-content;
+  padding: 0.6rem 0.8rem;
+  white-space: nowrap;
+}
+
+.globe-spot code {
+  user-select: all;
+}
+
+/* Measuring: a line over the globe, with points to drag */
+.globe.measuring canvas {
+  cursor: crosshair;
+}
+
+.measure-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.measure-line path {
+  fill: none;
+  stroke: #ffd98a;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.measure-line path.under {
+  stroke: #1d140c;
+  stroke-width: 6;
+}
+
+button.measure-point {
+  position: absolute;
+  top: -0.8rem;
+  left: -0.8rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid #1d140c;
+  border-radius: 50%;
+  background: #ffd98a;
+  color: #1d140c;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+}
+
+button.measure-point:active {
+  cursor: grabbing;
+}
+
+button.measure-point.active,
+button.measure-point:focus-visible {
+  outline: 3px solid #fff8e6;
+}
+
+/* Small, but as easy to grab as the others */
+button.measure-point.is-between {
+  border-color: transparent;
+  background: radial-gradient(circle, #fff8e6 0 0.27rem, #1d140c 0.3rem 0.4rem, transparent 0.43rem);
+  box-shadow: none;
+}
+
+.measure-leg {
+  position: absolute;
+  top: 1.35rem;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: #fff8e6;
+  text-shadow:
+    0 0 3px #1d140c,
+    0 0 6px #1d140c,
+    0 1px 2px #1d140c;
 }
 
 /* No box behind it: that would hide what it points at */
 .globe-label.is-place:hover span,
 .globe-label.is-place:focus-visible span,
-.globe-label.is-place.active span {
+.globe-label.is-place.active span,
+.globe-label.is-city:hover span,
+.globe-label.is-city:focus-visible span,
+.globe-label.is-city.active span {
   background: none;
-}
-
-.globe-label.active .globe-pin {
-  background: var(--gold);
 }
 
 .globe-pin {
   position: absolute;
   top: 0.2rem;
   left: 50%;
-  width: 0.95rem;
-  height: 0.95rem;
-  margin-left: -0.475rem;
+  display: grid;
+  place-items: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  margin-left: -0.775rem;
   border: 2px solid #fff8e6;
   border-radius: 50% 50% 50% 0;
   background: var(--oxblood);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+  color: #fff8e6;
   transform: rotate(-45deg);
+}
+
+.globe-pin .place-icon {
+  transform: rotate(45deg);
+}
+
+.is-city .globe-pin {
+  top: 0.05rem;
+  border-color: #1d140c;
+  border-radius: 50%;
+  background: #fff8e6;
+  color: #1d140c;
+  transform: none;
+}
+
+.is-city .globe-pin .place-icon {
+  transform: none;
+}
+
+.globe-label.active .globe-pin {
+  background: var(--gold);
+  color: #1d140c;
+}
+
+.place-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.atlas-list .place-icon {
+  margin-right: 0.35rem;
+  vertical-align: -0.15rem;
+}
+
+/* How high a line is, on the line */
+.globe-height {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 0.2rem;
+  border-radius: 3px;
+  background: rgba(255, 248, 230, 0.75);
+  color: #40210d;
+  font-size: 0.7rem;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.globe-legend {
+  position: absolute;
+  bottom: 1rem;
+  left: 1rem;
+  max-width: calc(100% - 6rem);
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+  border-radius: 4px;
+  background: rgba(23, 19, 15, 0.75);
+  color: #fff8e6;
+  pointer-events: none;
 }
 
 .globe-buttons {
@@ -188,6 +400,7 @@ button.globe-label {
 }
 
 .atlas-list ul,
+.atlas-cultures,
 .atlas-inside {
   margin: 0;
   padding: 0;
@@ -198,7 +411,32 @@ button.globe-label {
   padding: 0.2rem 0;
 }
 
+button.atlas-layer[aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.atlas-cultures li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  padding: 0.1rem 0;
+}
+
+.atlas-cultures i {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 1px solid var(--parchment-edge);
+  border-radius: 2px;
+}
+
+.atlas-share {
+  margin-left: auto;
+}
+
 /* Gold can't be read on parchment */
+.atlas .panel a,
 .atlas .panel button.link-button {
   color: var(--oxblood);
 }

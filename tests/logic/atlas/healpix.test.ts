@@ -36,7 +36,7 @@ describe('the 12 squares of the globe', () => {
 it('a tile splits into four that cover it', () => {
   const tile = { level: 1, face: 5, x: 1, y: 0 }
   const children = childrenOf(tile)
-  expect(children.map(tilePath)).toEqual(['2/5-2-0.png', '2/5-3-0.png', '2/5-2-1.png', '2/5-3-1.png'])
+  expect(children.map(tilePath)).toEqual(['2/5-2-0', '2/5-3-0', '2/5-2-1', '2/5-3-1'])
   expect(tileToLatLon(children[0], 0, 0)).toEqual(tileToLatLon(tile, 0, 0))
   expect(tileToLatLon(children[3], 1, 1)).toEqual(tileToLatLon(tile, 1, 1))
   expect(tileToLatLon(children[0], 1, 1)).toEqual(tileToLatLon(tile, 0.5, 0.5))

@@ -8,6 +8,18 @@ Versions are `major.minor.build`. For a new version, add a section at the top wi
 
 ### Added
 - **The atlas** (a prototype): a globe of Myrria to turn and zoom, on a page of its own at `/atlas`, with a link at the top of every page. Open a continent, region or pin to see what's known about it: for now its geography, and what's in its rules note once something is written there. A link to a place can be shared.
+- **Cultures** in the atlas: a button colours the land by who lives there. Regions list their cultures, and each culture says its species and where it lives.
+- **The Arctic Front**: a new region over the north pole, a frozen desert with rocky cliffs.
+- **Closer images** in the atlas, for the Orion Peninsula: zoom in for its coast, rivers, hills and forests, and down to the houses of Veldhaven, a made-up Orian capital on Merkul Bay to test this with. Its harbour is a peninsula like a crescent moon, with the palace on an island like a star. Saelith, in Harland, is a draft of an elven one.
+- **Rougher land** in the atlas: every people of the Highlands has a part with its own character (moor with deep scars, snowy peaks, rocky ridges, pine forests, cliffs and green valleys), a mountain range divides the north and south of Axon, and there are hills, small rivers and lakes everywhere. Around Lamia and Symbia, off the coast of Junggo and in the Northern Ocean there are about 300 small islands.
+- **Rivers that make sense** in the atlas: every one runs down from its spring to a lake or the sea, joins others on the way without crossing them, and gets wider. They meander, every lake has one river out of it at most, and there are about ninety waterfalls. Plains and forests roll slowly down to their rivers. Only in the mountains and the Highlands do those run through deep valleys. Zoom in on the border falls, between Manchin and Junggo, to see some up close.
+- **The Orion Peninsula** in the atlas has a low mountain range down its middle, in separate groups of peaks with wide, open land between them to travel through. Rivers run from it to both coasts.
+- **Deltas** in the atlas: large rivers, the Merkul first of all, split up before they get to the sea. The arms share the river's water, and how wide a river is comes from how much rain its land gets.
+- Borders in the atlas follow rivers, with all of their bends, mountains and the edge of the Highlands. All of the dwarves' rugged land is in the Highlands.
+- **Heights** in the atlas: a button for lines of equal height.
+- Cities and places in the atlas have an icon on their pin, and the Northern Ocean and the Grand Ocean have their names.
+- Right-click a spot in the atlas for its coordinates, to copy.
+- **Measuring** in the atlas: right-click a spot and choose "Measure from here", then click the next points. It shows the distance and about how long it takes on foot, with a cart, on horseback and by ship. Drag points to move them, or a small one in between to bend the line.
 
 ## 0.1.14 - 2026-12-24
 
