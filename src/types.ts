@@ -122,8 +122,6 @@ export interface WeaponAction {
   hidden?: boolean
 }
 
-export type WeaponRange = 'close' | 'reach' | 'short' | 'long'
-
 /** An item, and how many of it. */
 export interface ItemCount {
   id: EntryId<'items'>
@@ -139,7 +137,8 @@ export interface Weapon {
   proficiency: string
   /** A 2-hand weapon can't be used with a shield. */
   hands: 1 | 2
-  range: WeaponRange
+  /** How far it reaches, in meters. */
+  range: number
   /** Towards what someone can carry (Rules/Equipment/Inventory#Weight). */
   weight: number
   /** Items that come with it when it's picked at character creation, e.g. 20 arrows. */
@@ -157,11 +156,13 @@ export interface Weapon {
 
 export type ArmorType = 'light' | 'medium' | 'heavy'
 
-/** Armor to wear (Rules/Equipment/Armor). What it does isn't decided yet: for now it only weighs something. */
+/** Armor to wear (Rules/Equipment/Armor). In heavy armor you can't dodge. */
 export interface Armor {
   id: EntryId<'armors'>
   name: string
   type: ArmorType
+  /** What it takes off the damage of an attack that hits (logic/character/armor). In the files, left out goes by its type. */
+  points: number
   weight: number
   description: string
   /** Can be picked at character creation. In the files, left out means yes: `"start": false` holds it back. */
@@ -218,12 +219,16 @@ export interface Spell {
   group: string
   /** Proficiencies or magic values needed to hold it, e.g. { "Fire magic": 4 }. */
   needs: Record<string, number>
+  /** How far it reaches, in meters. 0: only yourself. Null: the entry doesn't say. */
+  range: number | null
   /** What it takes to cast, in its colour: the dice it's cast with, and charge for the rest. */
   cost: number
   /** What it deals when it hits. Null: it doesn't deal damage. */
   damage: number | null
   /** Null: it can't be resisted, or isn't aimed at anyone. */
   save: SpellSave | null
+  /** The curse it puts on whoever doesn't resist it: a trait. Null: none. */
+  curse: EntryId<'traits'> | null
   /** Lasts while you hold it, with a locked die. */
   concentration: boolean
   /** How many downtime time units it takes to learn. */
@@ -261,6 +266,8 @@ export interface Creature {
   /** A weapon card. Null: it fights with its fists (or claws). */
   weapon: EntryId<'weapons'> | null
   shield: EntryId<'weapons'> | null
+  /** What it takes off the damage of an attack that hits, as armor does for a character: its hide, or what it wears. */
+  armor: number
   notes: string[]
   /** The personalities it can draw at random. None: it draws from all of them. */
   personalities: EntryId<'personalities'>[]

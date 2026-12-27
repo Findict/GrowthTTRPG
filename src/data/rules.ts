@@ -90,6 +90,26 @@ export const KILLING_BLOW_FROM = 20
 /** A severe wound's severity: overkill + their roll, divided by this, rounded down. */
 export const SEVERITY_DIVISOR = 4
 
+// Armor (Rules/Combat/Defending/Armor)
+
+/** Each point of armor takes 1 off the damage of an attack that hits, but at least this much gets through. */
+export const ARMOR_LEAVES = 1
+
+// Traits in a fight (Rules/Characters/Character Creation/Traits)
+
+/** Pyromaniac: how much more fire deals. */
+export const PYROMANIAC_DAMAGE = 2
+
+// The end of a day (Rules/World Systems/The End of a Day)
+
+/** Resting, a die on your health gives this many times what it shows. On a wound, it's once. */
+export const REST_HEALTH_TIMES = 2
+
+// Experience (Rules/Characters/Proficiencies#Gaining experience)
+
+/** What a fight gives each character, for every level of the enemies in it: a level 2 goblin gives 10. */
+export const FIGHT_EXPERIENCE_PER_LEVEL = 5
+
 // How players get their traits at character creation: the draft modes (logic/rulesets/traitRules), and their defaults.
 // Each is a campaign setting (Rules/Characters/Character Creation/_Character Creation#Traits).
 

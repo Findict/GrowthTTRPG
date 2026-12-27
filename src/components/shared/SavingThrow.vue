@@ -8,6 +8,7 @@ import type { StatName } from '@/types'
 // the Play tab, and for a GM's enemy.
 
 const props = defineProps<{ stats: Record<string, number> }>()
+const emit = defineEmits<{ rolled: [text: string, passed: boolean] }>()
 
 const stat = ref<StatName>('Dexterity')
 /** What goes onto the d20: the spell's difficulty and its roll. */
@@ -17,6 +18,7 @@ const result = ref<{ text: string; passed: boolean } | null>(null)
 function roll() {
   const check = rollSavingThrow(props.stats[stat.value] ?? 0, Math.round(Number(modifier.value) || 0))
   result.value = { text: describeCheck(check, stat.value), passed: check.passed }
+  emit('rolled', result.value.text, check.passed)
 }
 </script>
 

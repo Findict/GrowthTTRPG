@@ -440,6 +440,16 @@ ul.proficiency-list {
   color: #1d1a15;
 }
 
+/* A stat or proficiency on the sheet: click it to roll a check */
+.checkable {
+  cursor: pointer;
+}
+
+.checkable:hover {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
 /* In front of the bars */
 .proficiency-name,
 .proficiency-value {

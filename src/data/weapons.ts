@@ -3,6 +3,7 @@ import weaponsFile from './json/weapons.json'
 import { findItem, GAME_ITEMS, readStudy } from './items'
 import { DATA_PROBLEMS, PROFICIENCY_NAMES, readList, replaceAll, type Entry } from './load'
 import { idFromName, linkTo } from './ids'
+import { readRange } from './ranges'
 import type { DataKind, EntryId, Item, ItemCount, RollRequirement, Weapon, WeaponAction } from '@/types'
 
 // Weapon and shield cards: data/json/weapons.json, from the rules notes
@@ -76,7 +77,7 @@ export function readCard(card: Entry): Weapon {
     kind: card.oneOf('kind', ['weapon', 'shield'] as const),
     proficiency: card.name('proficiency', PROFICIENCY_NAMES, 'proficiency'),
     hands: card.oneOf('hands', [1, 2] as const),
-    range: card.oneOf('range', ['close', 'reach', 'short', 'long'] as const),
+    range: readRange(card),
     weight: card.has('weight') ? card.number('weight', { min: 0, whole: false }) : usual.weight,
     bundle: card.has('bundle') ? card.counts('bundle', 'items').map((of) => ({ ...of, id: item(of.id) })) : usual.bundle,
     ammo,

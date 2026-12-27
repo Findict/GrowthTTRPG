@@ -3,7 +3,11 @@ import { MAGIC_VALUES, magicOf } from '@/data/magic'
 import { MOVE } from '@/logic/character/abilities'
 import { kitsOf } from '@/logic/character/inventory'
 import { unspentOf } from '@/logic/character/paying'
+import { useLuckUsed, useWeaponState } from '@/logic/character/playState'
+import { hasTrait, movementOf } from '@/logic/character/traitEffects'
+import { tooMuchBy } from '@/logic/character/weaponMoves'
 import {
+  armorNow,
   backUpHealth,
   CHECK,
   constitutionCheck,
@@ -22,7 +26,7 @@ import type { Character, CharacterSheet, EntryId, MagicColor, MagicName } from '
 
 export function useFighter(props: { character: Character; sheet: CharacterSheet }) {
   const play = usePlay(props.character.id, props.sheet.health)
-  const { condition, magic, turn } = play
+  const { condition, magic, turn, marks } = play
 
   /** This turn's dice. The same as on the Equipment tab: a die spent here is spent there too. */
   const rolled = computed(() => turn.rolled)
@@ -168,7 +172,21 @@ export function useFighter(props: { character: Character; sheet: CharacterSheet 
       .reduce((sum, i) => sum + (turn.rolled[i]?.value ?? 0), 0),
   )
 
-  const movementNow = computed(() => props.sheet.movement + movementFromDice.value)
+  const weaponState = useWeaponState(props.character.id)
+
+  /** How much more they carry than they can: they can't do anything until that's 0. */
+  const tooMuch = computed(() => tooMuchBy(props.sheet, props.character, weaponState.value, marks))
+
+  /** Slowed: half of it. Carrying too much: none. */
+  const isSlowed = computed(() => hasTrait(props.character, 'slowed'))
+  const movementNow = computed(() =>
+    tooMuch.value > 0 ? 0 : movementOf(props.character, props.sheet.movement + movementFromDice.value),
+  )
+
+  /** The points of armor they have now. */
+  const armor = computed(() => armorNow(props.sheet, marks))
+  const luckUsed = useLuckUsed(props.character.id)
+  const isLucky = computed(() => hasTrait(props.character, 'lucky'))
 
   // While this tab is on screen, an enemy's attack shows here instead of above it (components/lobby/PlayerLobbyBar).
   playShown.id = props.character.id
@@ -201,6 +219,7 @@ export function useFighter(props: { character: Character; sheet: CharacterSheet 
   )
 
   return {
+    armor, isLucky, isSlowed, luckUsed, marks, tooMuch, weaponState,
     backUpWith, canCharge, canSave, chargeByName, chargeMax, condition, diceText, dueWounds, enemies,
     fight, initiative, isDown, isDue, kit, kitId, kits, lastEntry, lastSave, magic, medicine,
     medicineText, movementFromDice, movementNow, mustRoll, needsSave, onTheirRoll, open, opponentRoll,

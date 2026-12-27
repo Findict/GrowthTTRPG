@@ -4,7 +4,7 @@ Shields are cards, just like [[Weapons|weapons]]: the card decides what blocking
 # Basic shield
 Wood and leather. Covers you and the person next to you.
 
-**Shields** · 1 hand · Range: close
+**Shields** · 1 hand · Range: 1 m
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Effect |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ Wood and leather. Covers you and the person next to you.
 # Sturdy shield
 Iron-bound and heavy: matching their roll is enough to block.
 
-**Shields** · 1 hand · Range: close
+**Shields** · 1 hand · Range: 1 m
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Effect |
 | --- | --- | --- | --- | --- | --- | --- |

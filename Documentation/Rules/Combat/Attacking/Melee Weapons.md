@@ -5,7 +5,7 @@ A first set: the actions and numbers can still change after playtesting.
 ## Short sword
 The basic weapon card: quick, with a parry.
 
-**Swords** · 1 hand · Range: close
+**Swords** · 1 hand · Range: 1 m
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Effect |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ Other swords can work differently, see [[Weapons#Rare and enchanted weapons|Rare
 ## Longsword
 Blocks and strikes back in one move.
 
-**Swords** · 1 hand · Range: close
+**Swords** · 1 hand · Range: 1 m
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Effect |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ Blocks and strikes back in one move.
 ## Greatsword
 Big and slow, and hits everyone around you.
 
-**Swords** · 2 hands · Range: close
+**Swords** · 2 hands · Range: 1 m
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Effect |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -51,7 +51,7 @@ Big and slow, and hits everyone around you.
 ## Dagger
 Fast and easy to hide, but bad at blocking.
 
-**Daggers** · 1 hand · Range: close
+**Daggers** · 1 hand · Range: 1 m
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Effect |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ Easy to hide: checks to find it on you are 5 harder.
 ## Hand axe
 Small, and good at getting past a shield.
 
-**Axes** · 1 hand · Range: close
+**Axes** · 1 hand · Range: 1 m
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Effect |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -80,7 +80,7 @@ Small, and good at getting past a shield.
 ## Battle axe
 All offense: no parry.
 
-**Axes** · 2 hands · Range: close
+**Axes** · 2 hands · Range: 1 m
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Effect |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -95,7 +95,7 @@ All offense: no parry.
 ## Mace
 Made for armored enemies.
 
-**Blunt weapons** · 1 hand · Range: close
+**Blunt weapons** · 1 hand · Range: 1 m
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Effect |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -108,7 +108,7 @@ Made for armored enemies.
 ## Hammer
 Knocks the wind out of them.
 
-**Blunt weapons** · 1 hand · Range: close
+**Blunt weapons** · 1 hand · Range: 1 m
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Effect |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -121,7 +121,7 @@ Knocks the wind out of them.
 ## War hammer
 Slow, but one good swing ends their turn.
 
-**Blunt weapons** · 2 hands · Range: close
+**Blunt weapons** · 2 hands · Range: 1 m
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Effect |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -136,7 +136,7 @@ Slow, but one good swing ends their turn.
 ## Spear
 Keeps enemies at a distance. Works well with a shield.
 
-**Polearms** · 1 hand · Range: reach
+**Polearms** · 1 hand · Range: 2 m
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Effect |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -149,7 +149,7 @@ Keeps enemies at a distance. Works well with a shield.
 ## Polearm
 A halberd, glaive or bill: a blade on a long pole.
 
-**Polearms** · 2 hands · Range: reach
+**Polearms** · 2 hands · Range: 2 m
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Effect |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -164,7 +164,7 @@ A halberd, glaive or bill: a blade on a long pole.
 ## Fists
 Always with you.
 
-**Unarmed** · 1 hand · Range: close
+**Unarmed** · 1 hand · Range: 1 m
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Effect |
 | --- | --- | --- | --- | --- | --- | --- |

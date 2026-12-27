@@ -3,7 +3,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import AmountsEditor from '@/components/shared/AmountsEditor.vue'
 import NameChips from '@/components/shared/NameChips.vue'
 import SaveButton from '@/components/shared/SaveButton.vue'
-import { ARMOR_TYPES } from '@/data/armors'
+import { ARMOR_TYPES, usualPoints } from '@/data/armors'
+import { toMeters } from '@/data/ranges'
 import { BACKGROUND_KINDS } from '@/data/backgrounds'
 import { newId } from '@/data/ids'
 import { gameMedicine, GAME_ITEMS } from '@/data/items'
@@ -11,10 +12,10 @@ import { labelIn, MAGIC_VALUE_NAMES, PROFICIENCY_NAMES, STAT_NAMES } from '@/dat
 import { GAME_PERSONALITIES } from '@/data/personalities'
 import { diceCost, DIE_SIZES, MAX_DICE, maxDiceFor, RARITIES, saveDifficultyFor } from '@/data/rules'
 import { GAME_SPELLS, magicNeeded, signed, SPELL_GROUPS } from '@/data/spells'
-import { oldFlags, sortedFlags, TRAIT_FLAGS } from '@/data/traits'
+import { GAME_TRAITS, isCurse, oldFlags, sortedFlags, TRAIT_FLAGS } from '@/data/traits'
 import { FISTS, GAME_WEAPONS, usualFor } from '@/data/weapons'
 import { formatJson } from '@/logic/shared/files'
-import type { DieSize } from '@/types'
+import type { ArmorType, DieSize } from '@/types'
 import {
   entryProblems,
   entryWithIds,
@@ -95,13 +96,18 @@ interface Form {
   concentration: boolean
   /** Weapons, shields, armor and spells: can be picked at character creation. */
   start: boolean
-  // Armor
+  /** Spells: how far they get. Empty: it isn't said. */
+  spellRange: string | number
+  /** Spells: the trait it puts on whoever doesn't resist it. Empty: none. */
+  curse: string
+  // Armor, and creatures: what it takes off damage. Empty: what's usual for its type, or none.
   armorType: string
+  points: string
   // Weapons and shields
   cardKind: string
   proficiency: string
   hands: number
-  range: string
+  range: string | number
   /** One note per line. */
   notes: string
   /** How many of which items come with it, by their ids. */
@@ -210,11 +216,14 @@ function formFrom(raw: RawEntry): Form {
     saveHalf: save?.half === true,
     concentration: raw.concentration === true,
     start: raw.start !== false,
+    spellRange: orEmpty(toMeters(raw.range ?? (props.kind === 'spells' ? GAME_SPELLS.find((spell) => spell.id === raw.id)?.range : null))),
+    curse: text(raw.curse),
     armorType: text(raw.type) || 'light',
+    points: orEmpty(props.kind === 'creatures' ? raw.armor : raw.points),
     cardKind: raw.kind === 'shield' ? 'shield' : 'weapon',
     proficiency: text(raw.proficiency),
     hands: raw.hands === 2 ? 2 : 1,
-    range: text(raw.range) || 'close',
+    range: number(toMeters(raw.range), 1),
     notes: texts(raw.notes).join('\n'),
     bundle: raw.bundle === undefined ? Object.fromEntries(usual.bundle.map(({ id, count }) => [id, count])) : amounts(raw.bundle),
     ammo: raw.ammo === undefined ? (usual.ammo ?? '') : text(raw.ammo),
@@ -274,6 +283,7 @@ function entryFrom(form: Form): RawEntry {
       return { id, name, kind: form.backgroundKind, description: form.description, mods: form.mods }
     case 'spells': {
       const entry: RawEntry = { id, name, group: form.group.trim(), needs: form.needs }
+      if (!isEmpty(form.spellRange)) entry.range = Number(form.spellRange)
       if (!isEmpty(form.cost)) entry.cost = Number(form.cost)
       entry.damage = numberOrNull(form.damage)
       if (form.saveStat) {
@@ -282,6 +292,7 @@ function entryFrom(form: Form): RawEntry {
         if (form.saveHalf && entry.damage !== null) save.half = true
         entry.save = save
       }
+      if (form.curse) entry.curse = form.curse
       entry.concentration = form.concentration
       if (!isEmpty(form.learnTime)) entry.learnTime = Number(form.learnTime)
       // Left out: it can be picked at character creation, the usual.
@@ -298,7 +309,7 @@ function entryFrom(form: Form): RawEntry {
         kind: form.cardKind,
         proficiency: form.proficiency,
         hands: form.hands,
-        range: form.range,
+        range: numberOrNull(form.range),
         weight: Number(form.weight),
         ...(hasBundle || usual.bundle.length ? { bundle: form.bundle } : {}),
         ...(form.ammo || usual.ammo ? { ammo: form.ammo || null } : {}),
@@ -322,6 +333,7 @@ function entryFrom(form: Form): RawEntry {
     }
     case 'armors': {
       const entry: RawEntry = { id, name, type: form.armorType, weight: Number(form.weight) }
+      if (!isEmpty(form.points)) entry.points = Number(form.points)
       if (form.description.trim()) entry.description = form.description.trim()
       if (!form.start) entry.start = false
       return entry
@@ -345,6 +357,7 @@ function entryFrom(form: Form): RawEntry {
       }
       if (form.weapon) entry.weapon = form.weapon
       if (form.shield) entry.shield = form.shield
+      if (Number(form.points)) entry.armor = Number(form.points)
       const notes = form.notes.split('\n').map((line) => line.trim()).filter(Boolean)
       if (notes.length) entry.notes = notes
       entry.personalities = form.personalities
@@ -364,7 +377,7 @@ function blank(): RawEntry {
     case 'spells':
       return { name: '', group: SPELL_GROUPS[0]?.name ?? '', needs: {}, damage: null, concentration: false, description: '' }
     case 'weapons':
-      return { name: '', kind: 'weapon', proficiency: 'Swords', hands: 1, range: 'close', actions: [] }
+      return { name: '', kind: 'weapon', proficiency: 'Swords', hands: 1, range: 1, actions: [] }
     case 'armors':
       return { name: '', type: 'light', weight: 1 }
     case 'items':
@@ -460,7 +473,6 @@ function save() {
 
 const CHANGEABLE = ['Health', 'Movement', ...STAT_NAMES, ...MAGIC_VALUE_NAMES, ...PROFICIENCY_NAMES]
 const NEEDABLE = [...PROFICIENCY_NAMES, ...MAGIC_VALUE_NAMES]
-const RANGES = ['close', 'reach', 'short', 'long']
 
 /** What the save's difficulty is when it's left out. It goes by the spell's cost, which can be left out too. */
 const usualDifficulty = computed(() =>
@@ -482,7 +494,7 @@ function addDie(event: Event) {
 const linkable = computed(() =>
   props.dataset
     ? linkableData(props.dataset)
-    : { weapons: GAME_WEAPONS, personalities: GAME_PERSONALITIES, spells: GAME_SPELLS, items: GAME_ITEMS },
+    : { weapons: GAME_WEAPONS, personalities: GAME_PERSONALITIES, spells: GAME_SPELLS, items: GAME_ITEMS, traits: GAME_TRAITS },
 )
 const items = computed(() => [...linkable.value.items].sort((a, b) => a.name.localeCompare(b.name)))
 const itemIds = computed(() => items.value.map((item) => item.id))
@@ -498,6 +510,7 @@ function spellName(id: string): string {
   const spell = spells.find((other) => other.id === id)
   return spell ? labelIn(spell, spells) : nameOf('spells', id)
 }
+const curses = computed(() => linkable.value.traits.filter(isCurse))
 const weapons = computed(() => linkable.value.weapons.filter((card) => card.kind === 'weapon' && card.id !== FISTS))
 const shields = computed(() => linkable.value.weapons.filter((card) => card.kind === 'shield'))
 /** Whether the creature has a card that isn't there. */
@@ -627,6 +640,10 @@ function moveAction(index: number, by: number) {
         <AmountsEditor v-model="form.needs" :names="NEEDABLE" label="Needs" />
         <div class="two-columns">
           <label>
+            Range in meters, 0 for only yourself
+            <input v-model="form.spellRange" type="number" min="0" step="any" placeholder="Not said" />
+          </label>
+          <label>
             Cost in charge
             <input v-model="form.cost" type="number" min="0" placeholder="What it needs in magic" />
           </label>
@@ -646,6 +663,14 @@ function moveAction(index: number, by: number) {
           <label v-if="form.saveStat">
             Its difficulty
             <input v-model="form.saveDifficulty" type="number" max="0" :placeholder="usualDifficulty" />
+          </label>
+          <label>
+            Curse it puts on someone
+            <select v-model="form.curse">
+              <option value="">None</option>
+              <option v-for="trait in curses" :key="trait.id" :value="trait.id">{{ labelIn(trait, curses) }}</option>
+              <option v-if="isGone(form.curse, curses)" :value="form.curse">{{ nameOf('traits', form.curse) }} (not a curse here)</option>
+            </select>
           </label>
         </div>
         <label v-if="form.saveStat && !isEmpty(form.damage)" class="inline">
@@ -696,10 +721,8 @@ function moveAction(index: number, by: number) {
             </select>
           </label>
           <label>
-            Range
-            <select v-model="form.range">
-              <option v-for="range in RANGES" :key="range" :value="range">{{ range }}</option>
-            </select>
+            Range in meters
+            <input v-model="form.range" type="number" min="0" step="any" />
           </label>
           <label>
             Its attacks use up
@@ -816,6 +839,10 @@ function moveAction(index: number, by: number) {
             </select>
           </label>
           <label>
+            Points: how much damage it stops
+            <input v-model="form.points" type="number" min="0" :placeholder="String(usualPoints(String(entry?.id ?? ''), form.armorType as ArmorType))" />
+          </label>
+          <label>
             Weight
             <input v-model.number="form.weight" type="number" min="0" step="any" />
           </label>
@@ -840,6 +867,10 @@ function moveAction(index: number, by: number) {
           <label>
             Health
             <input v-model.number="form.health" type="number" min="1" max="999" class="narrow" />
+          </label>
+          <label title="What its hide or armor takes off the damage of an attack that hits">
+            Armor
+            <input v-model="form.points" type="number" min="0" max="99" class="narrow" placeholder="0" />
           </label>
           <fieldset class="amounts-editor grow">
             <legend>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, ref, watch, watchEffect } from 'vue'
+import { version } from '../package.json'
 import CampaignList from './components/campaign/CampaignList.vue'
 import CampaignView, { type CampaignTab } from './components/campaign/CampaignView.vue'
 import CharacterCreator from './components/character/creator/CharacterCreator.vue'
@@ -313,6 +314,8 @@ function goToStart() {
     <button class="brand" @click="goToStart">Growth</button>
     <span class="muted">{{ modeLabel }}</span>
     <button type="button" class="link-button topbar-rules" :class="{ active: shownNote }" @click="openRules()">Rules</button>
+    <!-- In a tab of its own: leaving this page would leave the lobby -->
+    <a class="topbar-atlas" href="atlas/" target="_blank">Atlas</a>
   </header>
 
   <main>
@@ -463,4 +466,6 @@ function goToStart() {
       </p>
     </div>
   </main>
+
+  <footer class="app-version">v{{ version }}</footer>
 </template>

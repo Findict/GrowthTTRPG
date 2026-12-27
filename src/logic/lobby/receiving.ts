@@ -1,8 +1,9 @@
-import { copyCharacter } from '@/logic/character/character'
+import { addExperience, copyCharacter, levelText } from '@/logic/character/character'
 import { addThing, describeThing, readThing, takeThing } from '@/logic/character/inventory'
 import { mergedData, nameOf } from '@/logic/homebrew/homebrew'
 import { useCharacters } from '@/logic/character/storage'
 import { isId } from '@/data/ids'
+import { PROFICIENCY_NAMES } from '@/data/load'
 import { isCurse } from '@/data/traits'
 import type { EntryId, Thing } from '@/types'
 import { bringCharacter, withCampaign } from './bringing'
@@ -69,9 +70,28 @@ export function takeThingChange(lobby: JoinedLobby, message: Extract<ToPlayer, {
   else lobby.news.push(who ? `${name} gave ${who}: ${what}.` : `Your GM took from ${name}: ${what}.`)
 }
 
+/** Experience the GM gives the character for a fight, by proficiency: added to it, and they're told. */
+export function takeExperience(lobby: JoinedLobby, characterId: string, value: unknown) {
+  const saved = findCharacter(characterId)
+  if (!saved || typeof value !== 'object' || value === null) return
+  const character = copyCharacter(saved)
+  const got: string[] = []
+  let levels = ''
+  for (const [proficiency, given] of Object.entries(value)) {
+    const amount = Math.min(MOST_AT_ONCE, Math.round(Number(given)) || 0)
+    if (amount <= 0 || !PROFICIENCY_NAMES.includes(proficiency)) continue
+    const gained = addExperience(character, proficiency, amount)
+    got.push(`+${amount} ${proficiency}`)
+    levels += levelText(proficiency, gained, character)
+  }
+  if (got.length === 0) return
+  saveCharacter(character)
+  lobby.news.push(`Experience from the fight for ${character.name || 'your character'}: ${got.join(', ')}.${levels}`)
+}
+
 /** Hands something the character brought has to someone else in the lobby: the GM's app passes it on. */
-export function handTo(characterId: string, thing: Thing) {
-  if (gmConnection) send(gmConnection, { type: 'hand', characterId, thing })
+export function handTo(characterId: string, thing: Thing, count = 1) {
+  if (gmConnection) send(gmConnection, { type: 'hand', characterId, thing, count })
 }
 
 export function dismissNews(index: number) {

@@ -268,6 +268,12 @@ export function computeSheet(character: Character): CharacterSheet {
   }
 }
 
+/** Prepares these, in place of the whole set. The others stay known. */
+export function prepareSpells(character: Character, spells: readonly EntryId<'spells'>[]) {
+  character.known = knownSpells(character)
+  character.spells = [...spells]
+}
+
 /** Every spell the character knows: the prepared ones first. */
 export function knownSpells(character: Character): EntryId<'spells'>[] {
   return [...new Set([...(character.spells ?? []), ...(character.known ?? [])])]
@@ -295,13 +301,19 @@ export function addExperience(character: Character, proficiency: string, amount:
   return levels
 }
 
+/** " Swords goes up, to 4!", after experience gave this many levels. Empty without any. */
+export function levelText(proficiency: string, levels: number, character: Character): string {
+  if (!levels) return ''
+  return ` ${proficiency} goes up${levels > 1 ? ` ${levels} levels` : ''}, to ${computeSheet(character).proficiencies[proficiency]}!`
+}
+
 /**
- * The weapon, then the shield. No weapon means your fists, and so does dropping or sheathing your weapon in a fight.
- * Dropping it keeps the shield; sheathing puts the shield away too. A shield only counts next to a 1-hand weapon.
+ * The weapon, then the shield. No weapon means your fists, and so does dropping your weapon in a fight:
+ * you still have your shield then. A shield only counts next to a 1-hand weapon.
  */
-export function equippedCards(character: Character, held: 'hand' | 'dropped' | 'sheathed' = 'hand'): Weapon[] {
+export function equippedCards(character: Character, held: 'hand' | 'dropped' = 'hand'): Weapon[] {
   const weapon = findCard(held !== 'hand' || isUnarmed(character.weapon) ? FISTS : character.weapon)
-  const shield = held === 'sheathed' ? null : findCard(character.shield)
+  const shield = findCard(character.shield)
   const list: Weapon[] = []
   if (weapon?.kind === 'weapon') list.push(weapon)
   if (shield?.kind === 'shield' && canHoldShield(weapon)) list.push(shield)

@@ -7,6 +7,7 @@ import {
   type Campaign,
   type SharedLore,
 } from '@/logic/campaign/campaigns'
+import type { AgainstArmor } from '@/logic/character/armor'
 import type { FightTurn, HealthChange, PlayInfo, Strike } from '@/logic/character/play'
 import type { ConditionState } from '@/logic/character/wounds'
 import type { DowntimeAct, DowntimeInfo } from '@/logic/downtime/downtime'
@@ -24,7 +25,7 @@ import type { Character, EntryId, Thing } from '@/types'
 // between them. To use another PeerJS server, change PEER_OPTIONS.
 
 /** Raise when the messages change: a player and a GM on different versions can't play together. */
-export const PROTOCOL = 11
+export const PROTOCOL = 14
 
 /** The public PeerJS server by default. Another one: { host: 'peer.example.com', port: 443, secure: true }. */
 export const PEER_OPTIONS = { debug: 1 }
@@ -81,8 +82,10 @@ export type ToGm =
   | { type: 'strike-off'; id: string }
   /** Their character treated someone else's wound: how much comes off it. Null: taken back. */
   | { type: 'treat'; id: string; characterId: string; amount: number | null }
-  /** Their character hands something of theirs to someone else's. */
-  | { type: 'hand'; characterId: string; thing: Thing }
+  /** A check they rolled outside their turn's list: the GM sees every roll. */
+  | { type: 'check'; text: string; passed: boolean }
+  /** Their character hands something of theirs to someone else's, or this many of it. */
+  | { type: 'hand'; characterId: string; thing: Thing; count: number }
 
 /** What players see of the campaign. Sent when they join, and again whenever it changes. */
 interface SentInfo {
@@ -125,10 +128,14 @@ export type ToPlayer =
    * Empty: they found it.
    */
   | { type: 'thing'; change: ThingChange; characterId: string; thing: Thing; count: number; who: string | null }
+  /** A character gets experience for a fight, by proficiency. */
+  | { type: 'experience'; characterId: string; experience: Record<string, number> }
   /** The GM's answer to bringing a character made with other rules: allowed, the player gets an in-play copy. */
   | { type: 'enter'; characterId: string; allowed: boolean }
   /** The fight going on, as they see it; null when there's none. Everyone rolls their dice for each turn. */
   | { type: 'fight'; fight: FightInfo | null }
+  /** A day ended for a character: they rest. Sent again when they come back, by the same id. */
+  | { type: 'day'; characterId: string; day: string }
   /** How everyone in the lobby is doing: to treat each other's wounds. */
   | { type: 'party'; party: PartyFighter[] }
   /** What came of what they aimed at an enemy. Null: the GM took it back, and still has to say. */
@@ -140,7 +147,7 @@ export type ToPlayer =
   | { type: 'attack-off'; id: string }
 
 /** An enemy's attack on a player's character: they defend, or take the hit. */
-export interface Attack {
+export interface Attack extends AgainstArmor {
   id: string
   /** The enemy's name. */
   from: string
@@ -173,6 +180,8 @@ export interface PartyFighter {
   severe: number
   /** How much more weight it can carry. */
   room: number
+  /** It took damage in this fight. */
+  hurt: boolean
 }
 
 /** Giving a trait, taking one the GM gave back, or lifting a curse. */
@@ -181,7 +190,7 @@ export type TraitChange = 'give' | 'take' | 'lift'
 /** Giving a character something to carry, or taking it. */
 export type ThingChange = 'give' | 'take'
 
-/** The most of one thing the GM can give at once. */
+/** The most of one thing that can be given at once. */
 export const MOST_AT_ONCE = 999
 
 export function campaignInfo(campaign: Campaign): SentInfo {

@@ -5,12 +5,15 @@ import SourceList from '@/components/shared/SourceList.vue'
 import SavingThrow from '@/components/shared/SavingThrow.vue'
 import { PROFICIENCY_GROUPS } from '@/data/proficiencies'
 import { balanceColumns, useColumnCount } from '@/logic/shared/columns'
-import type { CharacterSheet, Proficiency } from '@/types'
+import { useCheckable } from '@/components/character/checks'
+import { tellCheck } from '@/logic/lobby/rolls'
+import type { Character, CharacterSheet, Proficiency } from '@/types'
 
 // Checks on the Play tab: d20, equal to or under the number passes. Proficiencies above 0, highest first.
 
-const props = defineProps<{ sheet: CharacterSheet }>()
+const props = defineProps<{ character: Character; sheet: CharacterSheet }>()
 
+const checkable = useCheckable()
 const value = (p: Proficiency) => props.sheet.proficiencies[p.name] ?? 0
 
 const checkGroups = computed(() =>
@@ -39,16 +42,16 @@ function tier(p: Proficiency): number {
   <div class="panel stack">
     <div class="panel-head">
       <h2>Checks</h2>
-      <span class="muted small">d20, equal or under passes</span>
+      <span class="muted small">Click one to roll: d20, equal or under passes</span>
     </div>
-    <SavingThrow :stats="sheet.stats" />
+    <SavingThrow :stats="sheet.stats" @rolled="(text, passed) => tellCheck(character.id, `Saving throw: ${text}`, passed)" />
     <p v-if="checkGroups.length === 0" class="muted small">No proficiencies above 0.</p>
     <div v-else ref="checksEl" class="summary-groups" :style="{ '--columns': checkColumnCount }">
       <div v-for="(column, i) in checkColumns" :key="i" class="summary-column">
         <section v-for="group in column" :key="group.name" class="summary-group">
           <h3>{{ group.name }}</h3>
           <ul>
-            <InfoTip v-for="p in group.items" :key="p.name" as="li" class="mini-proficiency">
+            <InfoTip v-for="p in group.items" :key="p.name" as="li" class="mini-proficiency" v-bind="checkable(p.name, value(p))">
               <span>{{ p.name }}</span>
               <strong :class="`tier-${tier(p)}`">{{ value(p) }}</strong>
               <template #tip>

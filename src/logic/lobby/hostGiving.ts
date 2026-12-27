@@ -82,6 +82,15 @@ export function changeThing(playerId: string, change: ThingChange, thing: Thing,
   return true
 }
 
+/** Gives the character a player brought experience for a fight, by proficiency. False: they're not connected. */
+export function sendExperience(playerId: string, experience: Record<string, number>): boolean {
+  const player = hosted.value?.players.find((p) => p.id === playerId)
+  const connection = playerConnections.get(playerId)
+  if (!player?.characterId || !connection?.open) return false
+  send(connection, { type: 'experience', characterId: player.characterId, experience })
+  return true
+}
+
 // Players see changes to the campaign's info (its name, the settings, the lore shown to them) as they happen.
 watch(
   () => {

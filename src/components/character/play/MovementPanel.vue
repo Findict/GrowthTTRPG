@@ -3,13 +3,14 @@ import { computed } from 'vue'
 import InfoTip from '@/components/shared/InfoTip.vue'
 import SourceList from '@/components/shared/SourceList.vue'
 import { PROFICIENCY_GROUPS } from '@/data/proficiencies'
+import { useCheckable } from '@/components/character/checks'
 import type { CharacterSheet, Proficiency } from '@/types'
 import { usePlayTab } from './context'
 
 // Movement on the Play tab: your species' movement every turn, plus any dice spent on Move.
 
 const props = defineProps<{ sheet: CharacterSheet }>()
-const { movementFromDice, movementNow } = usePlayTab()
+const { isSlowed, movementFromDice, movementNow } = usePlayTab()
 
 const MOVEMENT = PROFICIENCY_GROUPS.find((group) => group.name === 'Movement')?.proficiencies ?? []
 
@@ -21,6 +22,7 @@ const movementTraits = computed(() =>
   props.sheet.traits.filter((trait) => /\b(speed|movement|move|moves|moving)\b/i.test(trait.effects)),
 )
 
+const checkable = useCheckable()
 const value = (p: Proficiency) => props.sheet.proficiencies[p.name] ?? 0
 </script>
 
@@ -45,6 +47,10 @@ const value = (p: Proficiency) => props.sheet.proficiencies[p.name] ?? 0
         <span>From dice</span>
         <strong :class="{ zero: movementFromDice === 0 }">{{ movementFromDice }}</strong>
       </span>
+      <span v-if="isSlowed" class="mini-stat">
+        <span>Slowed</span>
+        <strong>÷ 2</strong>
+      </span>
       <span aria-hidden="true">=</span>
       <span class="mini-stat play-movement-total">
         <span>This turn</span>
@@ -53,7 +59,7 @@ const value = (p: Proficiency) => props.sheet.proficiencies[p.name] ?? 0
     </div>
     <h3 class="play-subhead">Movement checks</h3>
     <ul class="play-chips">
-      <InfoTip v-for="p in MOVEMENT" :key="p.name" as="li" class="mini-stat">
+      <InfoTip v-for="p in MOVEMENT" :key="p.name" as="li" class="mini-stat" v-bind="checkable(p.name, value(p))">
         <span>{{ p.name }}</span>
         <strong :class="{ zero: value(p) === 0 }">{{ value(p) }}</strong>
         <template #tip>

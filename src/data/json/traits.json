@@ -156,13 +156,6 @@
     "fixed": { "Deception": 0 }
   },
   {
-    "id": "44658186-9f63-87c8-a31d-de7c932619f2",
-    "name": "Battle Fury",
-    "rarity": "uncommon",
-    "description": "Sees red once blood flows.",
-    "effects": "After you take damage in a fight, your attacks deal +2 damage for the rest of it. Until the fight ends, you can't flee and can't spend dice on defending"
-  },
-  {
     "id": "85ff3264-3786-85f6-ad33-1f91961c7ced",
     "name": "Restless",
     "rarity": "uncommon",

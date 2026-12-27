@@ -1,4 +1,4 @@
-import { armorLabel, findArmor } from '@/data/armors'
+import { armorLabel, describeArmor, findArmor } from '@/data/armors'
 import { isId } from '@/data/ids'
 import { findItem, ITEMS, STARTING_ITEMS } from '@/data/items'
 import { findCard, isUnarmed, WEAPONS } from '@/data/weapons'
@@ -61,7 +61,7 @@ export function describeThing(thing: Thing): ThingInfo {
   }
   if (thing.kind === 'armors') {
     const armor = findArmor(thing.id)
-    const description = armor ? [armorLabel(armor.type), armor.description].filter(Boolean).join(' · ') : ''
+    const description = armor ? [armorLabel(armor.type), describeArmor(armor), armor.description].filter(Boolean).join(' · ') : ''
     return { name, icon: '🪖', description, weight: armor?.weight ?? 0 }
   }
   const card = findCard(thing.id)
@@ -185,10 +185,9 @@ function setSlot(character: Character, slot: Slot, thing: Thing | null) {
   else character[slot] = thing?.kind === 'weapons' ? thing.id : null
 }
 
-/** Whether they have it, in their inventory or worn or held. */
-export const hasThing = (character: Character, thing: Thing) =>
-  inventoryOf(character).some((other) => sameThing(other, thing)) ||
-  wornThings(character).some((worn) => sameThing(worn.thing, thing))
+/** Whether they have it, or this many: in their inventory, or the one they wear or hold. */
+export const hasThing = (character: Character, thing: Thing, count = 1) =>
+  countOf(character, thing) >= count || (count === 1 && wornThings(character).some((worn) => sameThing(worn.thing, thing)))
 
 /** Takes it away, or this many: out of the inventory, or else the one they wear or hold. False: they don't have that many. */
 export function takeThing(character: Character, thing: Thing, count = 1): boolean {
@@ -222,6 +221,16 @@ export function equip(character: Character, thing: Thing): boolean {
   setSlot(character, slot, thing)
   if (slot === 'weapon' && thing.kind === 'weapons' && findCard(thing.id)?.hands === 2) putAway(character, 'shield')
   return true
+}
+
+/** Wears and holds what they did before, as far as they still have it. */
+export function wearAgain(character: Character, before: Gear) {
+  for (const slot of SLOTS) {
+    if (gearOf(character)[slot] === before[slot]) continue
+    const thing = inSlot(before, slot)
+    if (thing) equip(character, thing)
+    else putAway(character, slot)
+  }
 }
 
 // ---------- From a save, or another browser ----------

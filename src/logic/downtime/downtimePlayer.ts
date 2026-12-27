@@ -1,6 +1,6 @@
 import { reactive, ref, watch } from 'vue'
 import { findSpell } from '@/data/spells'
-import { addExperience, computeSheet, knownSpells, newId } from '@/logic/character/character'
+import { addExperience, computeSheet, knownSpells, levelText, newId, prepareSpells } from '@/logic/character/character'
 import { kitsOf, takeThing, usedKits } from '@/logic/character/inventory'
 import {
   applyHealing,
@@ -99,12 +99,6 @@ const describeChecks = (checks: readonly CheckResult[], name: string) =>
   checks.length === 1
     ? describeCheck(checks[0], name)
     : `passed ${checks.filter((check) => check.passed).length} of ${checks.length} ${name} checks`
-
-/** "Swords +1, now 4" for each level gained. */
-function levelText(proficiency: string, levels: number, character: Character): string {
-  if (!levels) return ''
-  return ` ${proficiency} goes up${levels > 1 ? ` ${levels} levels` : ''}, to ${computeSheet(character).proficiencies[proficiency]}!`
-}
 
 /** Adds experience and saves; returns the text for any levels gained. */
 function giveExperience(id: string, proficiency: string, amount: number): string {
@@ -468,10 +462,7 @@ export function prepare(spells: EntryId<'spells'>[]): boolean {
   if (!context || spells.length > context.sheet.spellSlots) return false
   const text = spells.length ? `Prepared ${spells.map((id) => nameOf('spells', id)).join(', ')}.` : 'Prepared no spells.'
   if (!spendOn(context, { kind: 'spend', downtimeId: context.info.id, text }, text)) return false
-  changeCharacter(context.character.id, (character) => {
-    character.known = knownSpells(character)
-    character.spells = [...spells]
-  })
+  changeCharacter(context.character.id, (character) => prepareSpells(character, spells))
   return true
 }
 

@@ -143,6 +143,8 @@ export interface Campaign {
   fight: Fight | null
   /** Downtime: places to explore, things to study, planned downtimes, and the one going on. */
   downtime: CampaignDowntime
+  /** The last time the GM ended a day, and the characters in the campaign then: each of them rests for it once. */
+  lastDay?: { id: string; at: string; characters: string[] }
   createdAt: string
   updatedAt: string
 }
@@ -381,6 +383,14 @@ export function useCampaigns() {
     })
   }
 
+  /** A day ends, for every character in the campaign now. */
+  function endDay(campaignId: string, id: string) {
+    change(campaignId, (campaign) => {
+      const characters = campaign.characters.map(({ character }) => character.id)
+      campaign.lastDay = { id, at: new Date().toISOString(), characters }
+    })
+  }
+
   /** Changes the downtime going on, and the places and things in it: exploring and studying change them too. */
   function changeDowntime(campaignId: string, apply: (downtime: CampaignDowntime) => void) {
     change(campaignId, (campaign) => apply(campaign.downtime))
@@ -418,6 +428,7 @@ export function useCampaigns() {
     savePlan,
     removePlan,
     changeDowntime,
+    endDay,
     setRunning,
   }
 }

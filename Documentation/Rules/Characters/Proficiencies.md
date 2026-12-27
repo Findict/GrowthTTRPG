@@ -14,6 +14,7 @@ Every proficiency starts at **0**.
 4. Your [[Traits|traits]] raise or lower them.
 # Gaining experience
 - After every combat you get **experience points**, divided over the proficiencies you used that helped you win, e.g. your weapon and your shield.
+- Each character gets 5 for every level of the enemies in the fight: two goblins of level 2 give everyone 20. The DM can give more or less.
 - With the character website, the DM just ticks which proficiencies get experience.
 - In [[Down Time|downtime]], [[Down Time#Training|training]] and [[Down Time#Tutoring|tutoring]] give experience too. New things are learned from a tutor, or by studying.
 - When you train or are tutored, you make a check on one of the stats the proficiency is **trained with**, which you pick: see the tables below. For magic, it's the colour's [[Stats#Magic values|magic value]].

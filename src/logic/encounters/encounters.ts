@@ -18,7 +18,7 @@ export interface EncounterEnemy {
   name: string
   /** How the GM plays it: a personality, or null for none yet. */
   personality: EntryId<'personalities'> | null
-  /** Changes for this one enemy, e.g. { "Health": 2, "Swords": 1 }: to its health, stats and proficiencies. */
+  /** Changes for this one enemy, e.g. { "Health": 2, "Swords": 1 }: to its health, armor, stats and proficiencies. */
   changes: Record<string, number>
 }
 
@@ -61,11 +61,13 @@ export function namesFor(name: string, count: number, there: readonly EncounterE
 }
 
 /** What one enemy's changes can be to. */
-export const CHANGE_NAMES: readonly string[] = ['Health', ...STAT_NAMES, ...PROFICIENCY_NAMES]
+export const CHANGE_NAMES: readonly string[] = ['Health', 'Armor', ...STAT_NAMES, ...PROFICIENCY_NAMES]
 
 /** One enemy's numbers: its creature's, with its own changes. */
 export interface EnemyNumbers {
   health: number
+  /** What it takes off the damage of an attack that hits. */
+  armor: number
   stats: Record<string, number>
   proficiencies: Record<string, number>
 }
@@ -73,13 +75,14 @@ export interface EnemyNumbers {
 export function enemyNumbers(creature: Creature, changes: Record<string, number> = {}): EnemyNumbers {
   const stats = Object.fromEntries(STAT_NAMES.map((stat) => [stat, creature.stats[stat] ?? 0]))
   const proficiencies = { ...creature.proficiencies }
-  let health = creature.health
+  let { health, armor } = creature
   for (const [name, amount] of Object.entries(changes)) {
     if (name === 'Health') health += amount
+    else if (name === 'Armor') armor += amount
     else if (name in stats) stats[name] += amount
     else proficiencies[name] = (proficiencies[name] ?? 0) + amount
   }
-  return { health: Math.max(0, health), stats, proficiencies }
+  return { health: Math.max(0, health), armor: Math.max(0, armor), stats, proficiencies }
 }
 
 /**

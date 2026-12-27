@@ -14,7 +14,11 @@ function makePlayTab(props: { character: Character; sheet: CharacterSheet }) {
 
 const KEY: InjectionKey<ReturnType<typeof makePlayTab>> = Symbol('play tab')
 
-export const providePlayTab = (props: { character: Character; sheet: CharacterSheet }) => provide(KEY, makePlayTab(props))
+export function providePlayTab(props: { character: Character; sheet: CharacterSheet }) {
+  const tab = makePlayTab(props)
+  provide(KEY, tab)
+  return tab
+}
 
 export function usePlayTab() {
   const tab = inject(KEY)

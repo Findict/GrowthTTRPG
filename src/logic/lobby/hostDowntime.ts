@@ -14,6 +14,7 @@ import type { Character } from '@/types'
 import { changeThing } from './hostGiving'
 import { hosted, playerConnections, type HostedLobby, type LobbyPlayer } from './hostState'
 import { send } from './protocol'
+import { addRoll } from './rolls'
 
 // The downtime in a lobby, as the GM.
 
@@ -37,10 +38,14 @@ export function takeDowntimeAct(lobby: HostedLobby, player: LobbyPlayer, act: Do
   const character = campaign.characters.find((copy) => copy.character.id === characterId)?.character
   const who = { id: characterId, name: character?.name || player.name }
   const party = downtimeParty(lobby, campaign)
+  const before = new Set(campaign.downtime.running.log.map(({ id }) => id))
   let done = false
   campaigns.changeDowntime(campaign.id, (downtime) => {
     done = applyAct(downtime, who, act, party, newId)
   })
+  // What they did and rolled goes into the GM's log too.
+  for (const { id, characterName, text } of campaign.downtime.running?.log ?? [])
+    if (!before.has(id)) addRoll(characterName, 'players', 'Downtime', text)
   const connection = playerConnections.get(player.id)
   if (!done && connection) {
     send(connection, { type: 'downtime', downtime: downtimeInfo(campaign.downtime, characterId, party) })

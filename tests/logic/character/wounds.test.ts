@@ -125,7 +125,15 @@ describe('severe wounds while incapacitated', () => {
     expect(closed.map(({ wound }) => wound.id)).toEqual([2, 3])
   })
 
-  it("don't use dice that can't close anything", () => {
-    expect(closeByThemselves(dice(1, 1), [{ id: 1, severity: 3 }])).toEqual([])
+  it("go on a wound they can't close, to take that much off its damage", () => {
+    expect(closeByThemselves(dice(1, 1), [{ id: 1, severity: 3 }])).toEqual([{ wound: { id: 1, severity: 3 }, dice: [0, 1] }])
+  })
+
+  it('close one wound rather than two partly', () => {
+    const [small, big] = [{ id: 1, severity: 2 }, { id: 2, severity: 5 }]
+    expect(closeByThemselves(dice(2, 1), [big, small])).toEqual([
+      { wound: big, dice: [1] },
+      { wound: small, dice: [0] },
+    ])
   })
 })

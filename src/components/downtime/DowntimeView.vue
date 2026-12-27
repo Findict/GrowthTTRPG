@@ -4,9 +4,9 @@ import HowLong from './HowLong.vue'
 import HelpButton from '@/components/shared/HelpButton.vue'
 import { experienceForNextLevel, MAX_PROFICIENCY } from '@/data/rules'
 import { PROFICIENCY_GROUPS } from '@/data/proficiencies'
-import { findSpell, missingNeeds } from '@/data/spells'
-import { computeSheet, knownSpells } from '@/logic/character/character'
+import { computeSheet } from '@/logic/character/character'
 import KitPicker from '@/components/character/KitPicker.vue'
+import PreparedSpells from '@/components/character/PreparedSpells.vue'
 import { describeThing, isTooHeavy, kitsOf } from '@/logic/character/inventory'
 import { cantTrain, thingOf, trainingStats, tutorGap, valueOf, type PlaceItem, type TutorRequest } from '@/logic/downtime/downtime'
 import {
@@ -156,31 +156,6 @@ const treated = computed(() => !treatTarget.value && condition.value?.severe.len
 // ---------- Spells ----------
 
 const learnable = computed(() => (ready.value && character.value ? learnableSpells() : []))
-const known = computed(() => (character.value ? knownSpells(character.value) : []))
-const prepared = ref<EntryId<'spells'>[]>([])
-watch(
-  () => character.value?.spells,
-  (spells) => (prepared.value = [...(spells ?? [])]),
-  { immediate: true },
-)
-const preparedChanged = computed(
-  () => JSON.stringify([...prepared.value].sort()) !== JSON.stringify([...(character.value?.spells ?? [])].sort()),
-)
-function togglePrepared(id: EntryId<'spells'>) {
-  prepared.value = prepared.value.includes(id) ? prepared.value.filter((n) => n !== id) : [...prepared.value, id]
-}
-function missingFor(id: EntryId<'spells'>): string {
-  const spell = findSpell(id)
-  if (!spell || !sheet.value) return 'not in this campaign'
-  const missing = missingNeeds(spell, sheet.value)
-  return missing.length ? `needs ${missing.join(', ')}` : ''
-}
-const preparedProblem = computed(() => {
-  if (!sheet.value) return ''
-  if (prepared.value.length > sheet.value.spellSlots) return `You can prepare ${sheet.value.spellSlots}.`
-  const cant = prepared.value.filter((id) => missingFor(id)).map((id) => nameOf('spells', id))
-  return cant.length ? `You can't prepare ${cant.join(', ')}: you don't have what it needs.` : ''
-})
 
 const log = computed(() => [...(info.value?.log ?? [])].reverse())
 </script>
@@ -511,23 +486,14 @@ const log = computed(() => [...(info.value?.log ?? [])].reverse())
           </div>
 
           <div class="panel stack">
-            <div class="panel-head">
-              <h2>Prepared spells</h2>
-              <span class="muted small">{{ prepared.length }} of {{ sheet.spellSlots }}</span>
-            </div>
-            <p v-if="known.length === 0" class="muted">You don't know any spells yet.</p>
-            <label v-for="id in known" :key="id" class="inline">
-              <input type="checkbox" :checked="prepared.includes(id)" @change="togglePrepared(id)" />
-              {{ nameOf('spells', id) }}
-              <span v-if="missingFor(id)" class="muted small">({{ missingFor(id) }})</span>
-            </label>
-            <p v-if="preparedProblem" class="small error">{{ preparedProblem }}</p>
-            <div class="row wrap">
-              <button type="button" :disabled="!canAct || !preparedChanged || !!preparedProblem" @click="prepare(prepared)">
-                Change prepared spells (1 time unit)
-              </button>
-              <button v-if="preparedChanged" type="button" @click="prepared = [...(character?.spells ?? [])]">Undo</button>
-            </div>
+            <PreparedSpells
+              v-if="character"
+              :character="character"
+              :sheet="sheet"
+              label="Change prepared spells (1 time unit)"
+              :disabled="!canAct"
+              @prepare="prepare"
+            />
           </div>
         </div>
 

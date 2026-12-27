@@ -14,7 +14,7 @@ Bigger spells are harder to resist:
 | 5 to 8 | −8 |
 | 9 or more | −6 |
 
-> **Example**: Someone casts a Fireball (Dexterity −10, half). It uses 4 charge, so its roll is 4: −10 + 4 = −6. You have Dexterity 5 and roll d20 − 6: an 11 or lower passes, and you take 3 damage instead of 7.
+> **Example**: Someone casts a Fireball (Dexterity −10, half). It uses 4 charge, so its roll is 4: −10 + 4 = −6. You have Dexterity 5 and roll d20 − 6: an 11 or lower passes, and you take 3 damage instead of 7, before armor.
 # Which stat
 - **Strength**: something grabs you or pushes you, e.g. Gust or Entangle.
 - **Dexterity**: you get out of the way, e.g. Fireball or Lightning.
@@ -27,4 +27,4 @@ Someone who's [[Health and Wounds#Incapacitated|incapacitated]] fails every savi
 > [!question] Not decided yet
 > - Whether someone who's willing, or doesn't notice the spell, gets a saving throw.
 > - Whether a saving throw can end a spell that's still going on, like Entangle.
-> - Whether armor or items help.
+> - Whether armor or items help with the saving throw. [[Defending/Armor|Armor]] does take damage off.

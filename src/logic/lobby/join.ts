@@ -4,7 +4,7 @@ import { playInfo, type PlayInfo } from '@/logic/character/play'
 import { useCharacters } from '@/logic/character/storage'
 import { applyCampaignInfo, sendBrought, takeEnterAnswer } from './bringing'
 import { readDowntimeInfo } from './joinDowntime'
-import { broughtPlay, dropAttack, readParty, receiveAttack, takeFight, takeHealthChange, takeResult } from './joinFight'
+import { broughtPlay, dropAttack, readParty, receiveAttack, takeDay, takeFight, takeHealthChange, takeResult } from './joinFight'
 import { gmConnection, joined, setGmConnection, type JoinedLobby } from './joinState'
 import {
   describeError,
@@ -16,7 +16,7 @@ import {
   send,
   type ToPlayer,
 } from './protocol'
-import { takeThingChange, takeTraitChange } from './receiving'
+import { takeExperience, takeThingChange, takeTraitChange } from './receiving'
 import { forget, remember } from './session'
 
 // Joining a lobby, as a player: getting in, getting back in when the connection drops, and what the GM's app sends. What
@@ -112,10 +112,14 @@ export function joinLobby(code: string, player: string, characterId: string | nu
         takeTraitChange(lobby, message.change, String(message.characterId ?? ''), message.trait)
       } else if (message?.type === 'thing') {
         takeThingChange(lobby, message)
+      } else if (message?.type === 'experience') {
+        takeExperience(lobby, String(message.characterId ?? ''), message.experience)
       } else if (message?.type === 'enter') {
         takeEnterAnswer(lobby, String(message.characterId ?? ''), message.allowed === true)
       } else if (message?.type === 'fight') {
         takeFight(lobby, message.fight)
+      } else if (message?.type === 'day') {
+        takeDay(lobby, String(message.characterId ?? ''), String(message.day ?? ''))
       } else if (message?.type === 'party') {
         lobby.party = readParty(message.party)
       } else if (message?.type === 'strike') {

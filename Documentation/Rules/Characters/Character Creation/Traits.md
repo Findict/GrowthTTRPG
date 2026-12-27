@@ -35,7 +35,7 @@ Reading the effects:
 | Iron-Willed | Hard to scare, hard to sway. | Checks to resist fear, intimidation or mind magic (including [[Black magic]]) are 3 easier |
 | Night Owl | Comes alive after dark. | At night, all checks are 2 easier. In bright daylight, Perception checks are 2 harder |
 | Light Sleeper | Wakes at the faintest sound. | Can't be caught asleep. Needs only half a night's sleep |
-| Lucky | Things just tend to work out. | Once a day, reroll one check or one energy die |
+| Lucky | Things just tend to work out. | Once a day, reroll one check or one energy die. The GM says when a day ends |
 | Gourmand | Lives to eat. | +4 Cooking. Skip a proper meal and all checks are 1 harder until you eat one |
 | Striking | Impossible to forget. | +3 Charisma, −3 Disguise. People remember you, for better or worse |
 | Good Student | Listens closely, and asks the right questions. | A [[Down Time#Tutoring\|tutor]] only needs to be 2 levels better than you, instead of 3 |
@@ -43,7 +43,6 @@ Reading the effects:
 | Trait | Description | Effects |
 | --- | --- | --- |
 | Open Book | Can't tell a lie, and everyone can tell. | Any lie you tell fails, and Deception stays at 0. But a failed Persuasion check never makes anyone think worse of you. +2 Persuasion |
-| Battle Fury | Sees red once blood flows. | After you take damage in a fight, your attacks deal +2 damage for the rest of it. Until the fight ends, you can't flee and can't spend dice on defending |
 | Restless | Never stops moving. | An extra d4 energy die in every fight, even past the maximum of 6. Sneaking checks are 4 harder, and you eat twice as much |
 | Frail Genius | Brilliant mind, fragile body. | +4 Intelligence, +3 Wands and staves. −3 Constitution, −2 Strength |
 | Giant | Ducks through every doorway. | +3 Strength, +2 Constitution. −3 Sneaking, −2 Dexterity |
@@ -88,7 +87,7 @@ Traits about magic. Draw them together with the rest. For the spells, see [[Spel
 | Crystal Miner | Common | Grew up in the yellow crystal mines. | +2 Yellow magic, +2 Climbing, +1 Constitution |
 | Overflowing | Uncommon | More magic than they can hold in. | +4 Lightning magic, +2 Fire magic, +6 Blue magic, −1 Constitution. The magic crackles off them as a faint glow: Sneaking checks are 3 harder |
 # Curses
-Wholly negative traits, with the Curse flag. The GM gives them in play, e.g. for a broken promise or a witch's grudge, and decides when one is lifted. A curse can be a Draft trait too, so it could be drawn at character creation, but none of these are.
+Wholly negative traits, with the Curse flag. The GM gives them in play, e.g. for a broken promise or a witch's grudge, and decides when one is lifted. A [[Spells|spell]] can put one on someone too, unless they resist it. A curse can be a Draft trait too, so it could be drawn at character creation, but none of these are.
 
 Curses have rarities too:
 - **Common**: ordinary disadvantages that stick around, like being slowed, or tiredness (25% fewer [[Down Time|time units]] in downtime).
@@ -101,6 +100,7 @@ Curses have rarities too:
 | --- | --- | --- | --- |
 | Slowed | Common | Every step is a struggle. | You always move at half your normal speed: getting anywhere takes twice as long |
 
+In a fight, half speed is half the meters, rounded down.
+
 > [!question] Not decided yet
 > - What earns an Obtainable trait in play.
-> - What half speed means in a fight.

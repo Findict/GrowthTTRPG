@@ -1,4 +1,4 @@
-Weapon cards for fighting at a distance. How to read a card: see [[Weapons|weapon cards]] and [[Weapons#Distance|Range]]. **Unlock** is the proficiency you need for that action, and **Damage** is what it deals when it hits.
+Weapon cards for fighting at a distance. How to read a card: see [[Weapons|weapon cards]] and [[Weapons#Range|Range]]. **Unlock** is the proficiency you need for that action, and **Damage** is what it deals when it hits.
 
 Bows and crossbows use up arrows and bolts: see [[Weapons#Ammunition|Ammunition]]. Those can be blocked with a [[Defending/Shields|shield]], but not parried.
 
@@ -7,7 +7,7 @@ A first set: the actions and numbers can still change after playtesting.
 ## Short bow
 Light enough to shoot on the move.
 
-**Bows** · 2 hands · Range: short · Comes with 20 arrows
+**Bows** · 2 hands · Range: 10 m · Comes with 20 arrows
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Arrows | Effect |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ Up close: shooting someone right next to you needs 2 more.
 ## Longbow
 Hits hard from very far away.
 
-**Bows** · 2 hands · Range: long · Comes with 20 arrows
+**Bows** · 2 hands · Range: 30 m · Comes with 20 arrows
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Arrows | Effect |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ Up close: you can't shoot someone right next to you.
 ## Crossbow
 Easy to aim and punches through armor, but slow to reload.
 
-**Crossbows** · 2 hands · Range: long · Comes with 20 bolts
+**Crossbows** · 2 hands · Range: 30 m · Comes with 20 bolts
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Bolts | Effect |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -56,7 +56,7 @@ Starts every fight loaded. With Crossbows 1 you can't reload yet: one shot per f
 ## Throwing knives
 A belt of four knives.
 
-**Thrown weapons** · 1 hand · Range: short
+**Thrown weapons** · 1 hand · Range: 10 m
 
 | Type | Action | Unlock | Roll | Per turn | Damage | Effect |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -67,4 +67,4 @@ A belt of four knives.
 | ➡️ | Fan of knives | 10 | 🎲🎲 9+ | 1 | 3 | Hit up to four enemies. Uses up four knives |
 | ➡️ | Bullseye | 14 | 🎲🎲 11+ | 1 | 6 | Hit, ignores 2 armor. Uses up a knife |
 
-Thrown knives can be picked up again during or after the fight.
+Picking up a thrown knife during the fight costs any die, for each one. After the fight you get them all back.
