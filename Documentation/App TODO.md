@@ -1,5 +1,5 @@
-# 0.1.15: Mechanical polishing
-The rules that come up in the first fight or right after it, and what the app needs to follow them. The first round is built: this is what came out of it.
+# 0.1.16: Mechanical polishing, part two
+The rules that come up in the first fight or right after it, and what the app needs to follow them. The first round is in 0.1.15: this is what came out of it.
 ## The end of a day
 Built: see [[The End of a Day]]. Still to decide:
 - [ ] Does charge you built up stay overnight, and a spell you're holding? For now both do.
@@ -12,7 +12,7 @@ Built: see [[The End of a Day]]. Still to decide:
 - [ ] Enemies: trait effects, and running out of bolts, knives or strength to carry. They have none of it now.
 - [ ] Pyromaniac: also for fire-enchanted weapons, once there are any. Now only for fire spells.
 - [ ] Write [[Ambush]], [[Observation]] and [[Infiltration]]: still empty. For now, surprise only means starting with the initiative.
-# 0.1.16: The mobile update
+# 0.1.17: The mobile update
 Players will mostly have a phone at the table. The app has to be as good there as on a computer, and forgive a wrong tap.
 - [ ] Play tab: keep the dice and health in view, in a small bar. The page is over four screens long, and the bar scrolls away.
 - [ ] Play tab: show each ability's damage and effect without hovering.
@@ -22,7 +22,7 @@ Players will mostly have a phone at the table. The app has to be as good there a
 - [ ] Get back into the lobby after the phone was locked or changed networks: check that it goes by itself, and fix it if not. Trying it on real phones is under the first playtest.
 - [ ] Warn before unsaved work is lost: at least when leaving a homebrew form with changes, like switching to another tab of the dataset. The encounter, downtime and lore editors too.
 - [ ] Rules page: hide notes without any text, or say they aren't written yet. 33 of the 85 are empty, and so is the first link in the Overview.
-# 0.1.17: Finalizing numbers
+# 0.1.18: Finalizing numbers
 Once the rules work, the numbers in them. Final enough to playtest: nothing is set in stone before 1.0.
 - [ ] What the spells a new character can have do, in numbers: how much Mend wounds heals, how far Gust pushes, how to get out of Entangle, and how long spells without concentration last. See [[Spells]].
 - [ ] Adjust the sword values. With 2d4, a longsword (3 or more on one die) can't attack at all in 1 of 4 turns.
