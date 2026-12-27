@@ -1,0 +1,6 @@
+[
+  { "name": "On foot", "kmPerDay": 30, "hoursPerDay": 8 },
+  { "name": "With a cart", "kmPerDay": 25, "hoursPerDay": 8 },
+  { "name": "On horseback", "kmPerDay": 50, "hoursPerDay": 8 },
+  { "name": "By ship", "kmPerDay": 150, "hoursPerDay": 24 }
+]

@@ -1,0 +1,2 @@
+# The map generator splits its files on CRLF: git may not change their line endings.
+*.map -text
