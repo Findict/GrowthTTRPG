@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findAtlasPlace, PLACES } from '@/data/atlas'
+import { findAtlasPlace, PATHS, PLACES } from '@/data/atlas'
 import { FITS, MAX_ALTITUDE, MIN_ALTITUDE, placeAt, type View } from '@/logic/atlas/camera'
 import { latLonToFace } from '@/logic/atlas/healpix'
 import { labelsFor } from '@/logic/atlas/labels'
@@ -45,7 +45,10 @@ describe('the images on screen', () => {
   it('are closer ones where there are any', () => {
     const levels = (place: { lat: number; lon: number }) => pickTiles({ lat: place.lat, lon: place.lon, altitude: closestAt(place) }, size).map(({ level }) => level)
     expect(Math.max(...levels(city))).toBe(10)
-    expect(Math.max(...levels({ lat: 17, lon: -8 }))).toBe(4)
+    expect(Math.max(...levels(findAtlasPlace('storholm')!))).toBe(10)
+    // On the path through Sword Valley, between two villages.
+    const [lat, lon] = PATHS[0].line[200]
+    expect(Math.max(...levels({ lat, lon }))).toBeGreaterThanOrEqual(8)
     expect(Math.max(...levels({ lat: -40, lon: -64 }))).toBe(LEVELS - 1)
     expect(closestAt({ lat: -40, lon: -64 })).toBe(MIN_ALTITUDE)
     expect(closestAt(city)).toBeLessThan(0.001)
@@ -72,6 +75,14 @@ describe('the names on the globe', () => {
     const near = names({ lat: 26, lon: 60, altitude: 0.6 })
     expect(near).toContain('highest-peak')
     expect(near).not.toContain('orion')
+  })
+
+  it('show valleys closer by, and villages only from very close', () => {
+    const above = (altitude: number) => names({ lat: 28.6, lon: 73.6, altitude })
+    expect(above(1)).not.toContain('sword-valley')
+    expect(above(0.3)).toContain('sword-valley')
+    expect(above(0.3)).not.toContain('klinge')
+    expect(above(0.1)).toContain('klinge')
   })
 
   it('show the oceans from far away', () => {

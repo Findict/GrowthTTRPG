@@ -131,6 +131,14 @@ button.globe-label {
   color: #d5ecf7;
 }
 
+/* Valleys and the like: wide apart, for the land they lie over */
+.globe-label.is-area span {
+  font-size: 0.95rem;
+  font-style: italic;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+}
+
 /* A pin's point is on the place, with its name under it */
 .globe-label.is-place span {
   transform: translate(-50%, -2.15rem);
@@ -139,19 +147,26 @@ button.globe-label {
 }
 
 /* A city's drawing is right on it, with its name under it. Close by you see the city itself instead */
-.globe-label.is-city span {
+.globe-label.is-city span,
+.globe-label.is-village span {
   transform: translate(-50%, -0.85rem);
   padding-top: 1.7rem;
   font-size: 0.9rem;
 }
 
-.globe.near .globe-label.is-city span {
+.globe-label.is-village span {
+  font-size: 0.8rem;
+}
+
+.globe.near .globe-label.is-city span,
+.globe.near .globe-label.is-village span {
   padding-top: 0.15rem;
   transform: translate(-50%, -50%);
   font-size: 1.05rem;
 }
 
-.globe.near .is-city .globe-pin {
+.globe.near .is-city .globe-pin,
+.globe.near .is-village .globe-pin {
   display: none;
 }
 
@@ -269,7 +284,10 @@ button.measure-point.is-between {
 .globe-label.is-place.active span,
 .globe-label.is-city:hover span,
 .globe-label.is-city:focus-visible span,
-.globe-label.is-city.active span {
+.globe-label.is-city.active span,
+.globe-label.is-village:hover span,
+.globe-label.is-village:focus-visible span,
+.globe-label.is-village.active span {
   background: none;
 }
 
@@ -294,7 +312,8 @@ button.measure-point.is-between {
   transform: rotate(45deg);
 }
 
-.is-city .globe-pin {
+.is-city .globe-pin,
+.is-village .globe-pin {
   top: 0.05rem;
   border-color: #1d140c;
   border-radius: 50%;
@@ -303,7 +322,8 @@ button.measure-point.is-between {
   transform: none;
 }
 
-.is-city .globe-pin .place-icon {
+.is-city .globe-pin .place-icon,
+.is-village .globe-pin .place-icon {
   transform: none;
 }
 

@@ -18,9 +18,9 @@ export const FITS = 2.75
 /** As far as it goes: from here you see 48% of the surface. All of one half would take going away forever. */
 export const MAX_ALTITUDE = 24
 /** Closer than this, the images of the whole globe have nothing more to show. Some areas have closer ones: closestAt in tiles.ts. */
-export const MIN_ALTITUDE = 0.22
+export const MIN_ALTITUDE = 0.055
 /** The closest that any images go. */
-const CLOSEST = MIN_ALTITUDE / 2 ** 8
+const CLOSEST = MIN_ALTITUDE / 2 ** 6
 /** The poles themselves can't be in the middle: there, every direction is south. */
 const MAX_LAT = 85
 

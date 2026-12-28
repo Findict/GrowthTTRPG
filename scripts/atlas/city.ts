@@ -1,19 +1,23 @@
 // Draws cities for the closest images. They're seen at an angle: everything stands where it is on the map, but what's
 // higher is drawn further north, so you see the roofs and the sides that face south.
 //
-// A city is made up from its id, so it's the same city every time. What it looks like depends on who built it: orian.ts and
-// harland.ts. This file has what they build with, and turns it into pixels.
+// A city is made up from its id, so it's the same city every time. What it looks like depends on who built it: orian.ts,
+// harland.ts and nord.ts, which also has villages, farms and bridges. Storholm has a file of its own. This file has what they build with, and turns it into pixels.
 
 import { buildHarland } from './harland.ts'
+import { buildBridge, buildFarm, buildFishers, buildHamlet, buildLodge, buildMill, buildStoneBridge, buildVillage } from './nord.ts'
 import { buildOrian } from './orian.ts'
 import { bump, hex, mix, smooth, type Color } from './paint.ts'
+import { buildStorholm, raiseStorholm, reshapeStorholm } from './storholm.ts'
 import { reshape } from './veldhaven.ts'
 import { around, circle, longest, middleOf, sidesOf, strip, type Point } from './shapes.ts'
 
-/** Cities that change the coast they're on: how far a place is from the sea and from fresh water, in metres. */
-export const RESHAPE: Record<string, typeof reshape> = { veldhaven: reshape }
+/** Cities that change the water they're on: how far a place is from the sea and from fresh water, in metres. */
+export const RESHAPE: Record<string, typeof reshape> = { veldhaven: reshape, storholm: reshapeStorholm }
+/** Cities that change the land they're on: how many metres higher it is. */
+export const RAISE: Record<string, typeof raiseStorholm> = { storholm: raiseStorholm }
 
-const STYLES = { orian: buildOrian, harland: buildHarland }
+const STYLES = { orian: buildOrian, harland: buildHarland, village: buildVillage, farm: buildFarm, hamlet: buildHamlet, fishers: buildFishers, mill: buildMill, lodge: buildLodge, bridge: buildBridge, stonebridge: buildStoneBridge, storholm: buildStorholm }
 
 export interface City {
   id: string
@@ -22,6 +26,12 @@ export interface City {
   /** Kilometres across. */
   size: number
   style: keyof typeof STYLES
+  /** The paths that go through it, as [north, east] in degrees. */
+  roads?: [number, number][][]
+  /** What a village is built around. */
+  layout?: 'road' | 'river' | 'green'
+  /** How many metres wide a bridge's road is. */
+  wide?: number
 }
 
 /** A city as a list of flat shapes, in the order they're painted. In metres from its middle: to the east, and to the south. */
@@ -36,8 +46,8 @@ export interface CityDrawing {
   starts: Uint32Array
   /** 5 numbers for each shape: red, green, blue, how much it covers, and its layer. */
   paints: Float32Array
-  /** The land around it that has been cleared: how large, which way it's turned, and whether it's rectangular. */
-  clearing: { key: number; size: number; along: Point; square: boolean }
+  /** The land around it that has been cleared: how large, which way it's turned, whether it's rectangular, how many times as long as it's wide, and where its middle is. */
+  clearing: { key: number; size: number; along: Point; square: boolean; long?: number; at?: Point }
 }
 
 /** Ground: only where there's land. Fine: too small to see from further away. */
@@ -68,7 +78,7 @@ export interface House {
 /** What a style gets to build a city with. */
 export type Builder = ReturnType<typeof createBuilder>
 
-function createBuilder({ id, size }: City, dryAt: (x: number, y: number) => number, half: number) {
+function createBuilder({ id, size, layout = 'road', wide }: City, dryAt: (x: number, y: number) => number, half: number, roads: Point[][]) {
   let seed = [...id].reduce((sum, letter) => Math.imul(sum, 31) + letter.charCodeAt(0), 7) | 0
   const key = seed % 1000
   /** From 0 to 1. */
@@ -96,12 +106,19 @@ function createBuilder({ id, size }: City, dryAt: (x: number, y: number) => numb
   const up = ([x, y]: Point, high: number): Point => [x, y - high * TILT]
   const shadow = (shape: Point[], high: number) =>
     shadows.push({ corners: around([...shape, ...shape.map(([x, y]): Point => [x + high * 0.45, y + high * 0.45])]), color: SHADOW, part: 0.34, layer: LAYERS.upright })
+  let from = 0
   function stand(at: number) {
     const shapes: Shape[] = []
-    upright.push({ south: at, shapes })
+    upright.push({ south: from + at, shapes })
     return (corners: Point[], color: Color, part = 1, layer = LAYERS.upright) => void shapes.push({ corners, color, part, layer })
   }
   type Draw = ReturnType<typeof stand>
+  /** For something with levels: all that's drawn in here is in front of everything with a lower number, wherever it is. */
+  function inOrder(number: number, draw: () => void) {
+    from = number
+    draw()
+    from = 0
+  }
   /** The sides you can see: the ones that face south. */
   function walls(draw: Draw, shape: Point[], from: number, to: number, color: Color, windows: boolean, timber = false) {
     for (const side of sidesOf(shape)) {
@@ -169,7 +186,7 @@ function createBuilder({ id, size }: City, dryAt: (x: number, y: number) => numb
   /** A round one, with a pointed roof if it has tiles. */
   function tower(at: Point, radius: number, high: number, color: Color, tiles?: Color, roof = radius * 2.4, from = 0) {
     const shape = circle(at, radius, radius > 15 ? 28 : 12)
-    shadow(shape, high + (tiles ? roof * 0.5 : 0))
+    if (!from) shadow(shape, high + (tiles ? roof * 0.5 : 0))
     // What's on top of something else is in front of it.
     const draw = stand(at[1] + (from ? 60 + from / 10 : radius))
     walls(draw, shape, from, high, color, false)
@@ -195,12 +212,12 @@ function createBuilder({ id, size }: City, dryAt: (x: number, y: number) => numb
     walls(draw, circle(at, radius * 0.17), high, high + radius * 0.35, [236, 229, 212], false)
     for (const [wide, more] of [[0.2, 0.35], [0.14, 0.5], [0.07, 0.66]]) draw(circle(up(at, high + radius * more), radius * wide, 12), top)
   }
-  function tree(at: Point, radius = 3 + random() * 1.8) {
-    if (dryAt(...at) < 6) return
+  function tree(at: Point, radius = 3 + random() * 1.8, from = 0) {
+    if (!from && dryAt(...at) < 6) return
     const green = mix([66, 92, 48], [108, 124, 62], random())
-    shadows.push({ corners: circle([at[0] + radius * 0.8, at[1] + radius * 0.6], radius, 8), color: SHADOW, part: 0.3, layer: LAYERS.upright })
+    if (!from) shadows.push({ corners: circle([at[0] + radius * 0.8, at[1] + radius * 0.6], radius, 8), color: SHADOW, part: 0.3, layer: LAYERS.upright })
     const draw = stand(at[1])
-    const top = up(at, radius * 1.3)
+    const top = up(at, from + radius * 1.3)
     draw(circle(top, radius, 9), lit(green, 0.78))
     draw(circle([top[0] - radius * 0.18, top[1] - radius * 0.2], radius * 0.74, 8), green)
     draw(circle([top[0] - radius * 0.34, top[1] - radius * 0.38], radius * 0.38, 7), lit(green, 1.22), 1, LAYERS.fine)
@@ -295,7 +312,9 @@ function createBuilder({ id, size }: City, dryAt: (x: number, y: number) => numb
     const all = [...ground, ...shadows, ...upright.sort((a, b) => a.south - b.south).flatMap(({ shapes }) => shapes)]
     return all
   }
-  return { id, R: (size * 1000) / 2, half, key, random, pick, dryAt, isDry, inland, flat, field, house, box, tower, dome, tree, pier, ship, harbour, shapes }
+  /** Whether all corners of a shape are where the trees have been cut. */
+  const isCleared = (shape: Point[], clearing: CityDrawing['clearing']) => shape.every(([x, y]) => clearedAt({ clearing }, x, y) > 0.95)
+  return { id, layout, wide, isCleared, R: (size * 1000) / 2, half, key, random, pick, dryAt, isDry, inland, roads, flat, field, house, box, tower, dome, tree, pier, ship, harbour, shade: shadow, stand, up, lit, facing, inOrder, shapes }
 }
 
 const share = <T extends Float32Array | Uint32Array>(to: T, from: ArrayLike<number>): T => {
@@ -305,7 +324,7 @@ const share = <T extends Float32Array | Uint32Array>(to: T, from: ArrayLike<numb
 
 /** `dry`: how many kilometres a place is from the nearest water. Below 0 it's in it. */
 export function drawCity(city: City, dry: (lat: number, lon: number) => number, kmPerDegree: number): CityDrawing {
-  const { lat, lon, size, style } = city
+  const { lat, lon, size, style, roads = [] } = city
   const half = size * 1500
   // How far from the water, looked up once for every 15 metres.
   const GRID = 15
@@ -326,7 +345,8 @@ export function drawCity(city: City, dry: (lat: number, lon: number) => number, 
     return (drys[n] * (1 - u) + drys[n + 1] * u) * (1 - v) + (drys[n + across] * (1 - u) + drys[n + across + 1] * u) * v
   }
 
-  const builder = createBuilder(city, dryAt, half)
+  const paths = roads.map((road) => road.map(([north, east]): Point => [(east - lon) * kmPerDegree * Math.cos((lat * Math.PI) / 180) * 1000, (lat - north) * kmPerDegree * 1000]))
+  const builder = createBuilder(city, dryAt, half, paths)
   const clearing = STYLES[style](builder)
   const shapes = builder.shapes()
   const corners = shapes.flatMap(({ corners }) => corners.flat())
@@ -346,11 +366,15 @@ export function drawCity(city: City, dry: (lat: number, lon: number) => number, 
 }
 
 /** How much a place around a city has been cleared of trees, from 0 to 1. */
-export function clearedAt({ clearing: { key, size, along, square } }: CityDrawing, x: number, y: number): number {
-  const [u, v] = [Math.abs(x * along[0] + y * along[1]), Math.abs(y * along[0] - x * along[1])]
+export function clearedAt({ clearing: { key, size, along, square, long = 1, at = [0, 0] } }: Pick<CityDrawing, 'clearing'>, east: number, south: number): number {
+  const [x, y] = [east - at[0], south - at[1]]
+  const narrow = Math.sqrt(long)
+  const [u, v] = [Math.abs(x * along[0] + y * along[1]) / narrow, Math.abs(y * along[0] - x * along[1]) * narrow]
   const away = (square ? (u ** 4 + (v * 1.25) ** 4) ** 0.25 : Math.hypot(u, v)) / size
   if (away > 1.5) return 0
-  return smooth(1, 0.94, away + bump(x / 420 + key, y / 420, 2.5) * 0.14 + bump(x / 90, y / 90, key) * 0.04 + bump(x / 25, y / 25, key) * 0.015)
+  // Around a village the forest comes closer in some places than in others.
+  const [wide, ragged] = size < 700 ? [size * 0.45, 0.36] : [420, 0.14]
+  return smooth(1, 0.94, away + bump(x / wide + key, y / wide, 2.5) * ragged + bump(x / 90, y / 90, key) * 0.04 + bump(x / 25, y / 25, key) * 0.015)
 }
 
 /** Part of a city as pixels: what's flat on the ground, and what stands on it. Red, green, blue and how much there is. */

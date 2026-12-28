@@ -4,6 +4,19 @@ What changed in Growth, newest first: the app, and the rules notes it follows.
 
 Versions are `major.minor.build`. A new minor version is a milestone, and the builds after it work towards the next one: 0.1.X is prototyping, 0.2.0 is the first playtest, and nothing is set in stone before 1.0. For a new version, add a section at the top with its number and date, sorted into Added, Changed, Fixed and Removed, and set the same number as `version` in `package.json`. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.1.16 - Unreleased
+
+### Added
+- **Sword Valley** in the atlas, between the Highlands and the mountains of Norge: an old stone road from its north end to the south, over eight stone bridges, and dirt roads to the villages that aren't on it. Its nine villages all differ in size: some are on the road, some on the river and some up in the woods. In between are 57 farms, hamlets, mills, fishers' huts and lodges, more of them in one stretch than in the next. A first try at smaller places.
+- **Storholm** in the atlas, where the Sword River begins: a city of the Nord in the side of a mountain, on five terraces between rugged cliffs, with a ramp for carts up to the third. The river springs from the rock at the top, next to a tall white tower. It parts around the temple's island and for the mills, two brooks from the cliffs join it, and all of it comes together in the lake at the foot: eleven waterfalls. A wide stone road goes there.
+- **Closer images of the whole globe** in the atlas: anywhere, you can zoom in four times as far as before.
+
+### Changed
+- The open ocean in the atlas has wide, soft patches instead of thin, light lines.
+- The border between Harland and Axon Norte runs straight over the hills in the west and on to the high mountains, without a detour to the north, and whose land it is follows it.
+- The ice around the Arctic Front has a more natural edge, and forests close by don't stand in rows any more.
+- In the atlas, the edges of forests along smaller rivers aren't straight any more. Forests thin out into groups of trees and greener grass, instead of stopping at a line. There are no cracks in the land between two rivers any more either.
+
 ## 0.1.15 - 2026-12-27
 
 Mechanical polishing: the rules that come up in the first fight or right after it. And the atlas, a globe of the world. Everyone in a lobby needs this version.

@@ -51,6 +51,8 @@ const PAINTS: Record<Ground, [Color, Color]> = {
   ice: [hex('#e2e9ed'), hex('#b5c6d1')],
 }
 const PINES = hex('#4a7349')
+/** Grass between the trees, and just outside of a forest. */
+const MEADOW = hex('#8ba45f')
 /** In the Highlands: the grass of its valleys, heather, bare mountains, the walls of its chasms, and its cliffs. */
 const [VALLEY, HEATHER, BARE, CHASM, CLIFFS] = [hex('#84ab57'), hex('#8b6d72'), hex('#8c847c'), hex('#56453a'), hex('#d9c8a6')]
 /** Bare hills in the desert. */
@@ -93,6 +95,10 @@ export function bumpsAt(x: number, y: number, z: number, octaves: number, freque
   return total
 }
 
+/** On the Arctic Front: where it's too steep for snow, and its lakes. */
+export const ARCTIC_ROCK = hex('#5d5c61')
+export const FROZEN = hex('#b4cfdd')
+
 /** For a map of this many pixels: it's the whole world, from pole to pole. */
 export function createPaint(width: number, height: number) {
   /** Bumps in three dimensions, on the globe itself: they aren't stretched near the poles, and have no seam. */
@@ -118,6 +124,8 @@ export function createPaint(width: number, height: number) {
    */
   function painted(natural: Color, parts: number[], x: number, y: number, wooded: number, bank: number, soft: number, clear: number, { rise, scar, cliff }: Relief = EVEN): { color: Color; wood: number } {
     const patch = smooth(-soft, soft, wooded)
+    // Dry grass gets greener towards a forest, so it doesn't go from one colour to the other in a single step.
+    natural = mix(natural, MEADOW, smooth(-0.17, -0.01, wooded) * smooth(0.2, 0.05, wooded) * 0.72)
     // Where the map only has a climate, forests are a darker green of whatever that is.
     let color = mix(natural, mix(natural.map((part) => part * 0.6) as Color, PINES, 0.65), patch * clear).map((part) => part * parts[GROUNDS.length]) as Color
     let wood = patch * parts[GROUNDS.length]
@@ -193,12 +201,15 @@ export function createPaint(width: number, height: number) {
 
   /**
    * The sea, from what the map says: how deep it is, how much land there is around, and how warm. There's more to see than
-   * that: ridges and plains on the bottom.
+   * that: ridges and plains on the bottom. Far out it's too deep to see ridges: only wide, soft patches.
    */
   function seaAt(x: number, y: number, depth: number, near: number, temperature: number): Color {
     const floor = bumps(x, y, 4, 9)
     const chain = 1 - smooth(0, 0.11, Math.abs(bumps(x + 700, y, 4, 4.5)))
-    const deep = Math.min(1, Math.max(0, smooth(0, 17, depth) + floor * 0.2 + chain * 0.2))
+    const open = smooth(7, 1, depth) * smooth(0.12, 0, near)
+    const ridges = floor * 0.2 + chain * 0.2
+    const patches = open ? 0.17 + bumps(x + 1100, y, 3, 2.6) * 0.3 + floor * 0.1 : 0
+    const deep = Math.min(1, Math.max(0, smooth(0, 17, depth) + ridges * (1 - open) + patches * open))
     const shallow = mix(SHALLOW, WARM, smooth(8, 17, temperature) * 0.75)
     return mix(mix(DEEP, SEA, deep), shallow, smooth(0, 0.5, near) * 0.8)
   }
@@ -206,7 +217,36 @@ export function createPaint(width: number, height: number) {
   /** How much snow there is on mountains outside of the Highlands. `up`: how high it is, from 0 at the sea. */
   const snowAt = (x: number, y: number, up: number, temperature: number) => smooth(0, 9, up - 31 - Math.max(-10, temperature) * 0.95 + bumps(x, y, 3, 70) * 7)
 
-  return { bumps, fromAbove, edges, painted, varied, seaAt, snowAt }
+  // The Arctic Front is all of the land north of here (in the map's pixels).
+  const NORTH = height * 0.18
+
+  /** Sharp ridges, from 0 to 1. */
+  const ridges = (x: number, y: number, octaves: number) => {
+    // Bent, or they'd all run straight.
+    const above = fromAbove(x, y)
+    const [px, py] = [above[0] + bumps(x, y, octaves + 1, 22) * 0.09, above[1] + bumps(x, y, octaves + 1, 31) * 0.09]
+    let [total, size, f] = [0, 0.55, 9]
+    for (let n = 0; n < octaves; n++, size /= 2, f *= 2.1) total += (1 - Math.abs(bump(px * f + 40, py * f + n * 9, 3.5)) * 2.2) * size
+    return Math.max(0, Math.min(1, total))
+  }
+  /** Around the pole, the map's cells are long, thin slices: hills of its own instead, cliffs along the coast, and bare ridges inland. */
+  function arcticHeight(x: number, y: number, inland: number, finer = 0): number {
+    const h = 9 + bumps(x, y, 3, 12) * 10
+    return h + bumps(x, y, 5 + finer, 45) * (1.2 + Math.max(0, h) * 0.42) + ridges(x, y, 4 + finer) ** 2 * 22 + smooth(0.42, 0.52, inland) * 12
+  }
+  /** How frozen the sea is: towards the poles. `offshore`: how far out it is along the Arctic Front's coast. */
+  function frozenAt(x: number, y: number, temperature: number, offshore: number): number {
+    if (temperature >= -8 && !offshore) return 0
+    // In the north there's land under it, and only loose ice along the coast.
+    return y < NORTH * 2 ? smooth(-19, -21, temperature - offshore * 9 + bumps(x, y, 5, 40) * 11) * 0.8 : smooth(-13, -16, temperature + bumps(x, y, 4, 9) * 7)
+  }
+  /** Light on ice, for how much the land rises to the east and to the south. Around the pole "northwest" goes around in a circle: the light comes from one side there. */
+  function icySlope(x: number, east: number, south: number): number {
+    const lon = (x / width) * 2 * Math.PI
+    return (east * Math.cos(lon) + south * Math.sin(lon) + (south * Math.cos(lon) - east * Math.sin(lon)) * 0.6) * 0.1
+  }
+
+  return { NORTH, bumps, fromAbove, edges, painted, varied, seaAt, snowAt, arcticHeight, frozenAt, icySlope }
 }
 
 /** How much bare rock there is on a mountain range: only on what sticks out. `rise`: how much higher it is than the land around it. */

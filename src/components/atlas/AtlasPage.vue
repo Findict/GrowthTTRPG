@@ -22,7 +22,7 @@ const heights = ref(false)
 const shown = computed(() => (cultures.value ? [...PLACES, ...CULTURES] : PLACES))
 
 /** How close to look at one. */
-const ALTITUDES = { continent: 1.7, region: 1, culture: 0.7, city: 0.012, ocean: 1.9, water: 0.3, place: 0.45 }
+const ALTITUDES = { continent: 1.7, region: 1, area: 0.2, culture: 0.7, city: 0.012, village: 0.006, ocean: 1.9, water: 0.3, place: 0.45 }
 const viewOf = ({ lat, lon, kind }: Place): View => ({ lat, lon, altitude: ALTITUDES[kind] })
 const start: View = place.value ? viewOf(place.value) : { lat: 8, lon: 10, altitude: MAX_ALTITUDE }
 
@@ -43,8 +43,9 @@ const groups = [
   })),
   { title: 'Other regions', places: PLACES.filter((other) => other.kind === 'region' && !other.in) },
   { title: 'Cities', places: PLACES.filter(({ kind }) => kind === 'city') },
+  { title: 'Villages', places: PLACES.filter(({ kind }) => kind === 'village') },
   { title: 'Waters', places: PLACES.filter(({ kind }) => kind === 'ocean' || kind === 'water') },
-  { title: 'Places', places: PLACES.filter(({ kind }) => kind === 'place') },
+  { title: 'Places', places: PLACES.filter(({ kind }) => kind === 'place' || kind === 'area') },
 ]
 
 const onAddress = () => void nextTick(() => select(fromAddress()))

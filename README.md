@@ -99,16 +99,16 @@ When the app loads it checks every entry. A mistake doesn't break it: the mistak
 
 A page of its own at `/atlas`, with a globe you can turn and zoom (a prototype). A link to a place can be shared: `/atlas/#marland`.
 
-The globe is covered by 12 square images of the same area: 4 around the north pole, 4 around the equator and 4 around the south pole. That way nothing is stretched out near the poles, like on a flat map. Closer by, each square splits into 4 with more detail, twice: 12, 48 and 192 images of 512 × 512 pixels. Some areas go on from there (see below). Together they're about 17 MB, and only the ones in view are loaded. (Astronomers call this layout HEALPix.)
+The globe is covered by 12 square images of the same area: 4 around the north pole, 4 around the equator and 4 around the south pole. That way nothing is stretched out near the poles, like on a flat map. Closer by, each square splits into 4 with more detail, four times: from 12 images of 512 × 512 pixels to 3,072. Some areas go on from there (see below). Together they're about 220 MB, and only the ones in view are loaded. (Astronomers call this layout HEALPix.)
 
 **Places** are in `src/data/json/atlas.json`:
 
 - `id`: also in the address, so lowercase letters and dashes
-- `kind`: `"continent"`, `"region"`, `"city"`, `"ocean"` (its name shows from far away), `"water"` (a river or bay) or `"place"` (a pin, shown closer by)
+- `kind`: `"continent"`, `"region"`, `"area"` (a valley, say: only a name, from closer by), `"city"`, `"village"` (a pin that only shows from very close), `"ocean"` (its name shows from far away), `"water"` (a river or bay) or `"place"` (a pin, shown closer by)
 - `name`, `summary`, and `lat` and `lon` (degrees north and east; south and west are below 0). Right-click a spot on the globe to copy them
-- `size`, for a city: how many kilometres across it is drawn. Its streets are made up from its `id`. Veldhaven and Saelith are only there to test this. Veldhaven also has a harbour of its own, which changes the coast around it: `scripts/atlas/veldhaven.ts`
-- `style`, for a city: who built it. `"orian"` (a rough rectangle of narrow streets, with a wall around the old city) or `"harland"` (round, in cells like a honeycomb; a draft)
-- `icon`, for a city or place: the drawing on its pin. `capital`, `city`, `port`, `village`, `peak`, `lake`, `island`, `castle`, `ruin`, `temple`, `cave`, `lighthouse` or `camp`. A new one needs a drawing in `src/components/atlas/PlaceIcon.vue`
+- `size`, for a city or village: how many kilometres across it is drawn. Its streets are made up from its `id`. Veldhaven and Saelith are only there to test this. Veldhaven also has a harbour of its own, which changes the coast around it: `scripts/atlas/veldhaven.ts`
+- `style`, for a city or village: who built it. `"orian"` (a rough rectangle of narrow streets, with a wall around the old city) or `"harland"` (round, in cells like a honeycomb; a draft), `"village"` (a village of the Nord) or `"storholm"` (only for Storholm, which has a lake and a file of its own: `scripts/atlas/storholm.ts`)
+- `icon`, for a city, village or place: the drawing on its pin. `capital`, `city`, `port`, `village`, `peak`, `lake`, `island`, `castle`, `ruin`, `temple`, `cave`, `lighthouse` or `camp`. A new one needs a drawing in `src/components/atlas/PlaceIcon.vue`
 - `facts`: shown as they are, e.g. `{ "Height": "2,100 m" }`
 - Optional `in`: the `id` of what it's part of
 - Optional `note`: the name of a note in `Documentation/Rules`. What's written there is shown with the place
@@ -128,14 +128,25 @@ After changing a `name`, `color`, `ground` or `forest`, make the images again.
 
 **Heights** are lines for every 200 metres, from `public/atlas/heights.json`. They come from the same mountains as the images, but only show what's larger than a few kilometres.
 
-**Closer images** are for the areas in `src/data/json/atlas-details.json`. The whole globe has levels 0 to 2, where a pixel is about 320 m. Every level after that is twice as close: 80 m at level 4, 5 m at level 8, 1.2 m at level 10. Each area has:
+**Closer images** are for the areas in `src/data/json/atlas-details.json`. The whole globe has levels 0 to 4, where a pixel is about 80 m. Every level after that is twice as close: 20 m at level 6, 5 m at level 8, 1.2 m at level 10. Each area has:
 
 - `name`: only for you
 - `level`: how close it goes
 - `outline`: its corners, as `[north, east]` in degrees. All of it gets images, and every level has 4 times as many
 - Or `around`: the `id` of a place. Only what's near it gets images. With `across`: at least that many kilometres
+- Or `along`: the `id` of a path, `across` kilometres wide
 
-The world is 4,000 km around, a tenth of the Earth: `KM_AROUND` in `src/logic/atlas/healpix.ts`. That makes a pixel of the map about 2 km. The closer images make up what it doesn't have: smaller bends in the coast and rivers, hills, beaches, trees. How that's done is in `scripts/atlas/detail.ts`, and the cities in `scripts/atlas/city.ts`, with a file for each style. Cities are seen at an angle: what's higher is drawn further north, so you see roofs and walls. Make the images again after changing an area or a city. For one area that already has them, add its name, which is much faster:
+**Paths** are in `src/data/json/atlas-paths.json`. Each has an `id`, a `name`, and `through`: the places it goes to, in order, by `id` or as `[north, east]`. The rest is found by the app: the easiest way there over the real hills and rivers, with a bridge where it crosses water (`scripts/atlas/roads.ts`). To do that after changing `through`, or the land:
+
+```powershell
+npm run atlas -- --paths
+```
+
+A path can also go to another one: with that path's `id` in `through`, it ends wherever the other is nearest. Its `surface` is `stone` for a main road, with bridges of stone, or `dirt`. With `wide`, it's that many metres wide.
+
+The same command finds where people live around the paths, and keeps that in `src/data/json/atlas-settlements.json`: farms, hamlets, mills, fishers and lodges, with their tracks (`scripts/atlas/settle.ts` has how many of each, and what they need). Then make the images again. All of those, villages and bridges are drawn in `scripts/atlas/nord.ts`. A village's `layout` in `atlas.json` is what it's built around: `road`, `river` or `green`.
+
+The world is 4,000 km around, a tenth of the Earth: `KM_AROUND` in `src/logic/atlas/healpix.ts`. That makes a pixel of the map about 2 km. The closer images make up what it doesn't have: smaller bends in the coast and rivers, hills, beaches, trees. How that's done is in `scripts/atlas/detail.ts`, and the cities in `scripts/atlas/city.ts`, with a file for each style. A city can also change the water and the land it's on: Storholm (`scripts/atlas/storholm.ts`) has a mountain and a lake of its own (`RAISE` and `RESHAPE`). Cities are seen at an angle: what's higher is drawn further north, so you see roofs and walls. Make the images again after changing an area or a city. For one area that already has them, add its name, which is much faster:
 
 ```powershell
 npm run atlas -- veldhaven
@@ -149,9 +160,15 @@ The map only has large rivers, lakes and islands. The rest is in `scripts/atlas/
 
 **Water** only runs down: `scripts/atlas/rivers.ts` makes all rivers and lakes as one network, over the land with its mountains. The map's own rivers keep their course, also where the land is in the way, unless that's a mountain range: then they begin behind it. Small rivers go where rain would run down, and lakes are where it would stand, each with one way out. How wide a river is comes from how much rain falls on the land it drains (`halfOf`), so rivers get wider on their way. They never cross, and meander where the land is flat. Where one comes down a lot at once there's a waterfall, most of all in the young river between Manchin and Junggo. A large river over low land splits up into a delta: its arms share the water it had (`delta`). Every time the images are made, `audit` checks all of it, and says where water does something it can't.
 
-**Borders** between regions, and the outlines of the cultures, don't stay quite where the map has them. They move up to about 25 km, to the nearest river, ridge or edge of the Highlands (`scripts/atlas/borders.ts`): first the regions, then the cultures. The rugged land in the south of the Highlands is always part of them, however the borders move. After changing the land, `npm run atlas -- --shares` also shows how much of each region is whose, for `lives` in `cultures.json`.
+**Borders** between regions, and the outlines of the cultures, don't stay quite where the map has them. They move up to about 25 km, to the nearest river, ridge or edge of the Highlands (`scripts/atlas/borders.ts`): first the regions, then the cultures. The rugged land in the south of the Highlands is always part of them, however the borders move. Where a border still makes a strange turn, give it a course in `COURSES` (`scripts/atlas.ts`): a few points it goes through, and in between it finds the rivers and ridges. Then only the borders and cultures have to be made again, not the land:
 
-**The images** are made from `atlas/Myrria.map`, a save of [Azgaar's Fantasy Map Generator](https://azgaar.github.io/Fantasy-Map-Generator/). After changing the map, make them again (it takes about twelve minutes, and needs Node.js 24 or newer). Save it with the generator's Cultures and Borders layers on, or their outlines aren't in the file. All land in the far north is drawn as the Arctic Front, 1.7 times as wide as it is on the map:
+```powershell
+npm run atlas -- --borders
+```
+
+After changing the land, `npm run atlas -- --shares` also shows how much of each region is whose, for `lives` in `cultures.json`.
+
+**The images** are made from `atlas/Myrria.map`, a save of [Azgaar's Fantasy Map Generator](https://azgaar.github.io/Fantasy-Map-Generator/). After changing the map, make them again (it takes about 90 minutes, and needs Node.js 24 or newer). Save it with the generator's Cultures and Borders layers on, or their outlines aren't in the file. All land in the far north is drawn as the Arctic Front, 1.7 times as wide as it is on the map:
 
 ```powershell
 npm run atlas

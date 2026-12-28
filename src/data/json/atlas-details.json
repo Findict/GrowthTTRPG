@@ -1,15 +1,27 @@
 [
   {
-    "name": "The Orion Peninsula",
-    "level": 4,
-    "outline": [[24.6, -19], [24.6, -6], [21, 1.5], [18.6, 9], [17.4, 13], [16.6, 15], [12, 15], [9.6, 12], [8.4, 6], [7.4, 3], [7.4, -7.2], [12, -10], [14, -15.8], [21, -16.2], [22.6, -19]]
-  },
-  {
     "name": "The young border river",
     "level": 6,
     "outline": [[9.7, 55.6], [9.7, 56.4], [8, 56], [6, 55.5], [4, 54.8], [2, 54.7], [0.2, 54.1], [0.2, 53.3], [2, 53.8], [4, 53.9], [6, 54.6], [8, 55.2]]
   },
   { "name": "The border falls", "level": 9, "around": "border-falls", "across": 3 },
   { "name": "Veldhaven", "level": 10, "around": "veldhaven", "across": 5 },
-  { "name": "Saelith", "level": 10, "around": "saelith" }
+  { "name": "Saelith", "level": 10, "around": "saelith" },
+  { "name": "The Sword Road", "level": 8, "along": "sword-path", "across": 1.5 },
+  { "name": "The road to Storholm", "level": 8, "along": "storholm-road", "across": 1.5 },
+  { "name": "The road to Grenmo", "level": 8, "along": "grenmo-road", "across": 1 },
+  { "name": "The road to Eggvad", "level": 8, "along": "eggvad-road", "across": 1 },
+  { "name": "The road to Klinge", "level": 8, "along": "klinge-road", "across": 1 },
+  { "name": "The road to Falkmo", "level": 8, "along": "falkmo-road", "across": 1 },
+  { "name": "The road to Vekby", "level": 8, "along": "vekby-road", "across": 1 },
+  { "name": "Storholm", "level": 10, "around": "storholm" },
+  { "name": "Oddby", "level": 10, "around": "oddby" },
+  { "name": "Grenmo", "level": 10, "around": "grenmo" },
+  { "name": "Eggvad", "level": 10, "around": "eggvad" },
+  { "name": "Brusund", "level": 10, "around": "brusund" },
+  { "name": "Klinge", "level": 10, "around": "klinge" },
+  { "name": "Falkmo", "level": 10, "around": "falkmo" },
+  { "name": "Vekby", "level": 10, "around": "vekby" },
+  { "name": "Hjaltby", "level": 10, "around": "hjaltby" },
+  { "name": "Knapstad", "level": 10, "around": "knapstad" }
 ]

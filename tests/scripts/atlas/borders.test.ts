@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { linesBetween, ontoRivers, regrow, smoothed, withoutLoose } from '../../../scripts/atlas/borders.ts'
+import { courseThrough, divide, linesBetween, ontoRivers, regrow, smoothed, withoutLoose } from '../../../scripts/atlas/borders.ts'
 import type { Point } from '../../../scripts/atlas/terrain.ts'
 
 const [WIDE, HIGH] = [60, 40]
@@ -28,6 +28,24 @@ it('what else is up for grabs goes to the nearest too', () => {
   // Far from the border, and closed off from the rest of area 1.
   regrow({ width: WIDE, height: HIGH, areas, land: everywhere, most: 5, hard: (i) => (i % WIDE === 15 ? 900 : 0), also: (i) => i % WIDE >= 15 && i % WIDE < 30 })
   for (let y = 0; y < HIGH; y++) expect([areas[y * WIDE + 10], areas[y * WIDE + 20]]).toEqual([1, 2])
+})
+
+it('a course goes through its points, and along whatever is easy in between', () => {
+  // A river that goes down and comes back up.
+  const isRiver = (x: number, y: number) => (y === 30 && x >= 10 && x <= 50) || ((x === 10 || x === 50) && y >= 10 && y <= 30)
+  const course = courseThrough([[10, 10], [50, 10]], WIDE, HIGH, (i) => (isRiver(i % WIDE, Math.floor(i / WIDE)) ? 0.1 : 1))
+  expect([course[0], course[course.length - 1]]).toEqual([[10, 10], [50, 10]])
+  expect(course.filter(([x, y]) => isRiver(x, y)).length).toBeGreaterThan(70)
+  // Never more than a pixel at a time.
+  for (let n = 1; n < course.length; n++) expect(Math.max(Math.abs(course[n][0] - course[n - 1][0]), Math.abs(course[n][1] - course[n - 1][1]))).toBe(1)
+})
+
+it('two areas are divided along a line, and the others stay as they are', () => {
+  const areas = Uint16Array.from({ length: WIDE * HIGH }, (_, i) => (Math.floor(i / WIDE) >= 30 ? 3 : i % WIDE < 30 ? 1 : 2))
+  const isLine = Uint8Array.from({ length: WIDE * HIGH }, (_, i) => Number(i % WIDE === 40))
+  divide({ width: WIDE, height: HIGH, areas, land: everywhere }, [5, 55], isLine)
+  for (let y = 0; y < HIGH; y++) expect([38, 42].map((x) => areas[y * WIDE + x])).toEqual(y >= 30 ? [3, 3] : [1, 2])
+  expect(areas.every((area) => area > 0)).toBe(true)
 })
 
 it('three areas have three borders, from the edge to where they meet', () => {

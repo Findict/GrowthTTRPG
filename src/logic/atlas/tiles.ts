@@ -6,7 +6,7 @@ import { childrenOf, detailTiles, FACES, latLonToFace, SIDE, tileToLatLon, type 
 
 /** Pixels along a tile's side, and how many levels the whole globe has: as scripts/atlas.ts makes them. */
 export const TILE_SIZE = 512
-export const LEVELS = 3
+export const LEVELS = 5
 /** How many levels have images of what lies over the land, like who lives where. Closer by, those are only stretched. */
 export const OVERLAY_LEVELS = 4
 

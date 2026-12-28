@@ -278,7 +278,7 @@ onBeforeUnmount(() => {
       @click="measuring ? addPoint(place) : emit('select', place.id)"
       @contextmenu.prevent="onRightClick"
     >
-      <span><i v-if="place.kind === 'place' || place.kind === 'city'" class="globe-pin" aria-hidden="true"><PlaceIcon v-if="place.icon" :icon="place.icon" /></i>{{ place.name }}</span>
+      <span><i v-if="place.icon" class="globe-pin" aria-hidden="true"><PlaceIcon :icon="place.icon" /></i>{{ place.name }}</span>
     </button>
     <span v-for="{ metres, x, y } in heightNumbers" :key="`${metres} ${x} ${y}`" class="globe-height" aria-hidden="true" :style="{ transform: `translate(${x}px, ${y}px) translate(-50%, -50%)` }">{{ metres.toLocaleString('en') }}</span>
     <p v-if="heights" class="globe-legend small">A line for every {{ HEIGHT_STEP }} m of height, and a dark one for every {{ (HEIGHT_STEP * 5).toLocaleString('en') }} m</p>

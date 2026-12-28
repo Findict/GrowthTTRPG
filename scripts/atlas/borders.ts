@@ -91,6 +91,67 @@ export function regrow({ width, height, areas, land, hard, most, also }: Areas):
   })
 }
 
+/** The easiest way through all of these points, one pixel at a time. `cost`: how hard each pixel is, above 0. */
+export function courseThrough(points: Point[], width: number, height: number, cost: (i: number) => number): Point[] {
+  const course: Point[] = [points[0]]
+  for (let n = 1; n < points.length; n++) {
+    const [from, to] = [points[n - 1], points[n]].map(([x, y]) => Math.round(y) * width + Math.round(x))
+    const [spent, before, queue] = [new Map([[from, 0]]), new Map<number, number>(), new Queue()]
+    const done = new Set<number>()
+    queue.add(from, 0)
+    while (queue.size) {
+      const i = queue.take()
+      if (i === to) break
+      if (done.has(i)) continue
+      done.add(i)
+      const [x, y] = [i % width, Math.floor(i / width)]
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if ((!dx && !dy) || x + dx < 0 || x + dx >= width || y + dy < 0 || y + dy >= height) continue
+          const j = i + dy * width + dx
+          const there = spent.get(i)! + (Math.hypot(dx, dy) * (cost(i) + cost(j))) / 2
+          if (there >= (spent.get(j) ?? Infinity)) continue
+          spent.set(j, there)
+          before.set(j, i)
+          queue.add(j, there)
+        }
+      }
+    }
+    const part: Point[] = [points[n]]
+    for (let i = before.get(to); i !== undefined && i !== from; i = before.get(i)) part.push([i % width, Math.floor(i / width)])
+    course.push(...part.reverse())
+  }
+  return course
+}
+
+/**
+ * Divides two areas again, along a line from one side of them to the other: whatever `seeds` (a pixel of each) can get to
+ * without crossing the line. Other areas stay as they are, and so do islands. `isLine`: 1 for each pixel of the line.
+ */
+export function divide({ width, height, areas, land }: Pick<Areas, 'width' | 'height' | 'areas' | 'land'>, seeds: [number, number], isLine: Uint8Array): void {
+  const both = seeds.map((i) => areas[i])
+  const isTheirs = (i: number) => i >= 0 && i < width * height && land[i] > 127 && both.includes(areas[i])
+  const found = new Uint16Array(width * height)
+  let edge: number[] = [...seeds]
+  seeds.forEach((i, n) => (found[i] = both[n]))
+  for (const over of [false, true]) {
+    // First up to the line, then what's under it.
+    if (over) edge = [...found.keys()].filter((i) => found[i] && isLine[i] === 0)
+    for (let steps = 0; edge.length && (!over || steps < 30); steps++) {
+      const next: number[] = []
+      for (const i of edge) {
+        for (const j of [i - 1, i + 1, i - width, i + width]) {
+          if (!isTheirs(j) || found[j] || (!over && isLine[j])) continue
+          found[j] = found[i]
+          next.push(j)
+        }
+      }
+      edge = next
+    }
+  }
+  for (let i = 0; i < found.length; i++) if (found[i]) areas[i] = found[i]
+}
+
 /** The lines between areas, on land only: from one meeting point, or the coast, to the next. */
 export function linesBetween(areas: Uint16Array, land: Uint8Array, width: number, height: number): Point[][] {
   // Along the corners of pixels, with each corner linked to the next ones.

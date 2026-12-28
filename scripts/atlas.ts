@@ -1,7 +1,8 @@
 // Cuts the map of Myrria (atlas/Myrria.map, a save of Azgaar's Fantasy Map Generator) into the images the globe is
 // covered with, in public/atlas: tiles for the land, and cultures for who lives where. Run it with "npm run atlas" after
-// changing the map. It takes about seven minutes. To only make one area's closer images again, e.g. after changing how a city
+// changing the map. To only make one area's closer images again, e.g. after changing how a city
 // is drawn: npm run atlas -- veldhaven
+// For only the borders and the cultures: npm run atlas -- --borders
 //
 // First the whole world is drawn flat, large, from the map's data: land, heights, climate, rivers, lakes and ice. Then
 // every tile takes its own part of that (src/logic/atlas/healpix.ts), at every level. The closer images that some areas
@@ -15,12 +16,14 @@ import { once } from 'node:events'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
-import { detailTiles, FACES, KM_AROUND, tilePath, tileToLatLon, type DetailArea, type Tile } from '../src/logic/atlas/healpix.ts'
+import { detailTiles, FACES, KM_AROUND, settledAreas, tilePath, tileToLatLon, type DetailArea, type Settlement, type Tile } from '../src/logic/atlas/healpix.ts'
 import { drawCity, type City, type CityDrawing } from './atlas/city.ts'
-import { createDetail, FIELDS, type MapData, type Site } from './atlas/detail.ts'
+import { createDetail, FIELDS, type MapData, type Path, type Site } from './atlas/detail.ts'
 import { jpeg, png } from './atlas/images.ts'
-import { bump, crags, createPaint, GROUNDS, hex, highlandOf, highlandShare, mix, RIVER, ROCK, smooth, SNOW, WANDER, type Color, type Ground } from './atlas/paint.ts'
-import { linesBetween, ontoRivers, regrow, smoothed, withoutLoose } from './atlas/borders.ts'
+import { ARCTIC_ROCK as CLIFF, bump, crags, createPaint, FROZEN, GROUNDS, hex, highlandOf, highlandShare, mix, RIVER, ROCK, smooth, SNOW, WANDER, type Color, type Ground } from './atlas/paint.ts'
+import { courseThrough, divide, linesBetween, ontoRivers, regrow, smoothed, withoutLoose } from './atlas/borders.ts'
+import { bridgesOf, layPath, meeting, roadsIn } from './atlas/roads.ts'
+import { settle } from './atlas/settle.ts'
 import { audit, carved, drain, metresOf, VALLEY, type River } from './atlas/rivers.ts'
 import { linesAt, plainShare, rangesAt, reliefAt, simpler, smallIslands, withHills, type Point, type Relief } from './atlas/terrain.ts'
 
@@ -28,7 +31,9 @@ const ROOT = new URL('../', import.meta.url)
 const OUT = new URL('public/atlas/', ROOT)
 /** Pixels along a tile's side, and how many levels the whole globe has: as in src/logic/atlas/tiles.ts. */
 const SIZE = 512
-const LEVELS = 3
+const LEVELS = 5
+/** How many of those are cut from the flat drawing. The others are painted one by one: it isn't sharp enough for them. */
+const FLAT_LEVELS = 3
 /** How many pixels of the flat drawing one of the map's is. */
 const SCALE = 4
 /** Up to which level there are images of who lives where: as in src/logic/atlas/tiles.ts. */
@@ -49,6 +54,15 @@ interface Culture {
 }
 const readData = (name: string) => JSON.parse(readFileSync(new URL(`src/data/json/${name}.json`, ROOT), 'utf8')) as unknown
 const cultures = readData('cultures') as Culture[]
+
+/**
+ * Borders that don't find a sensible way by themselves. From one end to the other, a bit past both, as [north, east]: in
+ * between it goes along rivers and ridges where it can.
+ */
+const COURSES: { between: [string, string]; through: [number, number][] }[] = [
+  // Over the hills in the west, straight across the gap at their end, and up the little river to the high mountains.
+  { between: ['harland', 'axon-norte'], through: [[-22.69, -100.7], [-22.69, -99.96], [-24.55, -98.05], [-23.43, -96.31], [-20.49, -91.87], [-17.65, -85.4], [-17.25, -83.4], [-18.71, -79.64], [-20.235, -77.714], [-20.45, -77.5]] },
+]
 
 /** A point of a border, in the map's pixels, and whether it's on the middle of a river there. */
 interface BorderPoint {
@@ -84,7 +98,7 @@ function drawWorld(flatToo: boolean, sites: Site[]): Drawing {
   const sections = readFileSync(new URL('atlas/Myrria.map', ROOT), 'utf8').split('\r\n')
   const [width, height] = sections[0].split('|').slice(4, 6).map(Number)
   const grid = JSON.parse(sections[6]) as { cellsX: number; cellsY: number; points: [number, number][] }
-  const { bumps, fromAbove, edges, painted, varied, seaAt, snowAt } = createPaint(width, height)
+  const { NORTH, bumps, edges, painted, varied, seaAt, snowAt, arcticHeight, frozenAt, icySlope } = createPaint(width, height)
   const scale = KM_AROUND / width
   const numbers = (section: number) => sections[section].split(',').map(Number)
   /** Per cell. A height under 20 is sea. */
@@ -160,7 +174,7 @@ function drawWorld(flatToo: boolean, sites: Site[]): Drawing {
 
   const land = new Uint8Array(W * H)
   const water = new Uint8Array(W * H)
-  const ice = new Uint8Array(W * H)
+  const ice = new Uint8Array(new SharedArrayBuffer(W * H))
   for (const { i, type } of features) if (type !== 'ocean') fill(type === 'lake' ? water : land, outlines(pathOf(`feature_${i}`)))
   for (const { type, points } of JSON.parse(sections[39]) as { type: string; points: Point[] }[]) if (type === 'glacier') fill(ice, [points])
 
@@ -168,8 +182,6 @@ function drawWorld(flatToo: boolean, sites: Site[]): Drawing {
   const WET = [hex('#6d9a4d'), hex('#7ba25d'), hex('#6c8a6a')]
   const MEADOW = hex('#94a95f')
   const TUNDRA = hex('#aaa68c')
-  const CLIFF = hex('#5d5c61')
-  const FROZEN = hex('#b4cfdd')
 
   /** The colour of land with this much rain, at this temperature. */
   function ground(rain: number, temperature: number): Color {
@@ -181,8 +193,6 @@ function drawWorld(flatToo: boolean, sites: Site[]): Drawing {
 
   // ---------- The Arctic Front ----------
 
-  /** It's all of the land north of here (in the map's pixels). */
-  const NORTH = height * 0.18
   /**
    * It's larger than on the map: 1.7 times as wide around the pole. Only what sticks out furthest isn't, or it would be next
    * to Socco. From how many degrees something is from the pole, to how many it is on the map.
@@ -191,7 +201,7 @@ function drawWorld(flatToo: boolean, sites: Site[]): Drawing {
   // Flat, its coast is as wide as the whole map: around the pole that would make long, thin wedges. So its coast is where
   // about half of what's around it is land, measured on the globe.
   const northern = Math.ceil(NORTH) * SCALE
-  const around = new Float32Array(W * northern)
+  const around = new Float32Array(new SharedArrayBuffer(W * northern * 4))
   {
     const from = land.slice(0, W * northern * 2)
     const rings = [1.2, 2.5, 3.8].flatMap((away) => Array.from({ length: 10 }, (_, n) => [away, (n / 10) * 2 * Math.PI + away]))
@@ -206,9 +216,22 @@ function drawWorld(flatToo: boolean, sites: Site[]): Drawing {
       for (let x = 0; x < W; x++) {
         let sum = 0
         for (const [row, across] of looks) sum += from[row + ((x + across) % W)]
-        const share = sum / looks.length / 255 + bumps(x / SCALE, y / SCALE, 5, 22) * 0.24
-        around[y * W + x] = share
-        land[y * W + x] = Math.round(smooth(0.42, 0.44, share) * 255)
+        around[y * W + x] = sum / looks.length / 255
+      }
+      // Evened out over a degree or so on the globe: without that, thin slices of the map stick out as spikes.
+      const reach = Math.min(Math.floor(W / 4), Math.round(((0.7 / 360) * W) / Math.max(0.01, Math.cos(lat))))
+      for (let pass = 0; pass < 2; pass++) {
+        const row = around.slice(y * W, (y + 1) * W)
+        let sum = 0
+        for (let x = -reach; x <= reach; x++) sum += row[(x + W) % W]
+        for (let x = 0; x < W; x++) {
+          around[y * W + x] = sum / (reach * 2 + 1)
+          sum += row[(x + reach + 1) % W] - row[(x - reach + W) % W]
+        }
+      }
+      for (let x = 0; x < W; x++) {
+        around[y * W + x] += bumps(x / SCALE, y / SCALE, 5, 22) * 0.24
+        land[y * W + x] = Math.round(smooth(0.42, 0.44, around[y * W + x]) * 255)
       }
     }
   }
@@ -378,6 +401,23 @@ function drawWorld(flatToo: boolean, sites: Site[]): Drawing {
       )
       wetness[y * width + x] = found ? wet / onLand : 0
     }
+  }
+  // Towards the poles the map's cells are thin slices: there it's as cold, and the sea as deep, as further around too.
+  for (const n of [4, 5]) {
+    const north = Float32Array.from({ length: width * height }, (_, at) => fields[at * FIELDS + n])
+    for (let y = 0; y < height; y++) {
+      const reach = Math.min(Math.floor(width / 4), Math.round(8 / Math.max(0.01, Math.cos(Math.PI / 2 - ((y + 0.5) / height) * Math.PI))) - 8)
+      for (let pass = 0; reach > 0 && pass < 2; pass++) {
+        const row = north.slice(y * width, (y + 1) * width)
+        let sum = 0
+        for (let x = -reach; x <= reach; x++) sum += row[(x + width) % width]
+        for (let x = 0; x < width; x++) {
+          north[y * width + x] = sum / (reach * 2 + 1)
+          sum += row[(x + reach + 1) % width] - row[(x - reach + width) % width]
+        }
+      }
+    }
+    north.forEach((value, at) => (fields[at * FIELDS + n] = value))
   }
   // The water around small islands is shallow too, and they're a bit higher than the beach.
   for (const { x, y } of islets) {
@@ -701,12 +741,13 @@ function drawWorld(flatToo: boolean, sites: Site[]): Drawing {
     /** How close each pixel is to a river: right on its banks, and in the valley of a large one. From 0 to 1. */
     const [banks, valleys] = [new Float32Array(width * height), new Float32Array(width * height)]
     for (let n = 0; n < rivers.length; n += 8) {
-      const REACH = n < mapRivers ? 16 : 4
       const [ax, ay, aw, , bx, by, bw] = rivers.slice(n, n + 7)
       const large = smooth(0.06, 0.3, Math.max(aw, bw))
+      // A valley is much wider than its banks: cut off too early, the forest around it would have straight edges.
+      const REACH = n < mapRivers || large ? 18 : 4
       for (let y = Math.max(0, Math.floor(Math.min(ay, by) - REACH)); y <= Math.min(height - 1, Math.max(ay, by) + REACH); y++) {
         const across = Math.cos(Math.PI / 2 - (y / height) * Math.PI)
-        for (let x = Math.floor(Math.min(ax, bx) - REACH); x <= Math.max(ax, bx) + REACH; x++) {
+        for (let x = Math.floor(Math.min(ax, bx) - REACH / across); x <= Math.max(ax, bx) + REACH / across; x++) {
           const [dx, dy] = [(bx - ax) * across, by - ay]
           const [px, py] = [(x - ax) * across, y - ay]
           const t = Math.min(1, Math.max(0, (px * dx + py * dy) / (dx * dx + dy * dy || 1)))
@@ -865,6 +906,18 @@ function drawWorld(flatToo: boolean, sites: Site[]): Drawing {
     // Regions first, whoever lives there: a people with just a narrow strip of one shouldn't move its border.
     const areas = Uint16Array.from(region)
     regrow({ width: W, height: H, areas, land, most: 13 * SCALE, hard })
+    for (const { between, through } of COURSES) {
+      const onRiver = new Set(courseOf.flatMap(({ points }) => points.map(({ x, y }) => Math.round(y) * width + Math.round(x))))
+      const points = through.map(([north, east]): Point => [((east + 180) / 360) * width, ((90 - north) / 180) * height])
+      const course = courseThrough(points, width, height, (i) => (onRiver.has(i) ? 0.35 : 1 / (1 + rough[i] * 0.15)))
+      const isLine = new Uint8Array(W * H)
+      for (const [x, y] of evenly(smoothed(course, 4), 0.1)) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) isLine[(Math.floor(y * SCALE) + dy) * W + Math.floor(x * SCALE) + dx] = 1
+      const seeds = between.map((id) => {
+        const { lat, lon } = regions.find((region) => region.id === id)!
+        return Math.round(((90 - lat) / 180) * H) * W + Math.round(((lon + 180) / 360) * W)
+      }) as [number, number]
+      divide({ width: W, height: H, areas, land }, seeds, isLine)
+    }
     keepRugged(areas)
     withoutLoose({ width: W, height: H, areas, land, most: 100 * SCALE ** 2 })
     // Then the peoples. Hardly anyone crosses the border of a region, so where those were the same, they still are.
@@ -917,20 +970,6 @@ function drawWorld(flatToo: boolean, sites: Site[]): Drawing {
     })
   }
 
-  /** Sharp ridges, from 0 to 1. */
-  const ridges = (x: number, y: number) => {
-    const [px, py] = fromAbove(x, y)
-    let [total, size, f] = [0, 0.55, 9]
-    for (let n = 0; n < 4; n++, size /= 2, f *= 2.1) total += (1 - Math.abs(bump(px * f + 40, py * f + n * 9, 3.5)) * 2.2) * size
-    return Math.max(0, Math.min(1, total))
-  }
-
-  /** Around the pole, the map's cells are long, thin slices: hills of its own instead, cliffs along the coast, and bare ridges inland. */
-  function arcticHeight(x: number, y: number, inland: number): number {
-    const h = 9 + bumps(x, y, 3, 12) * 10
-    return h + bumps(x, y, 5, 45) * (1.2 + Math.max(0, h) * 0.42) + ridges(x, y) ** 2 * 22 + smooth(0.42, 0.52, inland) * 12
-  }
-
   const [elevation, risen, scars, cliffs] = Array.from({ length: 4 }, () => new Float32Array(W * H))
   for (let y = 0; y < (flatToo ? H : 0); y++) {
     for (let x = 0; x < W; x++) {
@@ -972,12 +1011,7 @@ function drawWorld(flatToo: boolean, sites: Site[]): Drawing {
         const depth = fieldAt(4, mapX, mapY)
         const near = mapY < NORTH ? smooth(0.2, 0.42, around[i]) * 0.5 : fieldAt(6, mapX, mapY)
         color = seaAt(mapX, mapY, depth, near, temperature)
-        // The sea freezes over towards the poles.
-        if (temperature < -8 || offshore) {
-          // In the north there's land under it, and only loose ice along the coast.
-          const frozen = mapY < NORTH * 2 ? smooth(-19, -21, temperature - offshore * 9 + bumps(mapX, mapY, 5, 40) * 11) * 0.8 : smooth(-13, -16, temperature + bumps(mapX, mapY, 4, 9) * 7)
-          color = mix(color, SNOW, frozen)
-        }
+        color = mix(color, SNOW, frozenAt(mapX, mapY, temperature, offshore))
       }
       if (land[i] > 0) {
         const at = (dx: number, dy: number) => {
@@ -997,9 +1031,7 @@ function drawWorld(flatToo: boolean, sites: Site[]): Drawing {
         const [riseEast, riseSouth] = [(at(stepEast, 0) - at(-stepEast, 0)) / east, at(0, 1) - at(0, -1)]
         let slope = (riseEast + riseSouth) * 0.16
         if (icy > 0.5) {
-          // Around the pole "northwest" goes around in a circle: the light comes from one side there.
-          const lon = (x / W) * 2 * Math.PI
-          slope = (riseEast * Math.cos(lon) + riseSouth * Math.sin(lon) + (riseSouth * Math.cos(lon) - riseEast * Math.sin(lon)) * 0.6) * 0.1
+          slope = icySlope(mapX, riseEast, riseSouth)
           // Too steep for snow: bare rock.
           const steep = Math.hypot(riseEast, riseSouth) + bumps(mapX, mapY, 4, 60) * 1.5
           soil = mix(soil, CLIFF, smooth(1.3, 2.7, steep) * 0.9)
@@ -1045,7 +1077,7 @@ function drawWorld(flatToo: boolean, sites: Site[]): Drawing {
   // The closer images have a more precise coast, so whose land it is goes on a bit into the sea.
   const beyond = new Uint8Array(new SharedArrayBuffer(W * H))
   beyond.set(owners.map((owner) => (owner === NOBODY ? 0 : owner)))
-  const map = { width, height, scale, fields, shares: shares.map(shared), coasts: shared(outlinesOf(false)), lakes: shared(outlinesOf(true)), rivers: shared(rivers), falls: shared(falls.flatMap(({ x, y, half, east, south, drop }) => [x, y, half, east, south, drop])), owners: beyond, finer: SCALE }
+  const map = { width, height, scale, fields, shares: shares.map(shared), coasts: shared(outlinesOf(false)), lakes: shared(outlinesOf(true)), rivers: shared(rivers), falls: shared(falls.flatMap(({ x, y, half, east, south, drop }) => [x, y, half, east, south, drop])), owners: beyond, inland: around, ice, finer: SCALE }
   return { flat, owners: ofLand(), W, H, borders, heightLines, map }
 
   /** Only on land, and only of cultures. */
@@ -1061,6 +1093,9 @@ function drawWorld(flatToo: boolean, sites: Site[]): Drawing {
 interface Shared extends Drawing {
   cities: CityDrawing[]
   sites: Site[]
+  paths: Path[]
+  /** Leave the images of the land as they are. */
+  noLand: boolean
 }
 /** What a worker does at once: all of a face, or a few of the closer images. */
 type Work = { face: number } | { tiles: Tile[] }
@@ -1068,9 +1103,9 @@ type Work = { face: number } | { tiles: Tile[] }
 const colors = cultures.map(({ color }) => hex(color))
 
 /** A tile's files. Close by there's no image of whose land it is: the one further out is good enough. Returns how many bytes they are. */
-function write(tile: Tile, pixels: Uint8Array, whose: Uint8Array): number {
-  const land = jpeg(pixels, SIZE)
-  writeFileSync(new URL(`tiles/${tilePath(tile)}.jpg`, OUT), land)
+function write(tile: Tile, pixels: Uint8Array, whose: Uint8Array, noLand: boolean): number {
+  const land = noLand ? [] : jpeg(pixels, SIZE)
+  if (!noLand) writeFileSync(new URL(`tiles/${tilePath(tile)}.jpg`, OUT), land as Uint8Array)
   if (tile.level >= OVERLAY_LEVELS) return land.length
   const theirs = png(whose, SIZE)
   writeFileSync(new URL(`cultures/${tilePath(tile)}.png`, OUT), theirs)
@@ -1078,24 +1113,24 @@ function write(tile: Tile, pixels: Uint8Array, whose: Uint8Array): number {
 }
 
 /** Paints some of the closer images. Returns how many bytes they are. */
-function paint(tiles: Tile[], { map, cities, sites }: Shared): number {
-  const { paintTile } = createDetail(map, cities, sites)
+function paint(tiles: Tile[], { map, cities, sites, paths, noLand }: Shared): number {
+  const { paintTile } = createDetail(map, cities, sites, paths)
   return tiles.reduce((bytes, tile) => {
     const { pixels, owners } = paintTile(tile, SIZE)
     const whose = new Uint8Array(SIZE * SIZE * 4)
     owners.forEach((owner, i) => {
       if (owner) whose.set([...colors[owner - 1], 255], i * 4)
     })
-    return bytes + write(tile, pixels, whose)
+    return bytes + write(tile, pixels, whose, noLand)
   }, 0)
 }
 
 /** Cuts one face's tiles, at every level of the whole globe. Returns how many bytes they are. */
-function cutFace(face: number, { flat, owners, W, H }: Drawing): number {
+function cutFace(face: number, { flat, owners, W, H, noLand }: Shared): number {
   let bytes = 0
-  for (let level = 0; level < LEVELS; level++) {
+  for (let level = 0; level < FLAT_LEVELS; level++) {
     // Further out, a pixel covers more of the drawing: the average of what's in it.
-    const samples = 2 ** (LEVELS - 1 - level)
+    const samples = 2 ** (FLAT_LEVELS - 1 - level)
     for (let ty = 0; ty < 2 ** level; ty++) {
       for (let tx = 0; tx < 2 ** level; tx++) {
         const tile = { level, face, x: tx, y: ty }
@@ -1132,7 +1167,7 @@ function cutFace(face: number, { flat, owners, W, H }: Drawing): number {
             }
           }
         }
-        bytes += write(tile, pixels, whose)
+        bytes += write(tile, pixels, whose, noLand)
       }
     }
   }
@@ -1165,20 +1200,69 @@ if (isMainThread) {
   const seconds = () => `${Math.round((performance.now() - began) / 1000)} s`
   // One area, or everything.
   const only = process.argv.slice(2).find((word) => !word.startsWith('--'))?.toLowerCase()
+  const onlyPaths = process.argv.includes('--paths')
+  /** Only the borders, and whose land it is. */
+  const noLand = process.argv.includes('--borders')
   console.log('Drawing the world…')
-  const areas = readData('atlas-details') as (Omit<DetailArea, 'around'> & { name: string; around?: string })[]
+  const areas = readData('atlas-details') as (Omit<DetailArea, 'around' | 'along'> & { name: string; around?: string; along?: string })[]
   const places = readData('atlas') as (City & { kind: string })[]
   const sites = places.filter(({ kind }) => kind === 'city')
-  const world = drawWorld(!only, sites)
+  // The river that begins in Storholm is there already: it shouldn't stay away from it.
+  const world = drawWorld(!only && !onlyPaths, sites.filter(({ id }) => id !== 'storholm'))
+  const surveyed = createDetail(world.map, [], sites)
+  const { dryAround, straightened, KM_PER_DEGREE } = surveyed
+
+  type Kept = Path & { id: string; name: string; through: (string | [number, number])[] }
+  let paths = readData('atlas-paths') as Kept[]
+  const surveyOf = (line: [number, number][]) => {
+    const [norths, easts] = [line.map(([north]) => north), line.map(([, east]) => east)]
+    return surveyed.survey(Math.min(...norths) - 2, Math.max(...norths) + 2, Math.min(...easts) - 2, Math.max(...easts) + 2)
+  }
+  if (onlyPaths) {
+    const laid: Kept[] = []
+    for (const { id, name, surface, wide, through } of paths) {
+      const known = through.flatMap((stop) => (typeof stop === 'string' ? (places.find((place) => place.id === stop) ?? []) : { lat: stop[0], lon: stop[1] }))
+      const surveyHere = surveyOf(known.map(({ lat, lon }) => [lat, lon]))
+      const stops = through.map((stop): [number, number] => {
+        if (typeof stop !== 'string') return stop
+        // Another path, that has been laid already.
+        const other = laid.find((path) => path.id === stop)
+        if (other) return meeting([known[0].lat, known[0].lon], other.line, surveyHere, KM_PER_DEGREE)
+        const place = places.find((other) => other.id === stop)
+        if (!place) throw new Error(`${name} goes through ${stop}, but that isn't in atlas.json.`)
+        return [place.lat, place.lon]
+      })
+      const path = layPath(stops, surveyHere, KM_PER_DEGREE)
+      console.log(`${name}: ${path.line.length} points, ${path.bridges.length} bridges.`)
+      laid.push({ id, name, surface, wide, through, ...path })
+    }
+    paths = laid
+    // One path on a line.
+    writeFileSync(new URL('src/data/json/atlas-paths.json', ROOT), `[\n${paths.map((path) => `  ${JSON.stringify(path)}`).join(',\n')}\n]\n`)
+    // Every farm on a line too.
+    const settlements = settle(paths.map(({ line }) => line), places.filter(({ kind }) => kind === 'city' || kind === 'village'), surveyOf(paths.flatMap(({ line }) => line)), KM_PER_DEGREE)
+    console.log(`${settlements.length} farms, hamlets, fishers, mills and lodges.`)
+    writeFileSync(new URL('src/data/json/atlas-settlements.json', ROOT), `[\n${settlements.map((settlement) => `  ${JSON.stringify(settlement)}`).join(',\n')}\n]\n`)
+    process.exit()
+  }
+
   const wanted = areas.filter(({ name }) => !only || name.toLowerCase() === only)
   if (!wanted.length) throw new Error(`There's no area called ${only}. There are: ${areas.map(({ name }) => name).join(', ')}.`)
-  const details = detailTiles(wanted.map((area) => ({ ...area, around: places.find(({ id }) => id === area.around) })), LEVELS)
-  const { dryAround, straightened, KM_PER_DEGREE } = createDetail(world.map, [], sites)
-  const cities = sites.map((city) => drawCity(city, dryAround(city.lat, city.lon, city.size * 2.5), KM_PER_DEGREE))
+  const closer: DetailArea[] = wanted.map((area) => ({ ...area, around: places.find(({ id }) => id === area.around), along: paths.find(({ id }) => id === area.along)?.line }))
+  const settlements = readData('atlas-settlements') as Settlement[]
+  if (!only) closer.push(...settledAreas(settlements))
+  // On top of those that the whole globe has.
+  const whole = only ? [] : detailTiles([{ level: LEVELS - 1 }], FLAT_LEVELS)
+  // Whose land it is doesn't go as far down as the land itself.
+  const details = noLand ? detailTiles([{ level: OVERLAY_LEVELS - 1 }], FLAT_LEVELS) : [...whole, ...detailTiles(closer, LEVELS)]
+  const settled = places.filter(({ kind }) => kind === 'city' || kind === 'village')
+  const everyPath: Path[] = [...paths, ...settlements.flatMap(({ track }): Path[] => (track ? [{ surface: 'track', line: track, bridges: [] }] : []))]
+  const built: City[] = [...[...settled, ...settlements].map((place) => ({ ...place, roads: roadsIn(place, everyPath, KM_PER_DEGREE) })), ...paths.flatMap((path) => bridgesOf(path, KM_PER_DEGREE))]
+  const cities = built.map((city) => drawCity(city, dryAround(city.lat, city.lon, city.size * 2.5), KM_PER_DEGREE))
 
   console.log(`Making the images… (${seconds()})`)
   for (const folder of ['tiles', 'cultures']) {
-    if (!only) rmSync(new URL(`${folder}/`, OUT), { recursive: true, force: true })
+    if (!only && !noLand) rmSync(new URL(`${folder}/`, OUT), { recursive: true, force: true })
     for (let level = 0; level <= Math.max(LEVELS - 1, ...details.map((tile) => tile.level)); level++) mkdirSync(new URL(`${folder}/${level}/`, OUT), { recursive: true })
   }
   // The borders between regions are lines rather than part of the images: they stay thin up close.
@@ -1197,7 +1281,7 @@ if (isMainThread) {
   // Some of the computer's processors at once, but not all.
   await Promise.all(
     Array.from({ length: Math.max(1, Math.floor(availableParallelism() / 2)) }, async () => {
-      const worker = new Worker(new URL(import.meta.url), { workerData: { ...world, borders: [], heightLines: [], cities, sites } satisfies Shared })
+      const worker = new Worker(new URL(import.meta.url), { workerData: { ...world, borders: [], heightLines: [], cities, sites, paths: everyPath, noLand } satisfies Shared })
       for (let next = work.shift(); next; next = work.shift()) {
         worker.postMessage(next)
         // Fails when the worker does.
@@ -1207,7 +1291,7 @@ if (isMainThread) {
       await worker.terminate()
     }),
   )
-  console.log(`2 × ${only ? 0 : FACES * ((4 ** LEVELS - 1) / 3)} images, and 2 × ${details.length} closer ones: ${(bytes / 1e6).toFixed(1)} MB. (${seconds()})`)
+  console.log(`${only ? 0 : FACES * ((4 ** FLAT_LEVELS - 1) / 3)} images from afar, and ${details.length} closer ones: ${(bytes / 1e6).toFixed(1)} MB. (${seconds()})`)
 } else {
   const everything = workerData as Shared
   parentPort?.on('message', (work: Work) => parentPort?.postMessage('face' in work ? cutFace(work.face, everything) : paint(work.tiles, everything)))

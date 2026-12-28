@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { childrenOf, FACES, faceToLatLon, latLonToFace, tilePath, tileToLatLon, type LatLon } from '@/logic/atlas/healpix'
+import { childrenOf, detailTiles, FACES, faceToLatLon, latLonToFace, tilePath, tileToLatLon, type LatLon } from '@/logic/atlas/healpix'
 
 // Around the globe, off the exact edges between faces, where a place is on two of them.
 const places: LatLon[] = []
@@ -40,4 +40,22 @@ it('a tile splits into four that cover it', () => {
   expect(tileToLatLon(children[0], 0, 0)).toEqual(tileToLatLon(tile, 0, 0))
   expect(tileToLatLon(children[3], 1, 1)).toEqual(tileToLatLon(tile, 1, 1))
   expect(tileToLatLon(children[0], 1, 1)).toEqual(tileToLatLon(tile, 0.5, 0.5))
+})
+
+describe('areas with closer images', () => {
+  it('are the whole globe without an outline', () => {
+    expect(detailTiles([{ level: 3 }], 2)).toHaveLength(FACES * (4 ** 2 + 4 ** 3))
+  })
+
+  it('along a path have all of it, and not much else', () => {
+    const along: [number, number][] = [[20, 178], [22, 179.5], [23, -179]]
+    const tiles = detailTiles([{ level: 7, along, across: 2 }], 7)
+    const found = new Set(tiles.map(tilePath))
+    for (const [lat, lon] of [[20.5, 178.375], [22, 179.5], [22.5, -179.75]]) {
+      const { face, u, v } = latLonToFace({ lat, lon })
+      expect(found).toContain(tilePath({ level: 7, face, x: Math.floor(u * 128), y: Math.floor(v * 128) }))
+    }
+    // 45 km, with tiles of 5 km.
+    expect(tiles.length).toBeLessThan(40)
+  })
 })

@@ -7,7 +7,7 @@ import { culturesIn, findAtlasPlace, isCulture, PLACES, type Place } from '@/dat
 const props = defineProps<{ place: Place }>()
 const emit = defineEmits<{ select: [id: string | null] }>()
 
-const KINDS = { continent: 'Continent', region: 'Region', city: 'City', ocean: 'Ocean', water: 'Water', place: 'Place', culture: 'Culture' }
+const KINDS = { continent: 'Continent', region: 'Region', area: 'Area', city: 'City', village: 'Village', ocean: 'Ocean', water: 'Water', place: 'Place', culture: 'Culture' }
 
 const partOf = computed(() => findAtlasPlace(props.place.in))
 const inside = computed(() => PLACES.filter((other) => other.in === props.place.id))
